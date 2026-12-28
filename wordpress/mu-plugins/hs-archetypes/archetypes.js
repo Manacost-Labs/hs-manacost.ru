@@ -873,7 +873,16 @@
 	// image. The image stays in the link: the site lightbox opens links by their image.
 	function dropArt(img) {
 		if (img && img.matches && img.matches('.hs-arch-thumb picture img')) {
-			img.closest('.hs-arch-thumb').classList.add('hs-arch-thumb--crest');
+			// The hero of the class first, the crest alone when that picture fails too.
+			var badge = img.closest('.hs-arch-thumb').querySelector('.hs-arch-thumb__crest');
+			var hero = badge ? badge.src.replace('/crests/', '/art/card-') : '';
+			if (hero && img.src !== hero) {
+				toArray(img.parentNode.querySelectorAll('source')).forEach(function (source) { source.remove(); });
+				img.removeAttribute('srcset');
+				img.src = hero;
+			} else {
+				img.closest('.hs-arch-thumb').classList.add('hs-arch-thumb--crest');
+			}
 		}
 		if (img && img.classList && img.classList.contains('hs-alg-tile__art') && !img.hasAttribute('data-fallback')) {
 			img.style.visibility = 'hidden';
@@ -1045,11 +1054,6 @@
 		var tool = event.target.closest('[data-hs-arch-unfold]');
 		if (tool && root.contains(tool)) {
 			unfold(tool);
-			return;
-		}
-		var metrics = event.target.closest('.hs-arch-metrics');
-		if (metrics) {
-			metrics.setAttribute('aria-expanded', metrics.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
 			return;
 		}
 		var control = event.target.closest('[data-hs-arch-sort]');

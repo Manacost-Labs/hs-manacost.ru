@@ -144,10 +144,24 @@ final class HS_Matchups_Data {
 		$pop = array_intersect_key( $data['pop'], $items );
 		arsort( $pop, SORT_NUMERIC );
 		$items    = array_replace( $pop, $items );
-		$selected = isset( $items[ $args['deck'] ] ) ? $args['deck'] : array_key_first( $items );
-		return compact( 'items', 'rows', 'pop', 'selected' ) + array(
+		$own      = array_filter( $items, static fn( array $item ): bool => self::matches( $item, $args ) );
+		$selected = isset( $own[ $args['deck'] ] ) ? $args['deck'] : (string) array_key_first( $own );
+		return compact( 'items', 'own', 'rows', 'pop', 'selected' ) + array(
 			'fetched' => $data['fetched'],
 			'totals'  => $data['totals'],
 		);
+	}
+
+	/**
+	 * Whether the reader's own archetype fits the class and the search. Opponents are never narrowed.
+	 *
+	 * @param array<string,mixed>  $item Catalogue item.
+	 * @param array<string,string> $args Validated selection.
+	 */
+	private static function matches( array $item, array $args ): bool {
+		if ( '' !== $args['class'] && ( $item['class'] ?? '' ) !== $args['class'] ) {
+			return false;
+		}
+		return '' === $args['q'] || str_contains( mb_strtolower( $item['name'] . ' ' . ( $item['en'] ?? '' ) ), mb_strtolower( $args['q'] ) );
 	}
 }

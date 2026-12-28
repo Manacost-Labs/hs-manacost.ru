@@ -17,12 +17,12 @@
 		});
 	}
 
-	// A heading's crest and its numbers can change independently.
+	// A heading's portrait and its numbers can change independently.
 	function updateHeading(current, next) {
 		const link = current.firstElementChild;
 		const incoming = next.firstElementChild;
-		const crest = link.firstElementChild;
-		if (!crest.isEqualNode(incoming.firstElementChild)) crest.replaceWith(incoming.firstElementChild);
+		const portrait = link.firstElementChild;
+		if (!portrait.isEqualNode(incoming.firstElementChild)) portrait.replaceWith(incoming.firstElementChild);
 		const href = incoming.getAttribute('href');
 		if (link.getAttribute('href') !== href) link.setAttribute('href', href);
 		if (link.lastChild.data !== incoming.lastChild.data) link.lastChild.data = incoming.lastChild.data;
@@ -56,24 +56,38 @@
 		}
 	}
 
+	// The panel keeps its focus and its field: address, links, windows and hidden values take the new state.
+	function updatePanel(bar, next) {
+		const lists = next.querySelectorAll('nav');
+		bar.querySelectorAll('nav').forEach((nav, i) => updateNav(nav, lists[i]));
+		const form = bar.querySelector('form');
+		const fresh = next.querySelector('form');
+		form.setAttribute('action', fresh.getAttribute('action')); // The address carries the format.
+		form.querySelectorAll('input[type="hidden"]').forEach(input => input.remove());
+		form.append(...fresh.querySelectorAll('input[type="hidden"]'));
+		const search = form.elements.q;
+		if (search.value !== fresh.elements.q.defaultValue) search.value = fresh.elements.q.defaultValue;
+		for (const select of fresh.querySelectorAll('select')) {
+			const current = form.elements[select.name];
+			// Moving the options empties the list they came from.
+			const chosen = select.value;
+			current.replaceChildren(...select.options);
+			current.value = chosen;
+		}
+	}
+
 	function patch(next) {
 		const table = this.querySelector('#hs-matchups table');
 		const incoming = next.querySelector('#hs-matchups table');
-		if (!table || !incoming) return false;
-		for (const selector of ['.mu-filters', '.mu-ranges']) {
-			const current = this.querySelector(selector);
-			const fresh = next.querySelector(selector);
-			if (current.childElementCount !== fresh.childElementCount) {
-				current.replaceWith(fresh);
-				continue;
-			}
-			const groups = fresh.querySelectorAll('nav');
-			current.querySelectorAll('nav').forEach((nav, i) => updateNav(nav, groups[i]));
-		}
+		const bar = this.querySelector('.hs-bar');
+		const panel = next.querySelector('.hs-bar');
+		const fields = part => [...part.querySelectorAll('select')].map(select => select.name).join();
+		if (!table || !incoming || fields(bar) !== fields(panel)) return false;
+		updatePanel(bar, panel);
 		updateMatrix(table, incoming);
 		// The outer wrappers carry transient fade styles. Compare the content inside them.
 		updateHeading(this.querySelector('.mu-own'), next.querySelector('.mu-own'));
-		for (const selector of ['.hs-arch-head > section', '.mu-mobile details', '.mu-mobile > :last-child']) {
+		for (const selector of ['.hs-arch-head > section', '.mu-mobile > :last-child']) {
 			const current = this.querySelector(selector);
 			const fresh = next.querySelector(selector);
 			if (!current.isEqualNode(fresh)) current.replaceWith(fresh);

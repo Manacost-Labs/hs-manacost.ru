@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Meta_Data {
 
 	public const DEFAULTS = array(
+		'view'   => 'tiers',
 		'rank'   => 'diamond',
 		'period' => 'patch',
 		'class'  => '',
@@ -25,6 +26,21 @@ final class HS_Meta_Data {
 
 	public const MIN_SHARE = 0.5;
 	public const MINIMUMS  = array( 100, 250, 500, 1000, 2500, 5000 );
+
+	/** Two looks of the same rows. */
+	public const VIEWS = array(
+		'tiers' => 'Тир-лист',
+		'table' => 'Таблица',
+	);
+
+	/** Tier => lowest winrate and its caption. */
+	public const TIERS = array(
+		'S' => array( 57, 'от 57%' ),
+		'A' => array( 55, '55–57%' ),
+		'B' => array( 52, '52–55%' ),
+		'C' => array( 50, '50–52%' ),
+		'D' => array( 0, 'ниже 50%' ),
+	);
 
 	/** Public sort key => snapshot field and column label. */
 	public const COLUMNS = array(
@@ -45,6 +61,7 @@ final class HS_Meta_Data {
 	 */
 	public static function selection( array $query ): array {
 		$allowed = array(
+			'view'   => self::VIEWS,
 			'rank'   => HS_Archetypes_Data::RANKS,
 			'period' => HS_Archetypes_Data::PERIODS,
 			'class'  => HS_Archetypes_Data::CLASSES,
@@ -62,7 +79,31 @@ final class HS_Meta_Data {
 				$filters[ $key ] = $value;
 			}
 		}
-		return $filters;
+		// The order belongs to the table: addresses that sort without naming a view are older than the tier list.
+		$sorted = self::DEFAULTS['sort'] !== $filters['sort'] || self::DEFAULTS['order'] !== $filters['order'];
+		if ( $sorted && ! is_string( $query['view'] ?? null ) ) {
+			$filters['view'] = 'table';
+		}
+		return 'tiers' === $filters['view'] ? array_intersect_key( self::DEFAULTS, array_flip( array( 'sort', 'order' ) ) ) + $filters : $filters;
+	}
+
+	/**
+	 * Rows by tier in the order given; tiers without rows and rows without a winrate are left out.
+	 *
+	 * @param list<array<string,mixed>> $rows Rows sorted by winrate.
+	 * @return array<string,list<array<string,mixed>>>
+	 */
+	public static function tiers( array $rows ): array {
+		$tiers = array();
+		foreach ( $rows as $row ) {
+			foreach ( self::TIERS as $tier => list( $from ) ) {
+				if ( null !== $row['wr'] && $row['wr'] >= $from ) {
+					$tiers[ $tier ][] = $row;
+					break;
+				}
+			}
+		}
+		return $tiers;
 	}
 
 	/**

@@ -57,7 +57,7 @@ for (const theme of ['light', 'dark']) {
           <div class="hs-bgg-badges"><ul><li class="hs-bgg-badge hs-bgg-badge--link"><a href="?type=beast">Звери</a></li></ul></div>
           <div class="hs-bgg-card__foot"><a class="hs-bgg-button" href="#game">Путь к столу</a></div>
         </div>
-        <div id="hs-matchups"><nav class="mu-pages"><a href="?from=1" aria-current="page">1–20 из 46</a></nav></div>
+        <div id="hs-matchups"><div class="hs-bar"><nav data-hs-swap-nav="rank"><strong>Ранг</strong><ul><li><a href="?rank=legend" aria-current="page">Легенда</a></li></ul></nav></div></div>
         <div id="hs-card-library"><nav class="hscl-pages"><ul><li><span aria-current="page">3</span></li></ul></nav></div>
         <div id="hs-arena-card-tiers"><fieldset class="hs-ctl-seg" data-field="cards"><legend>Карты</legend>
           <label><input type="radio" name="cards" checked><span>Все</span></label>
@@ -80,7 +80,7 @@ for (const theme of ['light', 'dark']) {
     const mode = page.getByRole('button', { name: 'Поля сражений' });
     const selected = await appearance(mode);
     expect(selected.accent).not.toBe('none');
-    for (const name of ['Любой', '2', '1–20 из 46', '3', 'HSReplay', 'Тир S', '2026', 'Золотая', 'Процент побед', 'По убыванию']) {
+    for (const name of ['Любой', '2', 'Легенда', '3', 'HSReplay', 'Тир S', '2026', 'Золотая', 'Процент побед', 'По убыванию']) {
       const current = page.getByText(name, { exact: true });
       expect.soft(await appearance(current), name).toEqual(selected);
       expect.soft((await current.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
@@ -115,12 +115,12 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-const navyStyles = ['hs-archetypes/archetypes', 'hs-bg-heroes/heroes', 'hs-bg-timewarp/timewarp', 'hs-meta/meta']
+const navyStyles = ['hs-archetypes/archetypes', 'hs-bg-heroes/heroes', 'hs-bg-timewarp/timewarp', 'hs-meta/meta', 'hs-matchups/matchups']
   .map(sheet => readFileSync(mu + sheet + '.css', 'utf8')).join('\n');
 
 for (const theme of ['light', 'dark']) {
   test(`The focus ring stands out on navy in ${theme} mode`, async ({ page }) => {
-    const nav = '<nav data-hs-swap-nav="class"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>';
+    const nav = '<div class="hs-bar"><nav data-hs-swap-nav="class"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav></div>';
     const head = (name: string, tag: string) => `<table class="${name}"><thead><tr><th scope="col" aria-sort="descending">${tag}</th></tr></thead></table>`;
     await page.setContent(`<!doctype html><html data-hs-theme="${theme}" lang="ru">
       <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,8 +137,8 @@ for (const theme of ['light', 'dark']) {
         </main>
         <main id="hs-card-library"><nav class="hscl-icons"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>
           ${head('hscl-table hscl-table--cards', '<a class="hscl-order" href="#">Винрейт</a>')}</main>
-        <main id="hs-meta"><div class="hm-controls">${nav}</div>${head('hm-table', '<a href="#">Игр</a>')}</main>
-        <main id="hs-matchups">${nav}<nav class="mu-pages"><a href="#" aria-current="page">1–20 из 46</a></nav></main>
+        <main id="hs-meta">${nav}${head('hm-table', '<a href="#">Игр</a>')}</main>
+        <main id="hs-matchups">${nav}<div class="mu-wide">${head('', '<a href="#">Фрост Маг</a>')}</div></main>
       </div></html>`);
     const controls = await page.locator('main :is(a, button)').all();
     expect(controls).toHaveLength(13);
@@ -163,10 +163,10 @@ for (const theme of ['light', 'dark']) {
         while (back && (rgb(getComputedStyle(back).backgroundColor)[3] ?? 1) === 0) back = back.parentElement;
         const page = document.documentElement.dataset.hsTheme === 'dark' ? 'rgb(21, 32, 40)' : 'rgb(255, 255, 255)';
         const [a, b] = [light(s.outlineColor), light(back ? getComputedStyle(back).backgroundColor : page)].sort((x, y) => y - x);
-        return { place: element.closest('main')!.id + ' ' + element.textContent, style: s.outlineStyle, contrast: (a + .05) / (b + .05) };
+        return { place: element.closest('main')!.id + ' ' + element.textContent, style: s.outlineStyle, seen: [s.outlineColor, back && getComputedStyle(back).backgroundColor], contrast: (a + .05) / (b + .05) };
       });
       expect.soft(ring.style, ring.place).not.toBe('none');
-      expect.soft(ring.contrast, ring.place).toBeGreaterThanOrEqual(3);
+      expect.soft(ring.contrast, ring.place + ' ' + ring.seen).toBeGreaterThanOrEqual(3);
     }
   });
 }

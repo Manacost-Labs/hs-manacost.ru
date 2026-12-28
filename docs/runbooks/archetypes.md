@@ -32,7 +32,7 @@ aside while this section is on and comes back when it is switched off.
 - rank brackets: all, Diamond 4–Legend, Legend, top Legend (`?rank=all|diamond|legend|top`), and
   periods: current patch, week, day (`?period=patch|week|day`), each as a compact segmented group
   (group names for screen readers only). Choices without data are not offered;
-- a class filter of crests with the number of archetypes under each (hidden on phones), the class name
+- a class filter of crests, the class name
   in the tooltip and for screen readers (`?class=<key>`);
 - a search field (`?q=`, names and class names, Russian and English). The server prints every row and
   marks the non-matching ones `is-unmatched` (hidden by CSS), so a loaded search can be widened in place.
@@ -241,13 +241,15 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    statistics supplement incomplete dictionaries. Core and Vanilla reprints share an art key.
    A constrained archetype can move another to a free alternative. An archetype left without
    a card, usually for lack of builds and statistics, repeats the art of its other format, or of the legendary card its name carries
-   («И'Шарадж Охотник»). Without any of these the class crest remains. The masthead clips padded edges inside the shared category fade.
+   («И'Шарадж Охотник»). Without builds in the catalogue the card lists of our own deck feed help
+   (filter `hs_morph_archetype_cards`), then the art of the base archetype. Without any of these the tables show the
+   hero of the class; a bare crest means the class itself is unknown. The masthead clips padded edges inside the shared category fade.
    Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
    (12 a run; the attempt is recorded before the download, a failure is retried after a day; JPEG only,
    64–1024 px a side), cropped square and stored in
-   `uploads/hs-archetypes/art/<id>-128|512.webp` and `.avif` when the image editor writes AVIF. Pages
+   `uploads/hs-archetypes/art/<id>-128|256|512.webp` and `.avif` when the image editor writes AVIF. Pages
    serve it from the site with `?ver=<download time>`; it never goes through the rate-limited image
-   proxy. An archetype without stored art shows its class crest. Files and misses of cards no archetype
+   proxy. Files stored before the 256 px width get it from the 512 px one, 40 a run (`tile` in the index). Files and misses of cards no archetype
    uses any more are kept for a day (`gone` in the index; cached feed HTML may still show them) and
    then deleted. A sync that adds or changes art fires `hs_archetypes_lookup_updated`, so the feed's
    cached «Об архетипе» boxes are rebuilt with the new files.

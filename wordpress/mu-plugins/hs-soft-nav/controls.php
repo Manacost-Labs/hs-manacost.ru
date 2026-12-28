@@ -64,14 +64,15 @@ final class HS_Tool_Controls {
 	 * @param array<array-key,array{0:string,1:string}> $options Labels and URLs by option value.
 	 * @param string                                    $active  Selected value.
 	 * @param string                                    $current ARIA current value.
+	 * @param string                                    $css     Optional class of the group.
 	 */
-	public static function filter( string $key, string $label, array $options, string $active, string $current = 'page' ): string {
+	public static function filter( string $key, string $label, array $options, string $active, string $current = 'page', string $css = '' ): string {
 		$items = '';
 		foreach ( $options as $value => list( $name, $url ) ) {
 			$selected = (string) $value === $active ? ' aria-current="' . esc_attr( $current ) . '"' : '';
 			$items   .= '<li><a href="' . esc_url( $url ) . '"' . $selected . '>' . esc_html( $name ) . '</a></li>';
 		}
-		return self::nav( $key, $label, $items );
+		return self::nav( $key, $label, $items, $css );
 	}
 
 	/**
@@ -80,15 +81,17 @@ final class HS_Tool_Controls {
 	 * @param string $key   Navigation key.
 	 * @param string $label Visible and accessible name.
 	 * @param string $items Already escaped list items.
+	 * @param string $css   Optional class of the group.
 	 */
-	public static function nav( string $key, string $label, string $items ): string {
+	public static function nav( string $key, string $label, string $items, string $css = '' ): string {
 		$panel = 'format' === $key ? ' data-hs-modes' : '';
-		return '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>'
+		return '<nav' . ( '' === $css ? '' : ' class="' . esc_attr( $css ) . '"' ) . ' data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>'
 			. esc_html( $label ) . '</strong><ul' . $panel . '>' . $items . '</ul></nav>';
 	}
 
 	/**
-	 * Catalogue toolbar: tabs, a GET form that applies itself, and more links. Captions are for screen readers only.
+	 * Filter panel: tabs, a GET form that applies itself, and more links. Classes start its second row; captions are
+	 * for screen readers only.
 	 *
 	 * @param string $before Escaped navigation before the fields.
 	 * @param string $action Form address.

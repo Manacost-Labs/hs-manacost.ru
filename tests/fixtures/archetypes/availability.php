@@ -172,7 +172,7 @@
     $options['hs_matchups_standard_legend'] = [
         'rows' => $duel, 'pop' => ['pure-paladin' => 7, 'archmage-paladin' => 3], 'fetched' => $prior, 'totals' => [],
     ];
-    $matrix = HS_Matchups_Data::view('standard', ['rank' => 'legend', 'deck' => 'archmage-paladin']);
+    $matrix = HS_Matchups_Data::view('standard', ['rank' => 'legend', 'class' => '', 'q' => '', 'deck' => 'archmage-paladin']);
     $meta = HS_Meta_Data::view('standard', HS_Meta_Data::selection(['rank' => 'all', 'period' => 'patch']));
     $rows = array_column($meta['rows'], null, 'slug');
     foreach (['pure-paladin' => 'Чистый Паладин', 'archmage-paladin' => 'Паладин с Пленным верховным магом'] as $slug => $label) {

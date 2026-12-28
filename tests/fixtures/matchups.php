@@ -11,6 +11,8 @@ function do_action($hook, ...$args) {
     foreach ($GLOBALS['callbacks'][$hook] ?? [] as $callback) $callback(...$args);
 }
 function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'fixture.invalid') . $path; }
+function wp_upload_dir() { return ['baseurl' => '/wp-content/uploads']; }
+function set_url_scheme($url) { return $url; }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
 function esc_html($value) { return htmlspecialchars($value); }
@@ -43,6 +45,7 @@ class Manacost_Koloda_API {
 $dir = dirname(__DIR__, 2) . '/wordpress/mu-plugins/';
 require $dir . 'hs-soft-nav.php';
 require $dir . 'hs-archetypes.php';
+require $dir . 'hs-card-library/render.php';
 require $dir . 'hs-matchups.php';
 check(in_array(20, $hooks['pre_handle_404'], true), 'After tagDiv');
 foreach (['/matchups/' => 'standard', '/matchups/wild/' => 'wild', '/MATCHUPS' => 'standard'] as $url => $format) {
@@ -64,7 +67,7 @@ check(!isset($defaults['period']) && !isset($defaults['min_games']), 'Unsupporte
 // Only the sitemap and purge assertions need the real hostnames as input.
 $host = 'hs-manacost.ru';
 check(HS_Matchups_Seo::robots_txt('', true) === '', 'No sitemap before first import');
-$catalogue = ['frost-mage' => ['slug' => 'frost-mage', 'games' => 1], 'shadow-priest' => ['slug' => 'shadow-priest', 'games' => 0]];
+$catalogue = ['frost-mage' => ['slug' => 'frost-mage', 'games' => 1, 'name' => 'Фрост Маг', 'en' => 'Frost Mage', 'class' => 'mage'], 'shadow-priest' => ['slug' => 'shadow-priest', 'games' => 0, 'name' => 'Жрец Тьмы', 'en' => 'Shadow Priest', 'class' => '']];
 $options[HS_Archetypes_Data::OPTION] = ['formats' => ['standard' => ['items' => $catalogue], 'wild' => ['items' => array_slice($catalogue, 0, 1)]]];
 HS_Archetypes_Data::forget();
 check(HS_Matchups_Sync::run()['updated'] === 3, 'Three published matrices');
@@ -73,35 +76,45 @@ $view = HS_Matchups_Data::view('standard', $defaults);
 check(count($view['items']) === 2 && $view['pop']['frost-mage'] === 20.0 && $view['totals']['frost-mage'] === 52.0, 'Only rank-native numbers');
 // WP Rocket handles inline backgrounds independently of native image lazy loading.
 require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
-$view['items']['frost-mage'] += ['name' => 'Фрост Маг', 'class' => 'mage'];
-$view['items']['shadow-priest'] += ['name' => 'Жрец Тьмы', 'class' => ''];
 $html = HS_Matchups_Render::page('standard', $defaults, $view);
 check(!str_contains($html, '<ul class="hs-cat-head__stats"></ul>'), 'No empty stats in banner');
 $control = '<span style="background-image:url(/control.webp)"></span>';
 $input = $html . $control;
 $optimized = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadBackgroundImages($input, $input);
 check(str_contains($optimized, 'data-bg="/control.webp"'), 'WP Rocket rewrites an unprotected background');
-check(substr_count($html, '/crests/mage.webp') === 3 && substr_count($html, 'hs-arch-crest--none') === 3, 'Crests on both axes and mobile');
+$body_html = substr($html, strpos($html, 'class="mu-wide"'));
+check(substr_count($body_html, '/art/card-mage.webp') === 3 && substr_count($body_html, '/crests/mage.webp') === 3, 'Portraits on both axes and in the phone list');
+check(substr_count($body_html, 'hs-arch-thumb--crest') === 3, 'Only an unknown class is left without a picture');
 check(str_starts_with($optimized, $html), 'WP Rocket leaves the complete matchup markup unchanged');
-$view['items']['shadow-priest']['class'] = '../unknown';
+$view['items']['shadow-priest']['class'] = $view['own']['shadow-priest']['class'] = '../unknown';
 check(HS_Matchups_Render::page('standard', $defaults, $view) === $html, 'Unknown classes use the same fallback');
-check(str_contains($html, 'data-initial="Ж"'), 'Cyrillic initial without a class');
-check(!str_contains($html, 'class="mu-pages"'), 'No paging for a single window');
+check(!str_contains($html, 'name="group"') && !str_contains($html, 'name="row_group"'), 'No lists of windows for a single window');
+check(str_contains($html, '<select name="deck"') && !str_contains($html, '<details'), 'Phones choose their archetype from a list');
 $large = $view;
 for ($i = 3; $i <= 43; ++$i) {
     $slug = 'deck-' . $i;
     $large['items'][$slug] = ['name' => "Колода $i", 'slug' => $slug, 'class' => 'mage'];
     $large['pop'][$slug] = $large['totals'][$slug] = 1.0;
 }
+$large['own'] = $large['items'];
 $paged = HS_Matchups_Render::page('standard', ['group' => '4', 'row_group' => '2'] + $defaults, $large);
-check(str_contains($paged, 'Ваш архетип · строки') && str_contains($paged, '21–40 из 43'), 'Row position');
-check(str_contains($paged, 'Соперник · столбцы') && str_contains($paged, '31–40 из 43'), 'Column position');
-foreach (['?group=4"', '?group=4&amp;row_group=3"', '?group=3&amp;row_group=2"', '?group=5&amp;row_group=2"'] as $query) {
-    check(str_contains($paged, $query), "Independent previous and next links $query");
+foreach (['row_group' => ['Ваш архетип', 20, 2], 'group' => ['Соперники', 10, 4]] as $name => [$label, $size, $chosen]) {
+    check(1 === preg_match('/<select name="' . $name . '"[^>]*>(.*?)<\/select>/', $paged, $list), "List of windows $name");
+    $expected = '';
+    for ($n = 1; ($n - 1) * $size < 43; ++$n) {
+        $expected .= '<option value="' . ($n === 1 ? '' : $n) . '"' . ($n === $chosen ? ' selected' : '') . '>' . $label . ' ' . (($n - 1) * $size + 1) . '–' . min(43, $n * $size) . ' из 43</option>';
+    }
+    check($expected === $list[1], "Every window of $name, the first without a value");
 }
-$last = HS_Matchups_Render::page('standard', ['group' => '5', 'row_group' => '3'] + $defaults, $large);
-check(substr_count($last, '41–43 из 43') === 2 && str_contains($last, 'Колода 43'), 'Partial final windows');
-check(!str_contains($last, 'group=6') && !str_contains($last, 'row_group=4'), 'No next link past last window');
+$last = HS_Matchups_Render::page('standard', ['group' => '9', 'row_group' => '9'] + $defaults, $large);
+check(2 === substr_count($last, 'selected>Ваш архетип 41–43') + substr_count($last, 'selected>Соперники 41–43') && str_contains($last, 'Колода 43'), 'A window past the end is the last one');
+// The class and the search narrow the archetypes of the player; every opponent stays.
+$narrow = HS_Matchups_Data::view('standard', ['q' => 'ФРОСТ'] + $defaults);
+check(array_keys($narrow['own']) === ['frost-mage'] && $narrow['selected'] === 'frost-mage', 'Search keeps matching archetypes only');
+check(count($narrow['items']) === 2, 'Search leaves the opponents alone');
+check(array_keys(HS_Matchups_Data::view('standard', ['class' => 'mage'] + $defaults)['own']) === ['frost-mage'], 'Class of the player');
+$nobody = HS_Matchups_Render::page('standard', ['q' => 'нет такого'] + $defaults, ['own' => []] + $view);
+check(str_contains($nobody, 'Архетип не найден') && str_contains($nobody, 'Показать все') && !str_contains($nobody, '<table'), 'Empty search offers the full list');
 check(count($purges) === 1 && count($purges[0]) === 4, 'Both routes on both hosts');
 do_action('hs_archetypes_sync_result', ['updated' => 0]);
 check(count($purges) === 1, 'Avoid purging unchanged catalogue');
