@@ -2,6 +2,7 @@ import { ReaderCommentError } from './comments-store.js';
 import { verifiedReader } from './profile-http.js';
 import { requireSameSession } from './community-session.js';
 import { createProfileCards, ProfileCardBusyError } from './profile-card.js';
+import { profileLook } from './profile-look.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const UUID_VALUE = new RegExp(`^${UUID}$`, 'i');
@@ -9,7 +10,7 @@ const DECORATION_TIMEOUT_MS = 350;
 const publicRoute = new RegExp(`^/reader-api/v1/readers/(${UUID})(/avatar)?$`, 'i');
 const numberRoute = /^\/reader-api\/v1\/readers\/([1-9][0-9]{0,9})(\/avatar|\/card\.jpg)?$/;
 const publicNumber = value => Number.isSafeInteger(value) && value > 0 ? value : null;
-/** Short public address; legacy UUID links still resolve for profiles without a number. */
+/** Wire form of the public address: WordPress forwards it to /account/id<number>/. Legacy UUID links still resolve for profiles without a number. */
 const profileUrl = author => publicNumber(author.number) ? `/user/${author.number}/` : `/account/?reader=${author.id}`;
 const commentRoute = new RegExp(`^/reader-api/v1/comments/(${UUID})$`, 'i');
 const fail = (status, code) => { throw new ReaderCommentError(status, code); };
@@ -119,7 +120,7 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
   }
 
   /**
-   * Every reader profile is public at /user/<number>/. The page shows the live
+   * Every reader profile is public at /account/id<number>/. The page shows the live
    * profile the reader edits in the account; a comment ban hides it.
    */
   async function numberedProfile(request, url, match, signal) {
@@ -167,7 +168,7 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
       favoriteClass: current.favorite_class, avatarVersion: current.avatar_version, twitchUrl: current.twitch_url, youtubeUrl: current.youtube_url };
     const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id));
     dto.avatarUrl = current.avatar_version ? `/reader-api/v1/readers/${number}/avatar?v=${current.avatar_version}` : null;
-    return json(200, { profile: { ...dto, comments: comments.publishedCount(current.id) }, ...(feed ? { recent: feed } : {}) });
+    return json(200, { profile: { ...dto, ...profileLook(current), comments: comments.publishedCount(current.id) }, ...(feed ? { recent: feed } : {}) });
   }
 
   async function thread(request, url, postId, id, signal) {

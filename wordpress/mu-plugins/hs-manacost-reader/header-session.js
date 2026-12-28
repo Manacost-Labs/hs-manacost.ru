@@ -52,7 +52,7 @@
   let warmed = 0;
   const warm = ({ target }) => {
     const link = target instanceof Element && target.closest('a[href]');
-    if (!link || link.origin !== location.origin || link.pathname !== '/account/' || location.pathname === '/account/'
+    if (!link || link.origin !== location.origin || link.pathname !== '/account/' || /^\/account\//.test(location.pathname)
       || !document.cookie.split('; ').includes(`${hint}=1`) || Date.now() - warmed < 4000) return;
     warmed = Date.now();
     fetch('/reader-api/v1/me', { credentials: 'same-origin', cache: 'no-store', keepalive: true }).catch(() => {});

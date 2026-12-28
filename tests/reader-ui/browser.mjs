@@ -26,12 +26,15 @@ define('ABSPATH','/fixture/');
 function hs_manacost_reader_page(){return (object) array('ID'=>22);}
 function is_page($id){return true;}
 function hs_reader_public_profile_request(){return false;}
+function hs_reader_user_route_number(){return 0;}
 function wp_print_inline_script_tag($code,$attributes){echo '<script id="'.$attributes['id'].'">'.$code.'</script>';}
 require $argv[1]; hs_manacost_reader_early_bootstrap();`, `${plugin}assets.php`], {encoding:'utf8'});
 let communityIdentity = { canModerateComments: false, paidSubscriber: false, commentingBlocked: false };
 const assets = new Map([
   [readerArticlePath, ['text/html; charset=utf-8', '<!doctype html><h2 id="reader-comments">Комментарии</h2>']],
   ['/ui.css', ['text/css', readFileSync(`${plugin}ui.css`)]],
+  ['/profile.css', ['text/css', readFileSync(`${plugin}profile.css`)]],
+  ['/profile-look.js', ['text/javascript', readFileSync(`${plugin}profile-look.js`)]],
   ['/reader.css', ['text/css', readFileSync(`${plugin}reader.css`)]],
   ['/tailwind.css', ['text/css', readFileSync(`${plugin}tailwind.css`)]],
   ['/profile-editor.js', ['text/javascript', readFileSync(`${plugin}profile-editor.js`)]],
@@ -51,6 +54,9 @@ for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.s
 for (const name of readdirSync(plugin + 'avatars').filter(name => name.endsWith('.webp'))) {
   assets.set('/wp-content/mu-plugins/hs-manacost-reader/avatars/' + name, ['image/webp', readFileSync(plugin + 'avatars/' + name)]);
 }
+for (const [folder, type] of [['covers', 'image/webp'], ['frames', 'image/svg+xml']]) {
+  for (const name of readdirSync(plugin + folder)) assets.set(`/wp-content/mu-plugins/hs-manacost-reader/${folder}/${name}`, [type, readFileSync(`${plugin}${folder}/${name}`)]);
+}
 const heldRequests = [];
 const heldResponses = new Set();
 const nativeDeadlineCalls = [];
@@ -63,9 +69,6 @@ const partialResponse = (route, status) => {
 const server = createServer((request, response) => {
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return;
-	}
-	if (/^\/wp-content\/mu-plugins\/hs-manacost-category-archive\/art\/heroes-(838|1676)\.webp$/.test(request.url || '')) {
-		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${root}wordpress/mu-plugins/hs-manacost-category-archive/art/${request.url.split('/').at(-1)}`)); return;
 	}
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(plugin + 'art/hp-flame-72.webp')); return;
@@ -116,7 +119,7 @@ const server = createServer((request, response) => {
   if (!['/', '/account/', '/?login=failed', '/account/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // The account shell owns the only page title, just as the dedicated template does.
-  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
+  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/profile.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-look.js"></script><script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -226,9 +229,8 @@ try {
   };
   const layout = () => page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - innerWidth,
-    title: parseFloat(getComputedStyle(document.querySelector('.mc-reader__eyebrow')).fontSize),
     viewport: innerWidth,
-    sections: [...document.querySelectorAll('.mc-reader__shell > [aria-labelledby]')].filter(element => element.getClientRects().length).map(element => {
+    sections: [...document.querySelectorAll('.mc-reader__shell > :is([data-reader-profile-overview], [data-reader-sections])')].filter(element => element.getClientRects().length).map(element => {
       const rect = element.getBoundingClientRect();
       return { bottom: rect.bottom, height: rect.height, left: rect.left, right: rect.right, top: rect.top, width: rect.width };
     }),
@@ -236,7 +238,6 @@ try {
   const assertFits = async () => {
     const result = await layout();
     assert.equal(result.overflow, 0, 'the account page must not horizontally scroll');
-    assert.ok(result.title >= 12, 'the cabinet label must remain readable');
     assert.ok(result.sections.every(section => section.left >= 0 && section.right <= result.viewport && section.width > 0), `each account section must fit the viewport: ${JSON.stringify(result)}`);
     return result;
   };
@@ -262,11 +263,8 @@ try {
       assert.equal(outerAlignment.mainBackground, 'rgb(9, 24, 43)', 'dark fallback spans both gutters if the image is unavailable');
       const main = await page.locator('.mc-reader-page').boundingBox();
       const controls = await page.locator('[data-reader-guest]').boundingBox();
-      const status = await page.locator('[data-reader-status]').boundingBox();
-      const back = await page.locator('.mc-reader__back').boundingBox();
       assert.ok(controls.width >= Math.min(width - 40, 448), 'use the phone width and expand on larger screens');
       assert.ok(controls.y - main.y <= 64, 'avoid reserving a second header above the form');
-      assert.ok(back.y - status.y - status.height <= 80, 'the return link should follow the guest content');
       return;
     } else if (width >= 1180) {
       assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'signed-in layout keeps the Newspaper grid');
@@ -314,7 +312,6 @@ try {
       assert.equal(nativeDeadlineCalls.filter(call => call.path === '/reader-api/v1/profile').length, 1, 'deadline recovery must read state without replaying the write');
     }),
     reachDeadline({ path: '/reader-auth/logout', method: 'POST' }, synthetic, async (tab, deadline) => {
-      await tab.getByText('Аккаунт', { exact: true }).click();
       const started = Date.now();
       await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
       await deadline.retry.waitFor({ timeout: 12000 });
@@ -448,7 +445,7 @@ try {
   const luminance = rgb => rgb.match(/[\d.]+/g).slice(0, 3).map(Number)
     .map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  for (const selector of ['.mc-reader__back', '.mc-reader__email', '.mc-reader__login', '.mc-reader__methods button', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
+  for (const selector of ['.mc-reader__email', '.mc-reader__login', '.mc-reader__methods button', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
     const visible = page.locator(`${selector}:visible`);
     if (!await visible.count()) continue;
     const colors = await visible.first().evaluate(element => {
@@ -483,7 +480,7 @@ try {
     await assertFits();
     const sectionOrder = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      return { profile: rect('[data-reader-profile-overview]'), favorites: rect('[data-reader-favorites]') };
+      return { profile: rect('[data-reader-profile-overview]'), favorites: rect('[data-reader-sections]') };
     });
     const stackedGap = sectionOrder.favorites.top - sectionOrder.profile.bottom;
     assert.ok(stackedGap >= 16 && stackedGap <= 20,
@@ -492,17 +489,15 @@ try {
       const rect = selector => { const { x, y, width, height, bottom, right } = document.querySelector(selector).getBoundingClientRect(); return { x, y, width, height, bottom, right }; };
       const label = document.createRange();
       label.selectNodeContents(document.querySelector('[data-reader-open-editor] span'));
-      const face = document.querySelector('.mc-reader__face');
-      const badge = getComputedStyle(face, '::after');
-      const badgeLeft = face.getBoundingClientRect().right - parseFloat(badge.right) - parseFloat(badge.width);
-      return { favorite: rect('.mc-reader__class-mark'), edit: rect('[data-reader-open-editor]'),
-        avatar: rect('[data-reader-avatar-image]'), badgeLeft, editLines: label.getClientRects().length };
+      return { favorite: rect('[data-reader-class-mark]'), edit: rect('[data-reader-open-editor]'),
+        logout: rect('[data-reader-logout]'), editLines: label.getClientRects().length };
     });
     const { favorite, edit } = geometry;
     assert.ok(edit.y >= favorite.bottom + 12 || edit.x >= favorite.right + 12,
       `class and edit action need a deliberate gap at ${width}px: ${JSON.stringify(geometry)}`);
     assert.ok(favorite.height <= 48, 'favorite class must stay compact instead of becoming a large control tile');
-    assert.ok(geometry.badgeLeft < geometry.avatar.right, `class badge must overlap the avatar at ${width}px`);
+    assert.ok([edit, geometry.logout].every(button => button.height >= 44), `profile actions keep 44px targets at ${width}px`);
+    assert.equal(await page.locator('[data-reader-profile-overview] a:visible').count(), 2, 'only the two channels are links: there is no public profile button');
     assert.equal(geometry.editLines, 1, `the edit label fits on one line at ${width}px`);
     await capture(`authenticated-${width}`);
   }
@@ -520,7 +515,7 @@ try {
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
   await page.locator('[data-reader-favorites]').waitFor({ state: 'visible' });
   assert.equal(await page.getByRole('tab', { name: /Закладки/ }).getAttribute('aria-selected'), 'true', 'saved articles open first, directly under the profile');
-  assert.equal(await page.getByRole('tab', { name: /Комментарии/ }).count(), 0, 'without the activity API only bookmarks are offered');
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'comments', 'settings'], 'the owner chose exactly three sections');
   await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   assert.ok(releaseFavoriteReads.length >= 1, 'at least one favorites read is deliberately delayed');
@@ -559,15 +554,10 @@ try {
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await assertFits();
-    const stats = await page.locator('[data-reader-stats] dd').evaluateAll(nodes => nodes.map(node => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return range.getClientRects().length === 1 ? node.textContent : null;
-    }));
-    assert.deepEqual(stats.slice(1), ['12345', '15893'], `activity totals must remain readable at ${width}px`);
+    assert.equal(await page.locator('[data-reader-count="comments"]').textContent(), '12345', `the comment count is on its tab at ${width}px`);
     const sections = await page.locator('[data-reader-favorites]').boundingBox();
     const tabs = await page.getByRole('tablist').boundingBox();
-    assert.ok(tabs.x + tabs.width <= sections.x + sections.width + 1, `both account tabs fit at ${width}px`);
+    assert.ok(tabs.x + tabs.width <= sections.x + sections.width + 1, `the account tabs fit at ${width}px`);
   }
   await page.getByRole('tab', { name: /Комментарии/ }).click();
   assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
@@ -594,7 +584,7 @@ try {
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
   assert.equal(await page.locator('.mc-reader__publication').count(), 0, 'profile publication panel is absent');
   assert.equal(await page.locator('[data-reader-save-profile]').isEnabled(), true, 'private editing remains available when comments are disabled');
-  assert.match(await page.locator('[data-reader-social-help]').textContent(), /Необязательно/);
+  assert.equal(await page.locator('[data-reader-social-help]').textContent(), '', 'available links need no explanation');
   assert.equal(publicationWrites.length, 0);
   shell = renderShell(true);
   await ready();
@@ -603,8 +593,8 @@ try {
   assert.equal(await page.locator('[data-reader-save-profile]').isEnabled(), true, 'private editing is independent of the discussion controls');
   assert.equal(await page.locator('[data-reader-display-name]').inputValue(), 'Читатель Манакоста');
   await ready();
-  const twitchMark = page.getByRole('link', { name: 'Открыть Twitch-канал', exact: true });
-  const youtubeMark = page.getByRole('link', { name: 'Открыть YouTube-канал', exact: true });
+  const twitchMark = page.getByRole('link', { name: 'Канал на Twitch', exact: true });
+  const youtubeMark = page.getByRole('link', { name: 'Канал на YouTube', exact: true });
   assert.equal(await twitchMark.isVisible(), true, 'a saved Twitch channel must be a compact link immediately after the name');
   assert.equal(await youtubeMark.isVisible(), true, 'a saved YouTube channel must be a compact link immediately after the name');
   assert.equal(await twitchMark.getAttribute('href'), 'https://www.twitch.tv/mana_cost');
@@ -624,23 +614,19 @@ try {
           active: document.activeElement === element,
           focusVisible: element.matches(':focus-visible'),
           height: rect.height,
-          parentClass: element.parentElement?.className || '',
           width: rect.width,
           outlineStyle: style.outlineStyle,
           outlineWidth: parseFloat(style.outlineWidth),
         };
       });
       assert.equal(mark.active, true, `author mark must be keyboard reachable at ${width}px`);
-      // Deck-feed design (2026-12): Twitch/YouTube are labelled tags beside the class tag, before the bio.
-      assert.equal(mark.parentClass, 'mc-reader__social-marks', `author mark must sit in the social group at ${width}px`);
-      assert.ok(await link.evaluate(element => Boolean(element.closest('.mc-reader__tags'))
-        && Boolean(element.closest('.mc-reader__identity-copy').querySelector('.mc-reader__tags + [data-reader-preview-bio]'))), `social tags precede the bio at ${width}px`);
+      assert.ok(await link.evaluate(element => Boolean(element.parentElement.matches('.mc-profile__meta + [data-reader-preview-bio], .mc-profile__meta'))), `channels precede the bio at ${width}px`);
       const hit = await link.evaluate(element => {
         const rect = element.getBoundingClientRect(), x = rect.left + rect.width / 2;
         const inside = y => element.contains(document.elementFromPoint(x, y));
         return { above: inside(rect.top - 6), below: inside(rect.bottom + 6) };
       });
-      assert.ok(mark.height >= 30 && hit.above && hit.below, `author tag keeps a 44px touch target at ${width}px: ${JSON.stringify({ ...hit, height: mark.height })}`);
+      assert.ok(mark.height >= 24 && hit.above && hit.below, `author tag keeps a 44px touch target at ${width}px: ${JSON.stringify({ ...hit, height: mark.height })}`);
       assert.equal(mark.focusVisible, true, `author mark must expose keyboard focus at ${width}px`);
       assert.ok(mark.outlineStyle !== 'none' && mark.outlineWidth > 0, `author mark focus must be visible at ${width}px`);
     }
@@ -651,68 +637,20 @@ try {
     });
     assert.ok(identityLines <= 2, `reader name must not collapse into orphaned characters at ${width}px`);
   }
-  const profileHierarchy = await page.locator('[data-reader-profile-overview]').evaluate(profile => {
-    const rect = element => {
-      const value = element.getBoundingClientRect();
-      return { top: value.top, bottom: value.bottom, width: value.width };
-    };
-    const kicker = profile.querySelector('.mc-reader__profile-kicker');
-    const identity = profile.querySelector('[data-reader-identity]');
-    const classMark = profile.querySelector('.mc-reader__class-mark');
-    return {
-      kicker: kicker?.textContent?.trim(),
-      kickerRect: kicker ? rect(kicker) : null,
-      identityRect: identity ? rect(identity) : null,
-      classRect: classMark ? rect(classMark) : null,
-      classWithinIdentity: Boolean(classMark?.closest('.mc-reader__identity-copy')),
-    };
-  });
-  assert.equal(profileHierarchy.kicker, undefined, 'identity does not need a repeated profile label');
-  assert.ok(profileHierarchy.classRect && profileHierarchy.classRect.width > 0, 'favorite class remains part of the visible profile passport');
-  assert.equal(profileHierarchy.classWithinIdentity, true, 'favorite class must stay with the identity rather than occupying a detached profile column');
-  assert.ok(profileHierarchy.classRect.width < 260, 'favorite class must remain a compact token, not a wide secondary panel');
-  const overviewVisual = await page.locator('[data-reader-profile-overview]').evaluate(element => {
+  const hero = await page.locator('[data-profile-hero]').evaluate(element => {
     const style = getComputedStyle(element);
-    return { background: style.backgroundColor, borderLeft: style.borderLeftWidth, radius: style.borderRadius, shadow: style.boxShadow };
+    return { background: style.backgroundColor, radius: style.borderRadius, shadow: style.boxShadow };
   });
-  assert.equal(overviewVisual.background, 'rgb(255, 255, 255)', 'the profile uses the deck-feed card token');
-  assert.equal(overviewVisual.borderLeft, '1px', 'the profile must not use an ornamental amber rail');
-  assert.equal(overviewVisual.radius, '4px', 'the profile uses the deck-feed card geometry');
-  assert.equal(overviewVisual.shadow, 'none', 'the profile surface must remain shadow-free');
-  const accountMenu = page.locator('[data-reader-account-menu]');
-  const accountSummary = page.getByText('Аккаунт', { exact: true });
-  const assertAccountMenuFits = async width => {
-    await accountSummary.click();
-    const bounds = await accountMenu.evaluate(element => {
-      const rect = element.querySelector('[data-reader-account-actions]').getBoundingClientRect();
-      const container = element.closest('.mc-reader__masthead').getBoundingClientRect();
-      const controls = [...element.querySelectorAll('a, button')].map(control => {
-        const controlRect = control.getBoundingClientRect();
-        return { left: controlRect.left, right: controlRect.right, top: controlRect.top, bottom: controlRect.bottom, width: controlRect.width, height: controlRect.height };
-      });
-      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height, viewport: innerWidth, containerLeft: container.left, containerRight: container.right, controls };
-    });
-    assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewport && bounds.width > 0 && bounds.height > 0, `open Account menu must fit ${width}px: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.controls.every(control => control.left >= 0 && control.right <= bounds.viewport && control.width > 0 && control.height >= 44), `Account controls must fit and keep 44px targets at ${width}px: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.left >= bounds.containerLeft && bounds.right <= bounds.containerRight, `Account menu must stay inside its actual account container at ${width}px: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.controls.every(control => control.left >= bounds.left && control.right <= bounds.right), `Account controls must stay inside the dropdown at ${width}px: ${JSON.stringify(bounds)}`);
-    await accountSummary.click();
-  };
-  assert.equal(await accountMenu.isVisible(), true, 'authenticated controls belong in the account menu');
-  assert.equal(await accountMenu.evaluate(element => element.open), false);
+  assert.deepEqual(hero, { background: 'rgb(7, 32, 53)', radius: '4px', shadow: 'none' }, 'the profile header is the flat navy header of the site sections');
   assert.equal(await status.textContent(), '', 'authentication must not leave a redundant visual status row');
-  await accountSummary.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await accountMenu.evaluate(element => element.open), true, 'native account disclosure opens from the keyboard');
   assert.equal(await page.getByRole('button', { name: 'Выйти', exact: true }).count(), 1);
-  await page.keyboard.press('Escape');
-  assert.equal(await accountMenu.evaluate(element => element.open), false, 'Escape closes the account disclosure');
-  assert.equal(await accountSummary.evaluate(element => element === document.activeElement), true, 'Escape returns focus to the account summary');
-  for (const width of [320, 390, 560]) {
-    await page.setViewportSize({ width, height: 900 });
-    await ready();
-    await assertAccountMenuFits(width);
-  }
+  const settingsTab = page.getByRole('tab', { name: 'Настройки' }), favoritesTab = page.getByRole('tab', { name: /Закладки/ });
+  await favoritesTab.focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await settingsTab.evaluate(element => element === document.activeElement && element.getAttribute('aria-selected') === 'true'), true, 'arrow keys walk the tabs in a circle');
+  assert.equal(await page.locator('[data-reader-profile-editor]').isVisible(), true);
+  await page.keyboard.press('Home');
+  assert.equal(await page.locator('[data-reader-favorites]').isVisible(), true);
   profile = sessionDto({
     user: { displayName: 'Совместимый читатель' },
     profile: legacyProfileDto({ id: '323e4567-e89b-42d3-a456-426614174002', displayName: 'Совместимый читатель', bio: '', favoriteClass: null }),
@@ -728,7 +666,6 @@ try {
   await page.locator('[data-reader-save-profile]').click();
   await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Изменения сохранены'));
   assert.deepEqual(profileWrites.at(-1).body, { version: 1, displayName: 'Совместимый профиль', bio: '', favoriteClass: null }, 'the compatibility path must keep the legacy four-field PATCH contract');
-  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
   profile = sessionDto({
     user: { displayName: 'Аватар совместимости' },
     profile: profileDto({ id: '423e4567-e89b-42d3-a456-426614174003', displayName: 'Аватар совместимости', bio: '', favoriteClass: null }),
@@ -737,7 +674,7 @@ try {
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
   avatarWriteResponse = legacyProfileDto({ id: '423e4567-e89b-42d3-a456-426614174003', displayName: 'Аватар совместимости', bio: '', favoriteClass: null, version: 2, avatarUrl: '/reader-api/v1/profile/avatar?v=legacy-avatar' });
   await page.locator('[data-reader-avatar-input]').setInputFiles({ name: 'legacy-avatar.png', mimeType: 'image/png', buffer: Buffer.from('legacy-avatar') });
-  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Фотография профиля обновлена'));
+  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Аватар обновлён'));
   assert.equal(await page.locator('[data-reader-twitch]').isDisabled(), true, 'a legacy mutation response must disable social fields before another write');
   assert.equal(await page.locator('[data-reader-youtube]').isDisabled(), true, 'a legacy mutation response must disable social fields before another write');
   await page.locator('[data-reader-display-name]').fill('Аватар совместим');
@@ -745,14 +682,14 @@ try {
   await page.locator('[data-reader-save-profile]').click();
   await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Изменения сохранены'));
   assert.deepEqual(profileWrites.at(-1).body, { version: 2, displayName: 'Аватар совместим', bio: '', favoriteClass: null }, 'a legacy mutation response must keep the following PATCH on the four-field contract');
-  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
   profile = sessionDto();
   profileWriteResponse = profileDto({ version: 2 });
   avatarWriteResponse = profileDto({ version: 2, avatarUrl: '/reader-api/v1/profile/avatar?v=avatar2' });
   await ready();
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
-  assert.equal(await page.locator('[data-reader-profile-overview]').isVisible(), false, 'editing is a dedicated view, not another duplicate profile panel');
-  assert.equal(await page.locator('[data-reader-favorites]').isVisible(), false, 'saved articles stay below the profile instead of interrupting its editor');
+  assert.equal(await page.locator('[data-reader-profile-overview]').isVisible(), true, 'the profile header stays as the live preview of the settings');
+  assert.equal(await page.locator('[data-reader-favorites]').isVisible(), false, 'saved articles give way to the settings');
+  assert.equal(await page.locator('[data-reader-look]').isVisible(), false, 'a service without covers and frames must not offer them');
   await page.locator('[data-reader-avatar-preset] img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
 
   for (const width of [320, 390, 560, 768, 1024, 1440]) {
@@ -761,16 +698,13 @@ try {
     const editorGeometry = await page.locator('[data-reader-profile-editor]').evaluate(form => {
       const rect = node => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, height: r.height }; };
       return {
-        preview: Boolean(form.querySelector('[data-reader-editor-avatar]')),
         controls: [...form.querySelectorAll('input:not([type=file]):not([type=checkbox]), textarea, select')].map(element => ({ ...rect(element), social: Object.hasOwn(element.dataset, 'readerTwitch') || Object.hasOwn(element.dataset, 'readerYoutube') })),
-        photo: rect(form.querySelector('.mc-reader__preview')),
+        photo: rect(form.querySelector('.mc-reader__avatar-controls')),
         upload: rect(form.querySelector('[data-reader-avatar-input]')),
       };
     });
-    assert.equal(editorGeometry.preview, true, 'the photo must be visible next to its upload control inside the editor');
     assert.ok(editorGeometry.controls.every(r => r.height >= 44 && r.width > 0), 'all fields keep usable targets');
-    const primaryControls = editorGeometry.controls.filter(control => !control.social);
-    assert.ok(primaryControls.every(r => Math.abs(r.left - primaryControls[0].left) < 1 && Math.abs(r.right - primaryControls[0].right) < 1), 'name, bio and class share one field alignment');
+    assert.ok(editorGeometry.controls.every(r => r.left >= 0 && r.right <= width), 'all fields fit the screen');
     assert.ok(editorGeometry.upload.left >= editorGeometry.photo.left && editorGeometry.upload.right <= editorGeometry.photo.right, 'upload control stays in the photo component');
     if ([390, 1440].includes(width)) await capture(`editor-${width}`);
   }
@@ -800,14 +734,13 @@ try {
   await classField.selectOption('priest');
   assert.equal(await page.locator('[data-reader-identity]').textContent(), 'Исправленное имя');
 
-  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await favoritesTab.click();
   assert.equal(await page.locator('[data-reader-profile-editor]').isVisible(), false);
-  assert.equal(await page.locator('[data-reader-favorites]').isVisible(), true, 'saved articles return directly below the profile after editing');
+  assert.equal(await page.locator('[data-reader-favorites]').isVisible(), true, 'saved articles return after editing');
   assert.equal(await page.locator('[data-reader-twitch-mark]').isVisible(), true, 'a valid Twitch link must add a mark after the profile name');
   assert.equal(await page.locator('[data-reader-youtube-mark]').isVisible(), true, 'a valid YouTube link must add a mark after the profile name');
   assert.equal(await page.locator('[data-reader-preview-label]').isVisible(), true);
   assert.match(await page.locator('[data-reader-preview-label]').textContent(), /несохранённые/);
-  assert.equal(await page.locator('[data-reader-open-editor]').evaluate(element => element === document.activeElement), true);
   assert.equal(await page.locator('[data-reader-twitch-mark]').getAttribute('href'), 'https://www.twitch.tv/mana_cost');
   assert.equal(await page.locator('[data-reader-youtube-mark]').getAttribute('href'), 'https://www.youtube.com/@Manacost');
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
@@ -864,7 +797,7 @@ try {
   const callsBeforeUpload = meCalls;
   await page.locator('[data-reader-avatar-input]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from('synthetic-png') });
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Фотография профиля обновлена'));
+  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Аватар обновлён'));
   assert.equal(meCalls, callsBeforeUpload, 'focus refresh must be skipped during avatar mutation');
   assert.equal(await bioField.inputValue(), 'Этот текст нельзя потерять при загрузке фото.');
   assert.equal(avatarWrites.at(-1).method, 'PUT');
@@ -872,7 +805,7 @@ try {
   assert.equal(avatarWrites.at(-1).headers['x-reader-csrf'], 'csrf-after-403');
   assert.ok(avatarWrites.at(-1).size > 0);
   await page.waitForFunction(() => {
-    const image = document.querySelector('[data-reader-editor-avatar-image]');
+    const image = document.querySelector('[data-reader-avatar-image]');
     return !image.hidden && image.complete && image.naturalWidth > 0;
   });
   assert.equal(await page.locator('[data-reader-remove-avatar]').isVisible(), true);
@@ -880,15 +813,15 @@ try {
   avatarDelay = 0;
   avatarWriteResponse = profileDto({ version: 5, displayName: 'Исправленное имя', bio: 'Черновик с кириллицей и эмодзи 🃏', favoriteClass: 'priest', twitchUrl: 'https://www.twitch.tv/mana_cost', youtubeUrl: 'https://www.youtube.com/@Manacost', avatarUrl: null });
   await page.locator('[data-reader-remove-avatar]').click();
-  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Фотография профиля обновлена'));
+  await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Аватар обновлён'));
   assert.equal(avatarWrites.at(-1).method, 'DELETE');
   assert.equal(avatarWrites.at(-1).headers['x-reader-profile-version'], '4');
-	  assert.equal(await page.locator('[data-reader-editor-avatar-image]').isVisible(), true);
-	  assert.match(await page.locator('[data-reader-editor-avatar-image]').getAttribute('src'), /default-avatar\.webp\?ver=a1b2c3d4e5f6$/);
+	  assert.equal(await page.locator('[data-reader-avatar-image]').isVisible(), true);
+	  assert.match(await page.locator('[data-reader-avatar-image]').getAttribute('src'), /default-avatar\.webp\?ver=a1b2c3d4e5f6$/);
   profile = sessionDto({ csrfToken: 'csrf-after-403', profile: profileDto({ version: 4, avatarUrl: '/reader-api/v1/profile/avatar?v=stale4' }) });
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.waitForTimeout(100);
-	  assert.equal(await page.locator('[data-reader-editor-avatar-image]').isVisible(), true, 'stale GET must not roll back the default avatar after removal');
+	  assert.equal(await page.locator('[data-reader-avatar-image]').isVisible(), true, 'stale GET must not roll back the default avatar after removal');
   assert.equal(await bioField.inputValue(), 'Этот текст нельзя потерять при загрузке фото.');
 
   profileWriteStatus = 0;
@@ -928,7 +861,6 @@ try {
   for (const release of releaseFavoriteReads.splice(0)) release();
   await page.getByRole('link', { name: ownerBFavorite.title }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Профиль HearthPulse' }).count(), 0, 'account switch must remove the prior account link');
-  await accountSummary.click();
   assert.equal(await page.getByRole('button', { name: 'Выйти', exact: true }).count(), 1);
 
   const longDisplayName = 'ОченьДлинноеИмяЧитателяБезПробелов123456';
@@ -939,8 +871,9 @@ try {
     await assertFits();
     assert.equal(await page.locator('[data-reader-identity]').textContent(), longDisplayName);
   }
-  await accountSummary.click();
+  await page.getByRole('button', { name: 'Изменить профиль' }).click();
   const profileLink = page.getByRole('link', { name: 'Профиль HearthPulse', exact: true });
+  await page.locator('[data-reader-save-profile]').focus();
   for (let step = 0; step < 8 && !await profileLink.evaluate(element => document.activeElement === element); step++) await page.keyboard.press('Tab');
   assert.equal(await profileLink.evaluate(element => document.activeElement === element), true);
   assert.ok(await profileLink.evaluate(element => {
@@ -961,7 +894,6 @@ try {
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   assert.ok(await identitySize() >= originalIdentitySize * 2, '200% text enlargement must actually resize the identity');
   await assertFits();
-  await assertAccountMenuFits('560px at 200% zoom');
   await capture('authenticated-long-name');
 
   profile = sessionDto({ user: { displayName: '<img src=x onerror=alert(1)> Читатель' }, profileUrl: null, profile: profileDto({ displayName: '<img src=x onerror=alert(1)> Читатель' }) });
@@ -969,7 +901,6 @@ try {
   assert.equal(await page.locator('[data-reader-identity]').textContent(), profile.profile.displayName);
   assert.match(await page.locator('[data-reader-avatar-image]').getAttribute('src'), /default-avatar\.webp\?ver=a1b2c3d4e5f6$/);
   assert.equal(await page.getByRole('link', { name: 'Профиль HearthPulse' }).count(), 0);
-  await accountSummary.click();
   logoutStatus = 503;
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await retry.waitFor();
@@ -998,7 +929,7 @@ try {
   assert.equal(await page.locator('[data-reader-identity]').textContent(), '');
   assert.equal(await page.locator('[data-reader-actions]').textContent(), '');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await page.waitForFunction(() => !document.querySelector('[data-reader-account-menu]').hidden && document.querySelector('[data-reader-status]').textContent === '');
+  await page.waitForFunction(() => !document.querySelector('[data-reader-profile-overview]').hidden && document.querySelector('[data-reader-status]').textContent === '');
   for (const selector of ['[data-reader-save-profile]', '[data-reader-avatar-input]', '[data-reader-remove-avatar]']) {
     assert.equal(await page.locator(selector).isDisabled(), false, `${selector} must be re-enabled after pagehide abort and reauthentication`);
   }

@@ -48,8 +48,9 @@
 		const actions = root.querySelector( '[data-reader-actions]' );
 		const guestPanel = root.querySelector( '[data-reader-guest]' );
 		let loginFailed = takeLoginFailure();
-		const accountMenu = root.querySelector( '[data-reader-account-menu]' );
-		const accountActions = root.querySelector( '[data-reader-account-actions]' );
+		const logoutButton = root.querySelector( '[data-reader-logout]' );
+		const hearthpulse = root.querySelector( '[data-reader-hearthpulse]' );
+		const sections = root.querySelector( '[data-reader-sections]' );
 		const administrator = root.querySelector( '[data-reader-administrator]' );
 		const paid = root.querySelector( '[data-reader-paid]' );
 		const profileOverview = root.querySelector( '[data-reader-profile-overview]' );
@@ -60,10 +61,14 @@
 		const favoritesMore = root.querySelector( '[data-reader-favorites-more]' );
 		const $ = selector => root.querySelector( selector );
 		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
-		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' );
+		const search = $( '[data-reader-favorites-search]' ), numberMark = $( '[data-reader-public-number]' );
 		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
 		const cards = new Map();
 		let activityController = null, activityLoaded = false;
+		// On /account/id<number>/ the same HTML also carries the public view; this script opens the owner's one.
+		const page = root.closest( '[data-profile-page]' );
+		const inAccount = () => ! page || page.dataset.profileView === 'account';
+		let viewedNumber = Number( page?.dataset.profilePage ) || 0;
 		const email = window.hsManacostReaderEmail.create( guestPanel, actions );
 		const logoutEndpoint = endpoint( root, 'logoutEndpoint', '/reader-auth/logout' );
 		const meEndpoint = endpoint( root, 'meEndpoint', '/reader-api/v1/bootstrap' );
@@ -94,6 +99,21 @@
 		// While the sign-in check runs the cabinet shows a quiet placeholder card, not the message.
 		function checking( on ) {
 			root.toggleAttribute( 'data-reader-checking', on );
+		}
+
+		function showView( name ) {
+			if ( page ) page.dataset.profileView = name;
+		}
+
+		function setAddress( path ) {
+			if ( window.location.pathname !== path ) window.history.replaceState( window.history.state, '', path + window.location.search + window.location.hash );
+		}
+
+		// A signed-out account has nothing to show on a profile address: the login form lives at /account/.
+		function leaveProfilePage() {
+			viewedNumber = 0;
+			showView( 'account' );
+			if ( root.hasAttribute( 'data-profile-pages' ) ) setAddress( '/account/' );
 		}
 
 		function clearAdministrator() {
@@ -185,14 +205,9 @@
 			activityLoaded = false;
 			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
 			if ( activityStatus ) activityStatus.textContent = '';
-			for ( const name of [ 'favorites', 'comments', 'reactions' ] ) setCount( name, 0 );
-			if ( stats ) stats.hidden = true;
-			const numberBadge = $( '[data-reader-public-number]' );
-			if ( numberBadge ) { numberBadge.hidden = true; numberBadge.textContent = ''; numberBadge.removeAttribute( 'href' ); }
+			for ( const name of [ 'favorites', 'comments' ] ) setCount( name, 0 );
 			if ( search ) search.value = '';
-			tabs[ 1 ]?.setAttribute( 'hidden', '' );
 			if ( newReplies ) newReplies.hidden = true;
-			selectTab( 'favorites' );
 		}
 
 		function selectTab( name, focus = false ) {
@@ -208,10 +223,17 @@
 			if ( name === 'comments' && newReplies ) newReplies.hidden = true;
 		}
 
+		function openTab( name, focus = false ) {
+			selectTab( name, focus );
+			if ( name === 'settings' || ! sessionActive ) return;
+			// A profile save may have interrupted a pending session check, and a failed list gets another try.
+			if ( ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
+			else revealFavorites();
+		}
+
 		function setCount( name, value ) {
-			const count = $( `[data-reader-count="${ name }"]` ), stat = $( `[data-reader-stat="${ name }"]` );
+			const count = $( `[data-reader-count="${ name }"]` );
 			if ( count ) count.textContent = value ? String( value ) : '';
-			if ( stat ) stat.textContent = String( value || 0 );
 		}
 
 		function element( tag, className, value ) {
@@ -221,7 +243,7 @@
 			return node;
 		}
 
-		// Public covers and sections; a failure leaves plain title cards.
+		// Public covers; a failure leaves plain title cards.
 		async function loadCards( ids ) {
 			const missing = [ ...new Set( ids ) ].filter( id => ! cards.has( id ) ).slice( 0, 20 );
 			if ( ! missing.length ) return;
@@ -236,7 +258,7 @@
 					const local = value => typeof value === 'string' && value.startsWith( window.location.origin + '/' );
 					const image = local( item.image ) ? item.image : '';
 					const srcset = image && typeof item.srcset === 'string' && item.srcset.split( ',' ).every( part => local( part.trim().split( ' ' )[ 0 ] ) ) ? item.srcset : '';
-					cards.set( item.postId, { image, srcset, section: typeof item.section === 'string' ? item.section.slice( 0, 60 ) : '' } );
+					cards.set( item.postId, { image, srcset } );
 				}
 				// Covers can arrive after a removal or a search. Keep the current links, focus and status.
 				for ( const link of favoritesList.querySelectorAll( '[data-reader-card]' ) ) {
@@ -257,36 +279,25 @@
 			if ( card?.image ) {
 				const image = element( 'img' );
 				image.src = card.image; image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
-				if ( card.srcset ) { image.srcset = card.srcset; image.sizes = '(max-width: 560px) 120px, 300px'; }
+				if ( card.srcset ) { image.srcset = card.srcset; image.sizes = '(max-width: 700px) 120px, (max-width: 900px) 50vw, 341px'; }
 				article.querySelector( '.mc-reader__favorite-cover' ).append( image );
-			}
-			if ( card?.section ) {
-				const section = element( 'span', 'mc-reader__favorite-section', card.section );
-				section.setAttribute( 'aria-hidden', 'true' );
-				article.insertBefore( section, article.firstChild );
 			}
 		}
 
 		function favoriteRow( item ) {
-			const row = document.createElement( 'li' );
-			row.className = 'mc-reader__favorite';
+			const row = element( 'li', 'mc-reader__favorite' );
 			row.dataset.favoriteId = item.id;
-			const article = document.createElement( 'a' );
-			article.className = 'mc-reader__favorite-link';
+			const article = element( 'a', 'mc-reader__favorite-link' );
 			article.dataset.readerCard = String( item.postId );
 			article.href = item.path;
 			article.append( element( 'span', 'mc-reader__favorite-title', item.title ), element( 'span', 'mc-reader__favorite-cover' ) );
 			decorateFavorite( article, cards.get( item.postId ) );
-			const controls = document.createElement( 'div' );
-			controls.className = 'mc-reader__favorite-actions';
-			const saved = document.createElement( 'span' );
-			saved.className = 'mc-reader__favorite-label';
-			saved.textContent = savedDate( item.createdAt ) && `Сохранено ${ savedDate( item.createdAt ) }`;
-			saved.hidden = ! saved.textContent;
-			const remove = actionButton( 'Убрать', 'mc-reader__favorite-remove mc-ui-button mc-ui-button--text' );
-			remove.setAttribute( 'aria-label', `Убрать «${ item.title }» из избранного` );
+			const controls = element( 'div', 'mc-reader__favorite-actions' );
+			const remove = actionButton( '', 'mc-reader__favorite-remove' );
+			remove.title = 'Убрать из закладок';
+			remove.setAttribute( 'aria-label', `Убрать «${ item.title }» из закладок` );
 			remove.addEventListener( 'click', () => { void removeFavorite( item, remove ); } );
-			controls.append( saved, remove );
+			controls.append( element( 'span', 'mc-reader__favorite-label', savedDate( item.createdAt ) ), remove );
 			row.append( article, controls );
 			return row;
 		}
@@ -454,17 +465,14 @@
 		}
 
 		function activityItem( item, reply ) {
-			const row = element( 'li', 'mc-reader__activity-item' );
-			const head = element( 'p', 'mc-reader__activity-meta' );
-			if ( reply ) head.append( element( 'b', '', item.author.name ), ' ответил(а) · ' );
-			const link = element( 'a', '', `«${ item.title }»` );
+			const row = element( 'li' );
+			const meta = element( 'p', 'mc-profile__post-meta' );
+			if ( reply ) meta.append( element( 'b', '', item.author.name ), ' · ' );
+			const link = element( 'a', '', item.title );
 			link.href = `${ item.path }#reader-comments`;
-			head.append( reply ? '' : 'в ', link, ` · ${ savedDate( item.createdAt ) }` );
-			row.append( head, element( 'p', 'mc-reader__activity-body', item.body ) );
-			if ( ! reply ) {
-				const facts = [ item.status === 'pending' ? 'на проверке' : '', item.reactions ? `реакций: ${ item.reactions }` : '', item.replies ? `ответов: ${ item.replies }` : '' ].filter( Boolean );
-				if ( facts.length ) row.append( element( 'p', 'mc-reader__activity-facts', facts.join( ' · ' ) ) );
-			}
+			const facts = reply ? [] : [ item.status === 'pending' ? 'на проверке' : '', item.reactions ? `реакций: ${ item.reactions }` : '', item.replies ? `ответов: ${ item.replies }` : '' ];
+			meta.append( link, [ '', savedDate( item.createdAt ), ...facts.filter( Boolean ) ].join( ' · ' ) );
+			row.append( element( 'p', 'mc-profile__post-body', item.body ), meta );
 			return row;
 		}
 
@@ -474,12 +482,13 @@
 				&& ( reply ? typeof item.author?.name === 'string' && item.author.name.length <= 160 : Number.isSafeInteger( item.reactions ) && Number.isSafeInteger( item.replies ) );
 		}
 
-		// Optional: older Reader releases answer 404 and the account keeps only bookmarks.
+		// Bookmarks and settings stay usable without it; opening the tab again repeats a failed request.
 		async function loadActivity() {
 			if ( activityLoaded || activityController || ! sessionActive ) return;
 			const ticket = generation, requestController = new AbortController();
 			const isCurrent = () => activityController === requestController && ticket === generation && sessionActive;
 			activityController = requestController;
+			if ( activityStatus ) activityStatus.textContent = 'Загружаем комментарии…';
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
 				const result = await readAccount( '/reader-api/v1/community/activity', {
@@ -497,14 +506,12 @@
 				}
 				if ( activityStatus ) activityStatus.textContent = mine.length ? '' : 'Вы ещё не писали комментариев. Откройте любую статью и начните обсуждение — ответы на ваши комментарии появятся здесь.';
 				setCount( 'comments', data.totals.comments );
-				setCount( 'reactions', data.totals.reactions );
-				tabs[ 1 ]?.removeAttribute( 'hidden' );
-				if ( stats ) stats.hidden = false;
 				// No stored read state: a reply from the last three days counts as new.
 				if ( newReplies ) newReplies.hidden = ! replies.some( item => item.createdAt > Date.now() - 3 * 864e5 );
-			} catch ( error ) { /* Bookmarks remain usable without community activity. */ }
+			} catch ( error ) { /* The status below says so. */ }
 			finally {
 				window.clearTimeout( deadline );
+				if ( isCurrent() && ! activityLoaded && activityStatus ) activityStatus.textContent = 'Не удалось загрузить комментарии. Попробуйте позже.';
 				if ( activityController === requestController ) activityController = null;
 			}
 		}
@@ -539,19 +546,15 @@
 			actions.replaceChildren();
 			email.clear();
 			if ( guestPanel ) guestPanel.hidden = true;
-			accountActions.replaceChildren();
-			accountMenu.open = false;
-			accountMenu.hidden = true;
+			sections.hidden = true;
+			selectTab( 'favorites' );
+			numberMark.hidden = true;
+			numberMark.textContent = '';
+			hearthpulse.hidden = true;
+			hearthpulse.removeAttribute( 'href' );
 			profileEditor?.clear();
 			currentCsrfToken = '';
 			sessionActive = false;
-		}
-
-		function link( label, className ) {
-			const node = document.createElement( 'a' );
-			node.className = className;
-			node.textContent = label;
-			return node;
 		}
 
 		function actionButton( label, className ) {
@@ -574,6 +577,11 @@
 		function guest( message ) {
 			clearPrivate();
 			window.hsManacostReaderHint?.( false );
+			if ( viewedNumber && ! inAccount() ) {
+				showView( 'public' );
+				return;
+			}
+			leaveProfilePage();
 			if ( guestPanel ) guestPanel.hidden = false;
 			checking( false );
 			status.textContent = loginFailed
@@ -585,6 +593,10 @@
 
 		function showRetry( message, retryAction = refresh, label = 'Повторить' ) {
 			clearPrivate();
+			if ( ! inAccount() ) {
+				showView( 'public' );
+				return;
+			}
 			checking( false );
 			status.textContent = message;
 			const retry = actionButton( label, 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
@@ -604,6 +616,12 @@
 
 		function authenticated( data, refreshOptions = {} ) {
 			if ( ! data || ! data.user || typeof data.user.displayName !== 'string' || typeof data.csrfToken !== 'string' || ! data.csrfToken || ! data.profile ) throw new Error( 'invalid_profile' );
+			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
+			if ( viewedNumber && viewedNumber !== publicNumber ) {
+				clearPrivate();
+				showView( 'public' );
+				return;
+			}
 			email.discard();
 			const wasActive = sessionActive;
 			const nextFavoritesOwnerId = typeof data.profile.id === 'string' ? data.profile.id : '';
@@ -616,32 +634,19 @@
 			loginFailed = false;
 			favoritesOwnerId = nextFavoritesOwnerId;
 			currentCsrfToken = data.csrfToken;
-			// Every profile is public at /user/<number>/ from the first sign-in.
-			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
-			const numberMark = $( '[data-reader-public-number]' );
-			if ( numberMark ) {
-				numberMark.textContent = publicNumber ? `ID ${ publicNumber }` : '';
-				numberMark.hidden = ! publicNumber;
-				if ( publicNumber ) numberMark.href = `/user/${ publicNumber }/`;
-				else numberMark.removeAttribute( 'href' );
-			}
+			numberMark.textContent = publicNumber ? `ID ${ publicNumber }` : '';
+			numberMark.hidden = ! publicNumber;
+			// Every profile is public at its own address from the first sign-in, and the account opens there too.
+			showView( 'account' );
+			if ( publicNumber && root.hasAttribute( 'data-profile-pages' ) ) setAddress( `/account/id${ publicNumber }/` );
 			identity.hidden = false;
 			actions.replaceChildren();
-			accountActions.replaceChildren();
 			checking( false );
 			status.textContent = '';
-			accountMenu.hidden = false;
 			const profileHref = allowedProfileUrl( data.profileUrl );
-			if ( profileHref ) {
-				const profile = link( 'Профиль HearthPulse', 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
-				profile.href = profileHref;
-				profile.target = '_blank';
-				profile.rel = 'noopener';
-				accountActions.append( profile );
-			}
-			const logout = actionButton( 'Выйти', 'mc-reader__button mc-reader__button--quiet mc-ui-button mc-ui-button--text' );
-			logout.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
-			accountActions.append( logout );
+			hearthpulse.hidden = ! profileHref;
+			if ( profileHref ) hearthpulse.href = profileHref;
+			sections.hidden = false;
 			sessionActive = true;
 			favoritesConfirmed = true;
 			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
@@ -752,37 +757,24 @@
 				guest( 'Сессия завершена. Войдите через HearthPulse снова.' );
 			},
 		} );
-		root.querySelector( '[data-reader-open-editor]' )?.addEventListener( 'click', () => {
-			cancelDeferredFavoritesLoad();
-			if ( favoritesPanel ) favoritesPanel.hidden = true;
-		} );
-		root.querySelector( '[data-reader-cancel-editor]' )?.addEventListener( 'click', () => {
-			// A profile mutation may have interrupted a pending session check.
-			if ( sessionActive && ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
-			else if ( sessionActive ) revealFavorites();
-		} );
+		logoutButton.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
+		root.querySelector( '[data-reader-open-editor]' ).addEventListener( 'click', () => openTab( 'settings', true ) );
 		favoritesMore?.addEventListener( 'click', () => { void loadFavorites(); } );
 		search?.addEventListener( 'input', renderFavorites );
 		for ( const tab of tabs ) {
-			tab.addEventListener( 'click', () => selectTab( tab.dataset.readerTab ) );
+			tab.addEventListener( 'click', () => openTab( tab.dataset.readerTab ) );
 			tab.addEventListener( 'keydown', event => {
-				const visible = tabs.filter( item => ! item.hidden ), index = visible.indexOf( tab );
 				const next = { ArrowRight: 1, ArrowLeft: -1 }[ event.key ];
-				if ( ! next || visible.length < 2 ) return;
+				if ( ! next ) return;
 				event.preventDefault();
-				selectTab( visible[ ( index + next + visible.length ) % visible.length ].dataset.readerTab, true );
+				openTab( tabs[ ( tabs.indexOf( tab ) + next + tabs.length ) % tabs.length ].dataset.readerTab, true );
 			} );
 		}
-		accountMenu.addEventListener( 'keydown', ( event ) => {
-			if ( 'Escape' !== event.key || ! accountMenu.open ) return;
-			event.preventDefault();
-			accountMenu.open = false;
-			accountMenu.querySelector( 'summary' ).focus();
-		} );
 		const refreshIfActive = () => { if ( ! logoutInFlight && ! profileEditor.isBusy() && ! email.active() ) refresh( { preserveDraft: true, silent: true } ); };
 		// BFCache-only pageshow.
 		window.addEventListener( 'pageshow', event => { if ( event.persisted ) refreshIfActive(); } );
-		window.addEventListener( 'focus', refreshIfActive );
+		// Somebody else's profile has nothing to refresh when the window gets focus.
+		window.addEventListener( 'focus', () => { if ( inAccount() ) refreshIfActive(); } );
 		window.addEventListener( 'pagehide', () => {
 			generation += 1;
 			if ( controller ) controller.abort();
@@ -793,6 +785,7 @@
 			clearPrivate();
 			checking( true );
 			status.textContent = 'Проверяем вход…';
+			if ( viewedNumber && inAccount() ) showView( 'pending' );
 		} );
 		refresh( { initial: true } );
 	}

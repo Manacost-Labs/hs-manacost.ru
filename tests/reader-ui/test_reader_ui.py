@@ -17,7 +17,8 @@ class ReaderUiContractTests(unittest.TestCase):
     def test_account_bootstrap_is_deferred_in_head_not_behind_footer_editor(self):
         fixture = r'''define('ABSPATH', '/fixture/');
 function hs_manacost_reader_page() { return (object) array('ID' => 22); }
-function is_page($id) { return ($GLOBALS['argv'][2] ?? '') !== 'article'; }
+function is_page($id) { return !in_array($GLOBALS['argv'][2] ?? '', array('article', 'profile'), true); }
+function hs_reader_user_route_number() { return ($GLOBALS['argv'][2] ?? '') === 'profile' ? 12 : 0; }
 function hs_reader_public_profile_request() { return ($GLOBALS['argv'][2] ?? '') === 'public'; }
 function content_url($path) { return '/wp-content/' . $path; }
 function add_filter(...$args) {}
@@ -43,6 +44,11 @@ echo json_encode($GLOBALS['scripts']);'''
         self.assertIn('hs-manacost-reader-bootstrap', scripts['hs-manacost-reader']['deps'])
         self.assertIn('hs-manacost-reader-email', scripts['hs-manacost-reader']['deps'])
         self.assertEqual(scripts['hs-manacost-reader-email'].get('group'), 0)
+        self.assertEqual(scripts['hs-manacost-reader-profile-look'].get('group'), 0)
+        self.assertEqual(scripts['hs-manacost-reader-profile-editor']['deps'], ['hs-manacost-reader-profile-look'])
+        profile = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), 'profile'],
+                                 capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(profile.stdout), scripts, 'the owner opens the same account at /account/id12/')
         for route in ('article', 'public'):
             other = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), route],
                                    capture_output=True, text=True, check=True)
@@ -51,7 +57,8 @@ echo json_encode($GLOBALS['scripts']);'''
     def test_early_account_identity_emits_only_static_shared_code_on_private_account(self):
         fixture = r'''define('ABSPATH', '/fixture/');
 function hs_manacost_reader_page() { return (object) array('ID' => 22); }
-function is_page($id) { return ($GLOBALS['argv'][2] ?? '') !== 'article'; }
+function is_page($id) { return !in_array($GLOBALS['argv'][2] ?? '', array('article', 'profile'), true); }
+function hs_reader_user_route_number() { return ($GLOBALS['argv'][2] ?? '') === 'profile' ? 12 : 0; }
 function hs_reader_public_profile_request() { return ($GLOBALS['argv'][2] ?? '') === 'public'; }
 function wp_print_inline_script_tag($code, $attributes) { echo json_encode(array($code, $attributes)); }
 require $argv[1]; hs_manacost_reader_early_bootstrap();'''
@@ -60,6 +67,8 @@ require $argv[1]; hs_manacost_reader_early_bootstrap();'''
         self.assertIn((PHP.parent / 'bootstrap.js').read_text(), code)
         self.assertIn('window.hsManacostReaderBootstrap().catch', code)
         self.assertEqual(attributes['id'], 'hs-manacost-reader-early-bootstrap')
+        profile = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), 'profile'], capture_output=True, text=True, check=True)
+        self.assertEqual(profile.stdout, output.stdout)
         for route in ('article', 'public'):
             other = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), route], capture_output=True, text=True, check=True)
             self.assertEqual(other.stdout, '', route)
@@ -67,15 +76,14 @@ require $argv[1]; hs_manacost_reader_early_bootstrap();'''
     def test_invalid_public_profile_keeps_shared_styles_without_private_editor(self):
         fixture = "define('ABSPATH','/fixture/'); function hs_manacost_reader_is_account_request(){return true;} function hs_reader_public_profile_request(){return true;} function hs_reader_public_profile_id(){return '';} require $argv[1]; echo hs_manacost_reader_account_shell();"
         html = subprocess.run(['php', '-r', fixture, str(PHP)], capture_output=True, text=True, check=True).stdout
-        self.assertIn('class="mc-reader-ui mc-public-profile"', html)
-        self.assertIn('class="mc-public-profile__back"', html)
+        self.assertIn('class="mc-reader-ui mc-profile"', html)
         self.assertIn('Профиль недоступен', html)
         self.assertNotIn('data-reader-profile-editor', html)
         self.assertNotIn('data-mc-reader-root', html)
 
     def test_shared_ui_is_an_explicit_dependency_and_single_token_owner(self):
         registry = ASSETS_PHP.read_text()
-        for asset in ('ui.css', 'reader.css', 'comments.css', 'public-profile.css'):
+        for asset in ('ui.css', 'reader.css', 'comments.css', 'profile.css'):
             self.assertIn(asset, registry)
         self.assertIn("'dependencies' => array( 'hs-manacost-reader-ui' )", registry)
         self.assertIn("hs_manacost_reader_enqueue_style( 'ui' )", (PHP.parent / 'comments-loader.php').read_text())
@@ -160,7 +168,7 @@ echo json_encode($GLOBALS['assets']);'''
         expected = {
             file.name: hashlib.sha256(file.read_bytes()).hexdigest()[:12]
             for file in (PHP.parent / name for name in (
-                'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'public-profile.css', 'bootstrap.js', 'profile-editor.js',
+                'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'profile.css', 'bootstrap.js', 'profile-look.js', 'profile-editor.js',
                 'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'public-profile.js',
                 'article-favorite.css', 'article-favorite.js',
             ))
@@ -216,7 +224,7 @@ echo json_encode($GLOBALS['assets']);'''
             PHP.parent / name
             for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'reader.js', 'profile-editor.js',
-                'comments.css', 'public-profile.css', 'comments.js', 'community-ui.js', 'public-profile.js',
+                'comments.css', 'profile.css', 'profile-look.js', 'comments.js', 'community-ui.js', 'public-profile.js',
                 'article-favorite.css', 'article-favorite.js',
             )
         )
@@ -228,10 +236,11 @@ echo json_encode($GLOBALS['assets']);'''
         # invitation added about 18 KB at the owner's request; then about 7 KB
         # for one-click comment sign-in, hero portraits and numbered public
         # profiles (owner request, 2026-12), then about 5 KB for the comment feed
-        # on the public profile page (loaded only on /user/<number>/), then about
+        # on the public profile page (loaded only on profile pages), then about
         # 2.5 KB for the cabinet in the site's own look with a quiet sign-in
-        # placeholder (owner request, 2026-12-14); keep it tight.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 208_500)
+        # placeholder (owner request, 2026-12-14). The one-page profile (covers,
+        # frames and settings tab, 2026-12-28) replaced more code than it added.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 197_000)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -248,7 +257,8 @@ echo json_encode($GLOBALS['assets']);'''
 
     @classmethod
     def setUpClass(cls):
-        cls.php, cls.js, cls.css = PHP.read_text(), JS.read_text(), CSS.read_text() + (PHP.parent / 'ui.css').read_text()
+        cls.php, cls.js, cls.css = PHP.read_text(), JS.read_text(), ''.join((PHP.parent / name).read_text() for name in ('reader.css', 'profile.css', 'ui.css'))
+        cls.look = (PHP.parent / 'profile-look.php').read_text()
         cls.profile_js = PROFILE_JS.read_text() if PROFILE_JS.exists() else ''
     def test_shell_is_cache_safe_and_escaped(self):
         self.assertIn('hs_manacost_reader_account_shell', self.php); self.assertIn('esc_attr( $public[', self.php)
@@ -290,24 +300,20 @@ echo json_encode($GLOBALS['assets']);'''
                 self.assertIn(retained, html)
     def test_account_headings_and_live_status_are_semantic(self):
         self.assertNotIn('mc-reader__masthead-kicker', self.php)
-        self.assertIn('<h1 class="mc-reader__eyebrow">Личный кабинет</h1>', self.php)
+        self.assertIn('<h1 class="mc-profile__sr">Личный кабинет</h1>', self.php)
         self.assertNotIn('Ваш профиль</p>', self.php)
-        self.assertIn('id="mc-reader-profile-title"', self.php)
-        self.assertIn('data-reader-identity', self.php)
-        self.assertIn('hs_manacost_reader_author_mark', self.php)
-        self.assertIn("'twitch'  => 'Открыть Twitch-канал'", self.php)
-        self.assertIn("'youtube' => 'Открыть YouTube-канал'", self.php)
+        self.assertIn("hs_reader_profile_hero(\n\t\t\t'reader'", self.php)
+        self.assertIn('aria-label="\' . esc_attr( \'Канал на \' . $label )', self.look)
         self.assertIn('mc-reader__social-label', self.php)
-        self.assertIn('<details class="mc-reader__account-menu"', self.php)
-        self.assertIn("hs_manacost_reader_account_icon( 'account' )", self.php)
-        self.assertIn("hs_manacost_reader_account_icon( 'chevron' )", self.php)
+        self.assertIn('data-reader-logout type="button"', self.php)
+        self.assertNotIn('<details', self.php)
+        self.assertNotIn('Публичный профиль', self.php + self.look)
         self.assertNotIn('mc-reader-saved-title', self.php)
-        self.assertIn('aria-labelledby="mc-reader-profile-title"', self.php)
         self.assertIn('data-reader-status role="status" aria-live="polite"', self.php)
 
     def test_saved_articles_follow_the_profile_and_only_switch_with_comments(self):
-        # The profile is never a tab: saved articles stay under it. The deck-feed
-        # redesign (owner choice, 2026-12) switches only bookmarks and comments.
+        # The profile is never a tab: the sections stay under it. The owner asked for
+        # exactly three (2026-12-28): bookmarks, comments and settings.
         self.assertIn('data-reader-profile-overview', self.php)
         self.assertIn('data-reader-favorites', self.php)
         self.assertIn('data-reader-favorites-sentinel', self.php)
@@ -316,6 +322,7 @@ echo json_encode($GLOBALS['assets']);'''
             self.assertNotIn(obsolete_tab_markup, self.php)
         self.assertIn("hs_manacost_reader_account_tab( 'favorites'", self.php)
         self.assertIn("hs_manacost_reader_account_tab( 'comments'", self.php)
+        self.assertIn("hs_manacost_reader_account_tab( 'settings'", self.php)
         self.assertIn('/reader-api/v1/community/activity', self.js)
         self.assertIn('/wp-json/manacost-reader/v1/cards', self.js)
 
@@ -339,7 +346,7 @@ echo json_encode($GLOBALS['assets']);'''
         for value in ('data-profile-endpoint', 'data-avatar-endpoint', 'data-reader-profile-editor',
                       'data-reader-display-name', 'data-reader-bio', 'data-reader-favorite-class',
                       'data-reader-avatar-input', 'data-reader-remove-avatar', 'data-reader-twitch',
-                      'data-reader-youtube', 'hs_manacost_reader_author_mark'):
+                      'data-reader-youtube', 'hs_reader_profile_look_pickers()'):
             self.assertIn(value, self.php)
         self.assertNotIn('data-reader-socials', self.php)
         for value in ("method: 'PATCH'", "method: 'PUT'", "method: 'DELETE'",
@@ -358,7 +365,7 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertNotIn('http://', self.profile_js)
     def test_session_refresh_and_mutation_races_preserve_safe_state(self):
         for value in ('currentCsrfToken', 'profile.version < knownVersion', 'options.onMutationStart()',
-                      "view.image.getAttribute( 'src' )", 'profileEditor.isBusy()', 'setBusy( false )',
+                      'profileEditor.isBusy()', 'setBusy( false )',
                       'logoutGeneration', 'actions.replaceChildren()'):
             self.assertIn(value, self.js + self.profile_js)
         self.assertIn("error.message === 'invalid_profile'", self.js)
@@ -368,7 +375,6 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertNotIn('Профиль Манакоста не изменяет профиль HearthPulse.', self.php)
         self.assertNotIn('Комментарии сейчас недоступны.', self.php)
         self.assertIn('Изменить профиль', self.php)
-        self.assertIn('Где меня найти', self.php)
         self.assertIn('Сохранить изменения', self.php)
         self.assertNotIn('data-reader-public-consent', self.php)
         self.assertNotIn('Twitch / YouTube', self.php)
@@ -392,20 +398,17 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertNotIn('reader API', self.php)
     def test_responsive_accessible_geometry(self):
         self.assertRegex(self.css, r'--mc-reader-(?:ink|muted|ember|line|interactive-line)\s*:')
-        for selector in ('.mc-reader__title-group', '.mc-reader__profile-banner', '.mc-reader__profile', '.mc-reader__gate'):
+        for selector in ('.mc-profile__hero', '.mc-profile__frame', '.mc-profile__tab', '.mc-reader__choice', '.mc-reader__gate'):
             self.assertIn(selector, self.css)
         self.assertRegex(self.css, r'min-(?:height|block-size)\s*:\s*44px')
         self.assertRegex(self.css, r'overflow-wrap\s*:\s*anywhere')
         self.assertIn('focus-visible', self.css); self.assertIn('prefers-reduced-motion', self.css)
         self.assertNotIn('@import', self.css); self.assertNotIn('url(http', self.css)
-        self.assertIn('.mc-reader__social-fields', self.css)
-        self.assertIn('.mc-reader__author-mark', self.css)
-        self.assertNotIn('.mc-reader__social-link', self.css)
 
     def test_account_controls_use_self_contained_icons_without_new_dependencies(self):
         self.assertIn('function hs_manacost_reader_account_icon', self.php)
         self.assertIn('aria-hidden="true"', self.php)
-        for icon in ('account', 'edit', 'camera', 'trash', 'check', 'retry', 'youtube', 'twitch', 'back'):
+        for icon in ('edit', 'camera', 'trash', 'check', 'retry', 'youtube', 'twitch', 'exit', 'search'):
             self.assertIn("'" + icon + "'", self.php)
         self.assertIn('.mc-reader__icon', self.css)
         self.assertNotIn('url(http', self.php)

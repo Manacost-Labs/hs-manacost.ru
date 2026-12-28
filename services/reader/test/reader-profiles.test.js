@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { PROFILE_COVERS, PROFILE_FRAMES } from '../profile-look.js';
 import { ProfileConflictError, ProfileValidationError, ReaderProfiles } from '../profiles.js';
 
 function disk() {
@@ -22,7 +23,7 @@ test('profiles have stable public ids, a safe HP fallback, and persist without l
     let store = profiles(db);
     const first = store.getOrCreate('reader-1', '  Алиса\u202e  ');
     assert.match(first.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[4][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null, avatarPreset: null, number: 1, profileUrl: '/user/1/' });
+    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null, avatarPreset: null, cover: null, frame: null, number: 1, profileUrl: '/user/1/' });
     db.close();
 
     db = new DatabaseSync(d.filename);
@@ -107,8 +108,10 @@ test('profiles add nullable social columns to a pre-existing Reader database wit
     const profile = store.getOrCreate('reader-1', 'Не меняем');
     assert.equal(profile.displayName, 'Алиса');
     assert.equal(profile.twitchUrl, null); assert.equal(profile.youtubeUrl, null);
+    assert.equal(profile.cover, null); assert.equal(profile.frame, null);
     const columns = db.prepare('PRAGMA table_info(reader_profiles)').all().map(row => row.name);
     assert.ok(columns.includes('twitch_url')); assert.ok(columns.includes('youtube_url'));
+    assert.ok(columns.includes('cover')); assert.ok(columns.includes('frame'));
   } finally { db.close(); }
 });
 
@@ -165,5 +168,30 @@ test('a hero portrait replaces the photo, is versioned and an upload or removal 
     assert.equal(uploaded.avatarPreset, null);
     const thrall = store.setAvatarPreset('reader', 'shaman', uploaded.version);
     assert.equal(store.setAvatar('reader', null, thrall.version).avatarPreset, null);
+  } finally { db.close(); }
+});
+
+test('a cover and a frame are saved apart from the text, kept by text edits and limited to the shipped sets', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const store = profiles(db);
+    const first = store.getOrCreate('reader', 'Алиса');
+    const text = { displayName: 'Мария', bio: 'Играю арену', favoriteClass: 'mage' };
+    const named = store.update('reader', { version: first.version, ...text });
+    const dressed = store.update('reader', { version: named.version, cover: 'ragnaros', frame: 'fire' });
+    assert.deepEqual(dressed, { ...named, cover: 'ragnaros', frame: 'fire', version: named.version + 1 });
+    const edited = store.update('reader', { version: dressed.version, ...text, bio: 'Играю дуэли', twitchUrl: null, youtubeUrl: null });
+    assert.deepEqual([edited.cover, edited.frame, edited.bio], ['ragnaros', 'fire', 'Играю дуэли']);
+    for (const look of [
+      { cover: 'murloc', frame: null }, { cover: null, frame: 'murloc' }, { cover: '../avatars/mage', frame: null },
+      { cover: undefined, frame: null }, { cover: 'ragnaros', frame: ['fire'] }, { cover: 'ragnaros' }, { cover: 'ragnaros', frame: null, bio: '' },
+    ]) assert.throws(() => store.update('reader', { version: edited.version, ...look }), ProfileValidationError);
+    assert.throws(() => store.update('reader', { version: dressed.version, cover: null, frame: null }), ProfileConflictError);
+    const plain = store.update('reader', { version: edited.version, cover: null, frame: 'storm' });
+    assert.deepEqual([plain.cover, plain.frame], [null, 'storm']);
+    // A key that is no longer shipped must not reach a page as an address.
+    db.exec("UPDATE reader_profiles SET cover = 'retired', frame = 'retired'");
+    assert.deepEqual([store.getOrCreate('reader').cover, store.getOrCreate('reader').frame], [null, null]);
+    assert.equal(new Set(PROFILE_COVERS).size, 24); assert.equal(new Set(PROFILE_FRAMES).size, 12);
   } finally { db.close(); }
 });

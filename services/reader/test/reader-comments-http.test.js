@@ -269,13 +269,15 @@ test('every profile is public by number with live data, no comment needed, and a
   assert.equal(user.me.profile.profileUrl, `/user/${number}/`);
   const updated = f.profiles.update('paid-reader', { version: user.me.profile.version, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage',
     twitchUrl: 'https://twitch.tv/Mana_Cost', youtubeUrl: null });
-  const withPortrait = f.profiles.setAvatarPreset('paid-reader', 'mage', updated.version);
+  const dressed = f.profiles.update('paid-reader', { version: updated.version, cover: 'illidan', frame: 'fel' });
+  const withPortrait = f.profiles.setAvatarPreset('paid-reader', 'mage', dressed.version);
   const response = await f.call(`/reader-api/v1/readers/${number}`);
   assert.equal(response.status, 200);
   const { profile } = await response.json();
   assert.equal(profile.name, 'Алиса'); assert.equal(profile.bio, 'Играю арену'); assert.equal(profile.number, number);
   assert.equal(profile.profileUrl, `/user/${number}/`); assert.equal(profile.paidSubscriber, true); assert.equal(profile.comments, 0);
   assert.equal(profile.twitchUrl, 'https://www.twitch.tv/mana_cost');
+  assert.deepEqual([profile.cover, profile.frame], ['illidan', 'fel']);
   assert.equal(JSON.stringify(profile).includes('paid-reader'), false, 'the upstream subject stays private');
   const version = new URL(withPortrait.avatarUrl, origin).searchParams.get('v');
   assert.equal(profile.avatarUrl, `/reader-api/v1/readers/${number}/avatar?v=${version}`);

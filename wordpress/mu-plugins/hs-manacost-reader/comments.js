@@ -331,7 +331,7 @@
     if (item.status === 'pending') node.append(element('strong', 'mc-comments__pending', 'Ваш комментарий · На проверке'), time);
     else {
       const header = element('header', 'mc-comments__identity');
-      const author = element('a', 'mc-comments__author'); author.href = item.author.profileUrl;
+      const author = element('a', 'mc-comments__author'); author.href = item.author.profileUrl.replace(/^\/user\//, '/account/id');
       const face = element('span', 'mc-comments__face'), favorite = item.author.favoriteClass;
       face.append(avatarNode(item.author.name, avatar(item.author)));
       if (classes.has(favorite)) {

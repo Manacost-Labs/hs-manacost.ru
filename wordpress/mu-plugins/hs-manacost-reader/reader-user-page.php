@@ -1,6 +1,6 @@
 <?php
 /**
- * Public reader profile page frame for /user/<number>/.
+ * Reader profile page frame for /account/id<number>/.
  *
  * @package Manacost
  */
@@ -12,7 +12,7 @@ get_header();
 <main class="td-main-content-wrap td-container-wrap mc-reader-page">
 	<div class="td-container">
 		<div class="td-page-content">
-			<?php echo hs_reader_public_profile_shell( (string) hs_reader_user_route_number() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The shell escapes every value it prints. ?>
+			<?php echo hs_reader_profile_page( hs_reader_user_route_number() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The shell escapes every value it prints. ?>
 		</div>
 	</div>
 </main>
