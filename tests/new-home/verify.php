@@ -85,7 +85,7 @@ final class HS_Archetypes_Data {
 }
 final class HS_Archetypes_Assets { public static function art( $mode, $slug ) { return array( 'webp' => array( 128 => "https://hs-manacost.ru/$slug.webp" ) ); } }
 final class HS_Archetypes_Values { public const CLASSES = array( 'mage' => 'Маг' ); }
-class HS_Archetypes_Render_Parts {
+class HS_Archetypes_Render_Parts { public static function category_base() { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/'; }
 	public static function crest_url( $class ) { return "https://hs-manacost.ru/crest-$class.webp"; }
 	public static function plural( $n, $one, $few, $many ) { return $many; }
 }
@@ -161,6 +161,13 @@ foreach ( $xp->query( '//*[local-name()="use"]' ) as $use ) {
 }
 check( 3 === $xp->query( '//button[@data-hsh-copy="' . $code . '"]' )->length, 'Deck of the day and two popular decks can be copied' );
 check( '901' === $xp->query( '//*[contains(@class,"hsh-daily")]//button[@data-hsh-copy]' )->item( 0 )->getAttribute( 'data-deck' ) && 'nonce-hs_decks_nonce' === $xp->query( '//main' )->item( 0 )->getAttribute( 'data-copies' ), 'A copy is counted for its deck by the feed counter' );
+check( str_contains( $xp->query( '//*[contains(@class,"hsh-daily")]' )->item( 0 )->getAttribute( 'style' ), '/hs-manacost-category-archive/art/class-mage.webp' ), 'The deck of the day stands over the hero of its class' );
+preg_match( '~const CLASSES = array\((.+?)\);~s', file_get_contents( dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-archetypes/values.php' ), $classes );
+preg_match_all( "~'([a-z]+)'~", $classes[1], $classes );
+check( 11 === count( $classes[1] ), 'All classes are read' );
+foreach ( $classes[1] as $class ) {
+	check( is_readable( dirname( __DIR__, 2 ) . "/wordpress/mu-plugins/hs-manacost-category-archive/art/class-$class.webp" ), 'Class art exists: ' . $class );
+}
 check( '90' === $xp->query( '//section[contains(@class,"hsh-shelf--starter")]//article' )->item( 0 )->getAttribute( 'data-id' ), 'First steps start with the chosen article' );
 check( 2 === $xp->query( '//dialog' )->length, 'Events and bookmarks open in dialogs' );
 $events = $xp->query( '//dialog[@data-hsh-dialog="events"]' )->item( 0 );

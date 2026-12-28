@@ -41,6 +41,9 @@ try {
 		assert.equal(await home.locator('.hsh-build').count(), 3, 'Three popular decks');
 		assert.equal(await home.locator('.hsh-stats--heroes').count(), 1, 'Battlegrounds leaders');
 		assert.equal(await home.locator('.hsh-stats--meta a.hsh-stat').count(), fixture.days.length, 'Meta changes');
+		assert.match(await home.locator('.hsh-daily').evaluate(node => getComputedStyle(node).backgroundImage), /\/art\/class-druid\.webp/, 'The deck of the day shows its class');
+		// Card and hero art has white side margins of up to an eighth: the circle must crop past them, but not a crest.
+		assert.deepEqual([...new Set(await home.locator('.hsh-stat__img img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => node.src.includes('/crests/') === (getComputedStyle(node).transform === 'none'))))], [true], 'Portraits fill their circles');
 		// Colour that a page-wide recolouring would spoil: dark text on the gold button.
 		assert.equal(await home.locator('.hsh-club__join').evaluate(node => node.style.color), '', 'The dark theme leaves the page to its own palette');
 		const small = await home.locator('button:visible, .hsh-more:visible').evaluateAll(nodes => nodes.filter(node => {
