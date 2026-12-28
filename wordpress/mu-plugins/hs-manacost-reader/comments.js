@@ -22,7 +22,7 @@
   const profileNotice = $('[data-comments-profile-notice]'), refreshProfile = $('[data-comments-refresh-profile]');
   const [attachmentInput, attachmentPicker, attachmentPreview, attachmentImage, attachmentStatus, attachmentRemove] = ['input', 'picker', 'preview', 'image', 'status', 'remove'].map(name => $(`[data-comments-attachment-${name}]`));
   const attachmentTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-  const maxAttachmentBytes = 4 * 1024 * 1024, tooLargeText = 'Изображение больше 4 МБ. Выберите файл меньшего размера.';
+  const tooLargeText = 'Изображение больше 4 МБ. Выберите файл меньшего размера.';
   const byTime = (left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id);
   const more = document.createElement('button');
   more.type = 'button'; more.textContent = 'Показать ещё'; more.hidden = true;
@@ -37,7 +37,7 @@
   let generation = 0, visible = true, me = null, subscriber = false, csrf = '', rows = [], cursor = null, threadLoaded = false, refreshBootstrap = false;
   let activationObserver = null, activated = false;
   let parentId = null, retryPayload = null, busy = false, commentingBlocked = false;
-  let stagedAttachment = null, attachmentPreviewUrl = null, attachmentUploading = false;
+  let draftOwner = null, stagedAttachment = null, attachmentPreviewUrl = null, attachmentUploading = false;
   let reconcileTimer=0;const reconcileIds=new Set;
   let animateRows = false;
   const rendered = new Map(), blockedText = 'Вам запрещено комментировать. Черновик сохранён.';
@@ -77,7 +77,7 @@
   function saveDraft() {
     const text = body.value;
     try {
-      if (text) sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() }));
+      if (text) sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, owner: draftOwner, at: Date.now() }));
       else if (JSON.parse(sessionStorage.getItem(draftKey))?.postId === postId) sessionStorage.removeItem(draftKey);
     } catch { /* Login still works without a saved draft. */ }
   }
@@ -135,9 +135,10 @@
     try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch { return; }
     const fresh = Date.now() - draft?.at < 36e5;
     // A draft for another article waits for that article; stale drafts are dropped.
-    if (draft?.postId === postId || !fresh) try { sessionStorage.removeItem(draftKey); } catch { /* Read-only storage. */ }
-    if (draft?.postId !== postId || typeof draft.body !== 'string' || !fresh || body.value) return;
-    body.value = draft.body.slice(0, 1000);
+    // Text of an expired session waits for its author and never passes to another account.
+    if ((draft?.postId === postId && (me || !draft.owner)) || !fresh) try { sessionStorage.removeItem(draftKey); } catch { /* Read-only storage. */ }
+    if (draft?.postId !== postId || typeof draft.body !== 'string' || !fresh || body.value || (me && draft.owner && draft.owner !== me.id)) return;
+    body.value = draft.body.slice(0, 1000); draftOwner = me ? null : draft.owner;
     if (uuid.test(draft.parentId || '')) {
       const parent = rows.find(item => item.id === draft.parentId && visibleRow(item));
       parentId = draft.parentId; reply.textContent = parent ? `Ответ для ${parent.author.name}` : 'Ответ на комментарий'; reply.hidden = cancel.hidden = false;
@@ -185,7 +186,7 @@
     if (attachmentPreview) attachmentPreview.hidden = true;
   }
   function clearDraft() {
-    body.value = ''; clearAttachment(); parentId = null; retryPayload = null;
+    body.value = ''; clearAttachment(); parentId = draftOwner = null; retryPayload = null;
     reply.textContent = ''; reply.hidden = cancel.hidden = true; controls();
   }
   function reconcileLater(id, ticket) {
@@ -211,15 +212,23 @@
     requests.clear();
   }
   function expired() {
-    invalidate(); resetPrivate(); login.hidden = false; say('Сессия завершена. Войдите снова.');
-    if (visible) void loadComments();
+    const text = body.value, parent = parentId, answer = reply.textContent, owner = me?.id || null, picture = stagedAttachment || attachmentUploading;
+    invalidate(); resetPrivate();
+    if (text) {
+      body.value = text; parentId = parent; draftOwner = owner;
+      reply.textContent = answer; reply.hidden = cancel.hidden = !parent; controls(); saveDraft();
+    }
+    const message = `Сессия завершена. Войдите снова${text ? `: текст комментария сохранён${picture ? ', картинку прикрепите снова' : ''}` : ''}.`;
+    login.hidden = false; say(message);
+    // The loaded thread clears the status line; the reader still has to see why the form changed.
+    if (visible) void loadComments().then(loaded => { if (loaded) say(message); });
   }
 
   // Generation-bound responses; 401 ends the session.
-  async function request(url, options = {}) {
+  async function request(url, options = {}, wait = 7000) {
     const ticket = generation, controller = new AbortController();
     requests.add(controller);
-    const deadline = setTimeout(() => controller.abort(), 7000);
+    const deadline = setTimeout(() => controller.abort(), wait);
     try {
       const response = await fetch(url, { ...options, credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
       const text = await response.text();
@@ -521,25 +530,36 @@
   async function stageAttachment(file) {
     if (!me || busy || retryPayload || attachmentUploading) return;
     const contentType = attachmentContentType(file);
-    if (!file || !contentType || file.size < 1 || file.size > maxAttachmentBytes) {
-      say(file?.size > maxAttachmentBytes ? tooLargeText : 'Прикрепите JPEG, PNG или WebP до 4 МБ.');
+    if (!file || !contentType || file.size < 1) {
+      say('Прикрепите JPEG, PNG или WebP.');
       if (attachmentInput) attachmentInput.value = '';
       return;
     }
     const previous = stagedAttachment;
     const ticket = generation;
     attachmentUploading = true;
-    clearAttachment();
-    previewAttachment(file, 'Подготавливаем изображение…');
+    // The picture chosen before stays until the new one is known to fit.
+    if (!previous) previewAttachment(file, 'Подготавливаем изображение…');
     controls();
     try {
-      if (previous) {
-        if (!(await discardAttachment(previous.id)).response.ok) throw new Error('attachment_discard_failed');
+      const source = URL.createObjectURL(file);
+      // The service stores at most 1600 px on the longer side.
+      const image = await (window.hsManacostReaderFitImage?.(file, source, { edge: 1600, weight: 512 * 1024 }) ?? file);
+      URL.revokeObjectURL(source);
+      if (!current(ticket)) throw stale;
+      if (!image) {
+        say(tooLargeText);
+        if (!previous) clearAttachment(); else if (attachmentInput) attachmentInput.value = '';
+        return;
       }
+      clearAttachment();
+      previewAttachment(image, 'Загружаем изображение…');
+      if (previous && !(await discardAttachment(previous.id)).response.ok) throw new Error('attachment_discard_failed');
+      // The service itself gives a picture ten seconds and then says so; wait for that answer.
       const { response, data } = await request('/reader-api/v1/comment-attachments', {
-        method: 'PUT', body: file,
-        headers: { Accept: 'application/json', 'Content-Type': contentType, 'X-Reader-CSRF': csrf },
-      });
+        method: 'PUT', body: image,
+        headers: { Accept: 'application/json', 'Content-Type': image === file ? contentType : image.type, 'X-Reader-CSRF': csrf },
+      }, 12000);
       if (!response.ok || !validImage(data?.attachment)) {
         const code = response.status;
         say(code === 413 ? tooLargeText
@@ -652,7 +672,11 @@
   document.addEventListener('keyup', event => {
     if (event.key === 'Tab') finishWriting(event);
   });
-  body.addEventListener('input', updateCount);
+  body.addEventListener('input', () => {
+    // An emptied field belongs to whoever writes next.
+    if (draftOwner && !body.value) { draftOwner = null; saveDraft(); }
+    updateCount();
+  });
   login.querySelector('a').addEventListener('click', saveDraft);
   body.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(candidate => attachmentTypes.has(candidate.type));
@@ -698,7 +722,7 @@
     }, { rootMargin: '640px 0px' });
     activationObserver.observe(root);
   }
-  addEventListener('pagehide', () => { visible = false; activationObserver?.disconnect(); activationObserver = null; invalidate(); resetPrivate(); rows = []; cursor = null; refreshBootstrap = true; render(); });
+  addEventListener('pagehide', () => { if (draftOwner) saveDraft(); visible = false; activationObserver?.disconnect(); activationObserver = null; invalidate(); resetPrivate(); rows = []; cursor = null; refreshBootstrap = true; render(); });
   addEventListener('pageshow', event => { if (event.persisted) scheduleStart(); });
   scheduleStart();
 })();

@@ -13,7 +13,7 @@ const shell = execFileSync('php', ['-r', php, `${plugin}comments.php`], { encodi
 const favoritePhp = "define('ABSPATH','/'); function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function esc_html__($v){return $v;} function hs_reader_favorite_article($id){return ['allowed'=>true,'path'=>'/article/'];} require $argv[1]; echo hs_reader_article_favorite_shell(7);";
 const favoriteShell = execFileSync('php', ['-r', favoritePhp, `${plugin}article-favorite.php`], { encoding: 'utf8' });
 const sharedUi = `${plugin}ui.css`;
-const assets = new Map([['/bootstrap.js', readFileSync(`${plugin}bootstrap.js`)], ['/reactions.js', readFileSync(`${plugin}reactions.js`)], ['/reactions.css', readFileSync(`${plugin}reactions.css`)], ['/community-ui.js', readFileSync(`${plugin}community-ui.js`)],['/comments.js', readFileSync(`${plugin}comments.js`)], ['/comments.css', readFileSync(`${plugin}comments.css`)], ['/tailwind.css', readFileSync(`${plugin}tailwind.css`)], ['/article-favorite.js', readFileSync(`${plugin}article-favorite.js`)], ['/article-favorite.css', readFileSync(`${plugin}article-favorite.css`)], ['/ui.css', readFileSync(sharedUi)], ['/theme.css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)], ['/theme-boxed.css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]]);
+const assets = new Map([['/bootstrap.js', readFileSync(`${plugin}bootstrap.js`)], ['/reactions.js', readFileSync(`${plugin}reactions.js`)], ['/reactions.css', readFileSync(`${plugin}reactions.css`)], ['/community-ui.js', readFileSync(`${plugin}community-ui.js`)],['/image-fit.js', readFileSync(`${plugin}image-fit.js`)], ['/comments.js', readFileSync(`${plugin}comments.js`)], ['/comments.css', readFileSync(`${plugin}comments.css`)], ['/tailwind.css', readFileSync(`${plugin}tailwind.css`)], ['/article-favorite.js', readFileSync(`${plugin}article-favorite.js`)], ['/article-favorite.css', readFileSync(`${plugin}article-favorite.css`)], ['/ui.css', readFileSync(sharedUi)], ['/theme.css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)], ['/theme-boxed.css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]]);
 const id = '123e4567-e89b-42d3-a456-426614174000';
 const reactions = [{ kind: 'like', count: 7, selected: false }, { kind: 'thanks', count: 3, selected: false }, { kind: 'fire', count: 5, selected: false }];
 const selectedReactions = reactions.map(reaction => ({ ...reaction, selected: reaction.kind === 'like' }));
@@ -27,7 +27,7 @@ let paginated = false;
 let failPost = false;
 let deletes = [];
 const attachmentId = '423e4567-e89b-42d3-a456-426614174000';
-let attachmentUploads = 0;
+let attachmentUploads = 0, attachmentBody = null;
 let attachmentResponse = { status: 200, body: { attachment: { id: attachmentId, width: 96, height: 48 } } };
 let articleFavoriteSaved = false;
 let articleFavoriteWrites = [];
@@ -42,7 +42,7 @@ const server = createServer(async (req, res) => {
   const drawing = /^\/(?:(emoji-[a-f0-9]{8}\.webp)|(roles\/[a-z]+\.svg)\?v=[a-f0-9]{8})$/.exec(req.url || '');
   if (drawing) { res.writeHead(200, { 'Content-Type': drawing[2] ? 'image/svg+xml' : 'image/webp' }); return res.end(readFileSync(`${plugin}${drawing[1] || drawing[2]}`)); }
   if (assets.has(req.url)) { res.writeHead(200, {'content-type': req.url.endsWith('css') ? 'text/css' : 'text/javascript'}); return res.end(assets.get(req.url)); }
-  if (req.url === '/' || req.url === '/deferred') { const spacer = req.url === '/deferred' ? '<div style="height:2400px"></div>' : ''; res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><link rel=stylesheet href=/article-favorite.css><link rel=stylesheet href=/tailwind.css><body class="td-boxed-layout"><header class="td-container-wrap"></header><main class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-page-content">${spacer}<div class="td-post-content tagdiv-type">${favoriteShell}<p data-article-first>Отдельная тестовая статья для проверки обсуждения.</p><p>Здесь можно проверить отправку комментария и вложения.</p></div>${shell}</div></div></main><footer class="td-container-wrap"></footer><script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/comments.js></script><script src=/article-favorite.js></script>`); }
+  if (req.url === '/' || req.url === '/deferred') { const spacer = req.url === '/deferred' ? '<div style="height:2400px"></div>' : ''; res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><link rel=stylesheet href=/article-favorite.css><link rel=stylesheet href=/tailwind.css><body class="td-boxed-layout"><header class="td-container-wrap"></header><main class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-page-content">${spacer}<div class="td-post-content tagdiv-type">${favoriteShell}<p data-article-first>Отдельная тестовая статья для проверки обсуждения.</p><p>Здесь можно проверить отправку комментария и вложения.</p></div>${shell}</div></div></main><footer class="td-container-wrap"></footer><script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/image-fit.js></script><script src=/comments.js></script><script src=/article-favorite.js></script>`); }
 	if (req.url.startsWith('/reader-api/v1/readers/')) { res.writeHead(200, {'content-type':'image/svg+xml'}); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#19313e"/><text x="20" y="27" text-anchor="middle" font-size="20" fill="#eef3f5">М</text></svg>'); }
   if (req.url === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (req.url === '/reader-api/v1/community/me') return res.end(JSON.stringify({ canModerateComments: false, commentingBlocked: false }));
@@ -53,7 +53,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.url.startsWith('/reader-api/v1/bootstrap')) { meReads++; return res.end(JSON.stringify({ profile: { id, displayName: 'Я', bio: '', favoriteClass: 'mage', version: 1, avatarUrl: null }, csrfToken: articleFavoriteCsrf, favorite: { postId: 7, saved: articleFavoriteSaved } })); }
   if (req.url.startsWith('/reader-api/v1/threads/7/comments') && req.method === 'GET') { commentReads++; if(holdCommentBody){res.writeHead(200,{'content-type':'application/json'});res.write('{"items":');return;} if (holdRefresh) { req.resume(); heldRefreshes.push(res); return; } return res.end(JSON.stringify({items: paginated ? comments.slice(0,20) : comments, nextCursor: paginated ? '623e4567-e89b-42d3-a456-426614174000' : null})); }
-  if (req.url === '/reader-api/v1/comment-attachments' && req.method === 'PUT') { for await (const _chunk of req) {} attachmentUploads++; res.writeHead(attachmentResponse.status, {'content-type':'application/json'}); return res.end(JSON.stringify(attachmentResponse.body)); }
+  if (req.url === '/reader-api/v1/comment-attachments' && req.method === 'PUT') { const parts = []; for await (const part of req) parts.push(part); attachmentBody = { type: req.headers['content-type'], bytes: Buffer.concat(parts) }; attachmentUploads++; res.writeHead(attachmentResponse.status, {'content-type':'application/json'}); return res.end(JSON.stringify(attachmentResponse.body)); }
   if (req.url === `/reader-api/v1/comment-attachments/${attachmentId}` && req.method === 'DELETE') { req.resume(); return res.end(JSON.stringify({id:attachmentId,discarded:true})); }
   if (req.url === '/reader-api/v1/favorites/7' && req.method === 'GET') return res.end(JSON.stringify({ postId: 7, saved: articleFavoriteSaved, csrfToken: articleFavoriteCsrf }));
   if (req.url === '/reader-api/v1/favorites/7' && (req.method === 'PUT' || req.method === 'DELETE')) { for await (const _chunk of req) {} articleFavoriteSaved = req.method === 'PUT'; articleFavoriteWrites.push({ method: req.method, headers: req.headers }); return res.end(JSON.stringify(req.method === 'PUT' ? { postId: 7, saved: true, favorite: { id: '523e4567-e89b-42d3-a456-426614174000', postId: 7, title: 'Тестовая статья', path: '/article/', createdAt: Date.now() } } : { postId: 7, saved: false })); }
@@ -361,6 +361,45 @@ try {
   comments = [originalRow];
   await page.reload();
   await page.getByRole('textbox', { name: 'Комментарий' }).waitFor();
+  // A phone photo over both limits of the service arrives small, whole and in its own proportions; a small file goes untouched.
+  const attach = (how, mime, width, height) => page.evaluate(async ([change, type, wide, high]) => {
+    const { toBlob } = HTMLCanvasElement.prototype;
+    const canvas = Object.assign(document.createElement('canvas'), { width: wide, height: high }), context = canvas.getContext('2d');
+    context.fillStyle = '#a00'; context.fillRect(0, 0, wide, high);
+    for (let index = 0; index < 60000; index++) { context.fillStyle = `rgb(0,${100 + index % 120},${index % 90})`; context.fillRect(wide * 0.1 + index * 7919 % (wide * 0.8), index * 104729 % high, 9, 9); }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, type, 1));
+    if (change === 'safari') HTMLCanvasElement.prototype.toBlob = function (done, kind, quality) { toBlob.call(this, done, kind === 'image/webp' ? 'image/png' : kind, quality); };
+    const files = new DataTransfer(); files.items.add(new File([blob], 'photo', { type }));
+    const input = document.querySelector('[data-comments-attachment-input]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    return blob.size;
+  }, [how, mime, width, height]);
+  const ready = page.getByText('Изображение готово и будет опубликовано вместе с комментарием.');
+  for (const [how, given, width, height, type, size] of [
+    ['', 'image/jpeg', 5200, 3900, 'image/webp', [1600, 1200]],
+    ['', 'image/png', 1200, 2600, 'image/webp', [738, 1600]],
+    ['safari', 'image/jpeg', 3000, 4000, 'image/jpeg', [1200, 1600]],
+  ]) {
+    const before = attachmentUploads, given_size = await attach(how, given, width, height);
+    await ready.waitFor({ timeout: 20000 });
+    assert.equal(attachmentUploads, before + 1); assert.equal(attachmentBody.type, type);
+    if (width === 5200) assert.ok(given_size > 4 * 1024 * 1024, `the photo is over the limit: ${given_size}`);
+    assert.ok(attachmentBody.bytes.length < Math.min(given_size, 2 * 1024 * 1024), `${attachmentBody.bytes.length} of ${given_size} bytes are sent`);
+    const seen = await page.evaluate(async ({ data, mime }) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:${mime};base64,${data}`)).blob());
+      const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }), context = canvas.getContext('2d'); context.drawImage(bitmap, 0, 0);
+      return { size: [bitmap.width, bitmap.height], edge: [...context.getImageData(3, Math.round(bitmap.height / 2), 1, 1).data] };
+    }, { data: attachmentBody.bytes.toString('base64'), mime: type });
+    assert.deepEqual(seen.size, size); assert.ok(seen.edge[0] > 120 && seen.edge[1] < 60, `nothing is cut off at the side: ${seen.edge}`);
+    await page.reload(); await page.getByRole('textbox', { name: 'Комментарий' }).waitFor();
+  }
+  await page.locator('[data-comments-attachment-input]').setInputFiles({ name: 'small.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) }); await ready.waitFor();
+  const uploadsBeforeBroken = attachmentUploads;
+  await page.locator('[data-comments-attachment-input]').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024, 1) });
+  await page.getByText('Изображение больше 4 МБ. Выберите файл меньшего размера.').waitFor(); assert.equal(attachmentUploads, uploadsBeforeBroken);
+  await page.waitForFunction(() => !document.querySelector('[data-comments-attachment-picker]').disabled);
+  assert.equal(await ready.isVisible(), true, 'a refused file leaves the picture chosen before'); await page.locator('[data-comments-attachment-remove]').click();
+  await page.waitForFunction(() => document.querySelector('[data-comments-attachment-preview]').hidden && !document.querySelector('[data-comments-attachment-picker]').disabled);
+
   attachmentResponse = { status: 503, body: { error: 'attachment_busy' } };
   await page.locator('[data-comments-attachment-input]').setInputFiles({
     name: 'busy.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]),
