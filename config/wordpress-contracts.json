@@ -2941,6 +2941,13 @@
         "line": 421
       },
       {
+        "name": "post_views_count_7_day_total",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-new-home/posts.php",
+        "line": 87
+      },
+      {
         "name": "su_slide_link",
         "resolved": true,
         "api": "get_post_meta",

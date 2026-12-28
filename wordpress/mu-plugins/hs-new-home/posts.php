@@ -8,11 +8,13 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Every article shows once: a section takes the newest ones the sections above have left.
+ * Every article shows once: each section excludes the articles claimed above.
  *
  * @phpstan-type Article array{id: int, url: string, title: string, date: string, day: string, thumb: int, mode: string, topic: string, kind: string, vip: bool, tags: list<string>}
  */
 final class HS_New_Home_Posts {
+
+	private const WEEKLY_VIEWS = 'post_views_count_7_day_total';
 
 	private const NOT_STANDARD = array( 'polya-srazhenij', 'volnyj-rezhim', 'arena-hearthstone', 'novosti', 'bluepost', 'new-player-hearthstone', 'duels', 'klassicheskij-rezhim', 'priklyuchenie' );
 
@@ -41,14 +43,18 @@ final class HS_New_Home_Posts {
 			'std'     => self::take( 4, $guides, self::NOT_STANDARD, self::newer( 45 ) ),
 			'news'    => self::take( 4, array_merge( HS_New_Home_Labels::NEWS, array( 'pot' ) ), array( 'top-decks-article' ), self::newer( 45 ) ),
 			'picks'   => self::take(
-				12,
+				8, // Two batches leave popular guides for the recommendations below.
 				array(),
 				array( 'pot' ), // A Tavern Brawl is over in a week.
 				self::newer( 30 ) + array(
-					'orderby'    => array( 'views' => 'DESC' ),
+					'orderby'    => array(
+						'views' => 'DESC',
+						'date'  => 'DESC',
+						'ID'    => 'DESC',
+					),
 					'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the page is cached; the date range keeps the set small.
 						'views' => array(
-							'key'     => 'post_views_count_7_day_total',
+							'key'     => self::WEEKLY_VIEWS,
 							'value'   => 0,
 							'compare' => '>',
 							'type'    => 'NUMERIC',
@@ -57,10 +63,40 @@ final class HS_New_Home_Posts {
 				)
 			),
 		);
-		// What is left of the last weeks; the script swaps out the ones this reader has opened.
-		$sections['missed'] = self::take( 12, array(), array( 'pot' ), self::newer( 45 ) );
+		// The weekly carousel only renders complete groups of four. Release its unused tail.
+		$remainder = count( $sections['picks'] ) % 4;
+		if ( $remainder ) {
+			array_splice( $sections['picks'], -$remainder );
+			array_splice( self::$used, -$remainder );
+		}
+		$sections['missed'] = self::missed();
 		$sections['pool']   = self::take( 24 );
 		return $sections;
+	}
+
+	/**
+	 * Rank open articles first, alternating modes within each access level.
+	 * The browser keeps this order when replacing articles already read.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function missed(): array {
+		$items = self::take( 12, array(), array_merge( HS_New_Home_Labels::NEWS, array( 'pot' ) ), self::newer( 45 ) );
+		$views = array();
+		foreach ( $items as $item ) {
+			$views[ $item['id'] ] = (int) get_post_meta( $item['id'], self::WEEKLY_VIEWS, true );
+		}
+		// Stable sorts keep the newest first for equal or missing counters.
+		usort( $items, static fn( $a, $b ) => $views[ $b['id'] ] <=> $views[ $a['id'] ] );
+		$counts = array();
+		$ranks  = array();
+		foreach ( $items as $item ) {
+			$group                = $item['mode'] . (int) $item['vip'];
+			$counts[ $group ]     = ( $counts[ $group ] ?? 0 ) + 1;
+			$ranks[ $item['id'] ] = array( $item['vip'], $counts[ $group ] );
+		}
+		usort( $items, static fn( $a, $b ) => $ranks[ $a['id'] ] <=> $ranks[ $b['id'] ] );
+		return $items;
 	}
 
 	/**
