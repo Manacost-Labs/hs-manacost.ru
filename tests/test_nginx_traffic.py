@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1] / "ops/nginx"
 MAC = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
 FILTER = "/library/wild/?sort=name&class=mage&rarity=rare&cost=2&set=core"
+CHATGPT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
 
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
@@ -28,6 +29,9 @@ class TrafficTest(unittest.TestCase):
         # Keep the real login location and monitor exception, replacing only FastCGI.
         guard = (ROOT / "resources/20-origin-guard.conf").read_text()
         login = guard[guard.index("location = /wp-login.php"):].split("    include ")[0]
+        (root / "hs-traffic").mkdir()
+        (root / "hs-traffic/chatgpt.conf").write_text("198.51.100.32/28 1;\n")
+        (root / "http.conf").write_text((ROOT / "traffic-http.conf").read_text().replace("/etc/nginx/", f"{tmp.name}/"))
         config = root / "nginx.conf"
         config.write_text(f"""
 daemon off;
@@ -39,7 +43,7 @@ http {{
     access_log off;
     map $request_method $post {{ default ""; POST $binary_remote_addr; }}
     limit_req_zone $post zone=hs_origin_login_post:1m rate=2r/m;
-    include {ROOT}/traffic-http*.conf;
+    include {root}/http.conf;
     upstream fixture {{ server unix:{root}/backend; }}
     server {{ listen unix:{root}/backend; return 200 ok; }}
     server {{
@@ -121,6 +125,17 @@ http {{
         self.assertIn(429, statuses)
         self.assertEqual(self.hit("/robots.txt"), 200)
         self.assertEqual(self.hit("/deck/1/", ip="192.0.2.2"), 200)
+
+    def test_a_question_to_chatgpt_is_not_limited(self):
+        def ask(ip, agent=CHATGPT, host="hs-manacost.ru"):
+            return [self.hit(f"/library/card-{i}/" + "?class=mage" * (i % 2), agent, host, ip) for i in range(120)]
+        self.assertEqual(set(ask("198.51.100.33")), {200})
+        # Neither the name nor the address is enough alone: anybody can write the name, and one published block is as big as 65,000 addresses of a cloud.
+        self.assertIn(429, ask("198.51.100.48"))
+        self.assertIn(429, ask("198.51.100.34", MAC))
+        self.assertEqual(set(ask("198.51.100.35", "GPTBot/1.3")), {403})
+        # The mirror is closed to search, so nobody is sent there from an answer.
+        self.assertIn(429, ask("198.51.100.33", host="hs-manacost.com"))
 
     def test_mirror_and_collectors(self):
         for ua in ("KeenableBot", "meta-externalagent", "GPTBot/1.3", "ReflectionBot", "ShapBot",
