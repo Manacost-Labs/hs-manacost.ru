@@ -218,7 +218,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$matched = '' === $query || str_contains( $text, $query );
 			$html   .= '<tr data-class="' . esc_attr( (string) $row['class'] ) . '" data-search="' . esc_attr( $text ) . '"' . ( $matched ? '' : ' class="is-unmatched"' ) . '><td class="hs-arch-table__n">' . ( $matched ? ++$position : $position ) . '</td>'
 				. '<th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( (string) $row['name'] ) ) . '"><a class="hs-arch-name" href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] ) ) . '">'
-				. self::thumb( $format, (string) $row['slug'], (string) $row['class'], $index < 8 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a></th>'
+				. self::thumb( $format, (string) $row['slug'], (string) $row['class'], $index < 8 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a>' . self::phone_metrics( $row ) . '</th>'
 				. '<td class="hs-arch-table__num ' . self::tone( $row['wr'] ) . '" data-value="' . esc_attr( (string) ( $row['wr'] ?? -1 ) ) . '">' . esc_html( self::pct( $row['wr'] ) ) . '</td>'
 				. '<td class="hs-arch-table__num" data-value="' . esc_attr( (string) ( $row['pop'] ?? -1 ) ) . '"><span class="hs-arch-pop">' . esc_html( self::pct( $row['pop'] ) ) . '<span class="hs-arch-pop__bar" style="width:' . $share . '%" aria-hidden="true"></span></span></td>'
 				. '<td class="hs-arch-table__num" data-value="' . (int) $row['games'] . '">' . esc_html( self::number( (int) $row['games'] ) ) . '</td>'
@@ -226,6 +226,22 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 				. '<td class="hs-arch-table__num">' . esc_html( null === ( $row['mins'] ?? null ) ? '—' : self::decimal( $row['mins'] ) . ' мин' ) . '</td></tr>';
 		}
 		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * The columns a phone has no room for, in one line under the name. Wider screens hide the line.
+	 *
+	 * @param array<string, mixed> $row Row of the slice.
+	 */
+	private static function phone_metrics( array $row ): string {
+		$parts = array( self::number( (int) $row['games'] ) . ' ' . self::plural( (int) $row['games'], 'игра', 'игры', 'игр' ) );
+		if ( null !== ( $row['turns'] ?? null ) ) {
+			$parts[] = self::decimal( $row['turns'] ) . ' хода';
+		}
+		if ( null !== ( $row['mins'] ?? null ) ) {
+			$parts[] = self::decimal( $row['mins'] ) . ' мин';
+		}
+		return '<small class="hs-arch-more">' . esc_html( implode( ' · ', str_replace( ' ', "\u{A0}", $parts ) ) ) . '</small>';
 	}
 
 	/**

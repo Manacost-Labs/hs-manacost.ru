@@ -128,9 +128,22 @@ for (const [width, count] of [[320, 1], [390, 1], [768, 2], [1024, 3], [1440, 3]
 	check(await page.locator('.hs-alg-group__name').evaluateAll(all => all.every(name => name.scrollWidth <= name.clientWidth)), `No name is cut at ${width}px`);
 	const targets = await page.locator('.hs-alg-more :is(a, span)').evaluateAll(all => all.map(node => node.getBoundingClientRect()).filter(box => box.width).every(box => box.width >= 44 && box.height >= 44));
 	check(targets, `Links to the portions are easy to press at ${width}px`);
+	const small = await page.locator('.hs-alg-class, [data-order], select[data-sort]').evaluateAll(all => all.map(node => [node.textContent.trim().slice(0, 12) || node.getAttribute('aria-label'), node.getBoundingClientRect()]).filter(([, box]) => box.width < 44 || box.height < 44).map(([name, box]) => `${name} ${box.width}x${box.height}`));
+	same(small, [], `Classes and the order are easy to press at ${width}px`);
 	await page.locator('.hs-alg-more').scrollIntoViewIfNeeded();
 	await page.screenshot({ path: `${shots}/portions-${width}.png` });
 }
+
+// A page cached before the portions gets the new script: its filters keep the whole list.
+await page.route(`${base}${path}`, async route => {
+	const response = await route.fetch();
+	await route.fulfill({ response, body: (await response.text()).replace(/ data-portion="\d+"/, '') });
+});
+await page.goto('about:blank');
+await page.goto(`${base}${path}`);
+await ready(page);
+await page.locator('[data-order="asc"]').click();
+check((await names(page)).length === 53, 'A page without the size of a portion shows every group after sorting');
 assert.deepEqual(errors, [], 'No page errors');
 await browser.close();
 console.log(`arena-legendaries portions: ${passed} checks passed`);

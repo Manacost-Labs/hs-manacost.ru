@@ -1226,7 +1226,9 @@ html[data-hs-theme="dark"] #hs-archetypes {
 
 #hs-archetypes.hs-arch--list .hs-arch-table tbody { font-variant-numeric: tabular-nums; }
 
-/* Phones: the name, the winrate and one more number, the one the list is sorted by. */
+#hs-archetypes .hs-arch-more { display: none; }
+
+/* Phones: the name, the winrate and one more number, the one the list is sorted by. The rest is a line under the name. */
 @media (max-width: 767px) {
 	#hs-archetypes.hs-arch--list .hs-arch-table { min-width: 0; table-layout: fixed; }
 	#hs-archetypes.hs-arch--list .hs-arch-table :is(th, td) { padding: 6px 8px; }
@@ -1235,8 +1237,21 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	#hs-archetypes.hs-arch--list .hs-arch-table thead th:nth-child(n + 4) { width: 100px; }
 	#hs-archetypes.hs-arch--list .hs-arch-table thead a { padding: 0; line-height: 44px; white-space: nowrap; }
 	#hs-archetypes.hs-arch--list .hs-arch-table .hs-arch-table__text { position: static; width: auto; max-width: none; }
+	#hs-archetypes.hs-arch--list .hs-arch-table tbody > tr > :is(th, td.hs-arch-table__num) { padding-bottom: 26px; border-inline: 0; }
+	#hs-archetypes.hs-arch--list .hs-arch-table tbody th.hs-arch-table__text { position: relative; }
+	#hs-archetypes.hs-arch--list .hs-arch-more { position: absolute; z-index: 1; bottom: 7px; left: 58px; display: block; color: var(--arch-muted); font-size: 12px; font-weight: 400; line-height: 16px; white-space: nowrap; }
 	#hs-archetypes.hs-arch--list .hs-arch-table :is(th, td):nth-child(n + 4),
 	#hs-archetypes.hs-arch--list .hs-arch-table:has(th:nth-child(5)[aria-sort]) :is(th, td):nth-child(4) { display: none; }
 	#hs-archetypes.hs-arch--list .hs-arch-table:not(:has(th:nth-child(5)[aria-sort])) :is(th, td):nth-child(4),
 	#hs-archetypes.hs-arch--list .hs-arch-table:has(th:nth-child(5)[aria-sort]) :is(th, td):nth-child(5) { display: table-cell; }
+}
+
+/* The narrowest phones: whole words in the name are worth more than wide number columns. */
+@media (max-width: 359px) {
+	#hs-archetypes.hs-arch--list table.hs-arch-table thead th { padding: 0 4px; font-size: 11px; }
+	#hs-archetypes.hs-arch--list .hs-arch-table thead th:nth-child(3) { width: 50px; }
+	#hs-archetypes.hs-arch--list .hs-arch-table thead th:nth-child(n + 4) { width: 87px; }
+	#hs-archetypes.hs-arch--list .hs-arch-table tbody :is(th, td) { padding-inline: 4px; font-size: 13px; }
+	#hs-archetypes.hs-arch--list .hs-arch-name { --hs-thumb: 36px; gap: 7px; font-size: 13px; letter-spacing: -.02em; }
+	#hs-archetypes.hs-arch--list .hs-arch-more { left: 47px; }
 }

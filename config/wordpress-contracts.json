@@ -4982,16 +4982,23 @@
       {
         "name": "hs_card_library_art_frames",
         "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
+        "line": 102
+      },
+      {
+        "name": "hs_card_library_art_frames",
+        "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
-        "line": 92
+        "line": 111
       },
       {
         "name": "hs_card_library_art_frames",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
-        "line": 131
+        "line": 165
       },
       {
         "name": "hs_card_library_art_miss",

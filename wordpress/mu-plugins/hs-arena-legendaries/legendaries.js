@@ -36,7 +36,8 @@
 	const classes = new Set(classButtons.map((button) => button.dataset.class).filter(Boolean));
 
 	const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
-	const portion = Number(root.dataset.portion) || 24;
+	// A cached page of the previous release holds the whole list and names no portion.
+	const portion = Number(root.dataset.portion) || Infinity;
 	const waiting = (name) => [...(root.querySelector(`template[data-groups="${name}"]`)?.content.children ?? [])];
 	const earlier = waiting('before');
 	const groups = [...earlier, ...grid.children, ...waiting('after')].map((element, index) => {

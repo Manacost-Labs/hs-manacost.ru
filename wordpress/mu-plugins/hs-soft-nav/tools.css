@@ -944,19 +944,19 @@ html[data-hs-theme="dark"] #hs-card-library :is(.hscl-related, .hscl-section:not
 	border-radius: 8px;
 	background: var(--hs-filter-panel);
 }
-#hs-bg-heroes .hs-bgh-switch,
-#hs-bg-timewarp .hs-bgt-switch { margin-bottom: 0; border-bottom: 0; border-radius: 8px 8px 0 0; }
+#hs-bg-heroes .hs-bgh-switch:has(~ .hs-bgh-tools:not([hidden])),
+#hs-bg-timewarp .hs-bgt-switch:has(~ .hs-bgt-tools:not([hidden])) { margin-bottom: 0; border-bottom: 0; border-radius: 8px 8px 0 0; }
 #hs-bg-heroes .hs-bgh-switch ~ .hs-bgh-tools,
 #hs-bg-timewarp .hs-bgt-switch ~ .hs-bgt-tools { border-radius: 0 0 8px 8px; }
 #hs-bg-heroes .hs-bgh-seg,
 #hs-bg-timewarp .hs-bgt-seg { padding: 0; border: 0; background: none; }
 #hs-arena-card-tiers .hs-ctl-seg label input:not(:checked) + span { border-color: transparent; }
 /* The order buttons are as high as the list beside them. */
-#hs-arena-legendaries .hs-alg-tools .hs-alg-order { padding: 0; }
-#hs-arena-legendaries .hs-alg-tools .hs-alg-order button { height: 42px; min-height: 42px; }
+#hs-arena-legendaries .hs-alg-tools .hs-alg-order { padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--hs-filter-border); }
+#hs-arena-legendaries .hs-alg-tools .hs-alg-order button { width: 44px; height: 44px; min-height: 44px; }
 @media (max-width: 600px) {
-	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; width: 100%; }
-	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes > button { min-width: 0; max-width: 100%; }
+	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 0; width: calc(100% + 4px); margin-inline: -2px; }
+	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes > button { width: 100%; min-width: 0; }
 }
 @media (min-width: 1151px) and (min-height: 501px) {
 	/* The library form stays on the screen while the page scrolls, so its frame is drawn in parts. */

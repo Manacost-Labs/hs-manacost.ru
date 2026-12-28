@@ -1253,6 +1253,19 @@ for ($try = 0; $try < 3; $try++) {
     $waits[] = $options['hs_card_library_art_frames']['over'];
 }
 check([false, false, true] === $waits && true === $options['hs_card_library_art_frames']['over'] && !is_file($new_file), 'After three tries the pass goes on without the card: ' . json_encode($options['hs_card_library_art_frames']));
+$art_status = [];
+$result = HS_Card_Library_Art::run(60);
+check(1 === $result['replaced'] && $clear === file_get_contents($new_file) && [] === $options['hs_card_library_art_frames']['later'], 'and asks about it again when the provider is back: ' . json_encode($options['hs_card_library_art_frames']));
+$late = ['id' => 'ZZZ_BLACK5'];
+$art_body = ['/render/latest/ruRU/256x/ZZZ_BLACK5.png' => $black, '/constructed-related/ZZZ_BLACK5.png' => $clear];
+$art_status = ['/constructed-related/ZZZ_BLACK5.png' => 503];
+HS_Card_Library_Art::card($late);
+HS_Card_Library_Art::enqueue();
+HS_Card_Library_Art::run(60);
+check($black === $stored_card($late) && ['ZZZ_BLACK5'] === $options['hs_card_library_art_frames']['later'], 'A new card on black waits for the provider');
+$art_status = [];
+HS_Card_Library_Art::run(60);
+check($clear === file_get_contents(HS_Card_Library_Art::path(HS_Card_Library_Art::card_keys('ZZZ_BLACK5', $late)[0], true)) && [] === $options['hs_card_library_art_frames']['later'], 'and gets its transparent picture on a later run');
 $art_status = $art_body = [];
 
 // Only art hosts are fetched.

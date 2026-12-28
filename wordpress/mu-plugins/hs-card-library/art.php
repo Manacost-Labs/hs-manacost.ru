@@ -553,6 +553,7 @@ final class HS_Card_Library_Art {
 					$pending[ $key ] = $at + 1;
 				} elseif ( isset( $opaque[ $key ] ) && self::store( $key, $opaque[ $key ] ) ) {
 					$stored[ $key ] = true;
+					HS_Card_Library_Art_Frames::later( $jobs[ $key ] );
 				} else {
 					$failed[ $key ] = time();
 				}

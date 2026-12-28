@@ -30,6 +30,12 @@ final class HS_Card_Library_Art_Frames {
 	private const BUDGET = 10;
 	private const TRIES  = 3;
 
+	/** Cards kept on a painted background until the provider has a better picture. */
+	private const LATER_MAX = 200;
+
+	/** Address of a card render: the id is its name. */
+	private const RENDER = '~/v1/render/latest/ruRU/(?:256|512)x/([A-Za-z0-9_]{2,40})\.png$~D';
+
 	/**
 	 * Whether the picture under a key shows a whole card. The other pictures (art, board portraits,
 	 * cosmetics) may fill their rectangle.
@@ -76,10 +82,41 @@ final class HS_Card_Library_Art_Frames {
 				return $sources;
 			}
 		}
-		if ( 1 === preg_match( '~/v1/render/latest/ruRU/(?:256|512)x/([A-Za-z0-9_]{2,40})\.png$~D', (string) reset( $sources ), $parts ) ) {
+		if ( 1 === preg_match( self::RENDER, (string) reset( $sources ), $parts ) ) {
 			$sources[] = self::PROVIDER . $parts[1] . '.png';
 		}
 		return $sources;
+	}
+
+	/**
+	 * Remember a card stored on a painted background: every run of the job asks the provider about one of them.
+	 *
+	 * @param string[] $sources Addresses of the card in order.
+	 */
+	public static function later( array $sources ): void {
+		if ( 1 !== preg_match( self::RENDER, (string) reset( $sources ), $parts ) ) {
+			return;
+		}
+		$state          = self::state();
+		$state['later'] = array_slice( array_values( array_unique( array_merge( $state['later'], array( $parts[1] ) ) ) ), 0, self::LATER_MAX );
+		update_option( self::STATE_OPTION, $state, false );
+	}
+
+	/**
+	 * Progress of the pass.
+	 *
+	 * @return array{after: string, over: bool, replaced: int, tries: int, later: string[]}
+	 */
+	private static function state(): array {
+		$state = get_option( self::STATE_OPTION, array() );
+		$state = is_array( $state ) ? $state : array();
+		return array(
+			'after'    => (string) ( $state['after'] ?? '' ),
+			'over'     => (bool) ( $state['over'] ?? false ),
+			'replaced' => (int) ( $state['replaced'] ?? 0 ),
+			'tries'    => (int) ( $state['tries'] ?? 0 ),
+			'later'    => array_values( array_filter( (array) ( $state['later'] ?? array() ), 'is_string' ) ),
+		);
 	}
 
 	/**
@@ -89,17 +126,8 @@ final class HS_Card_Library_Art_Frames {
 	 * @return array{replaced: int, over: bool}
 	 */
 	public static function repair( float $until ): array {
-		$state = get_option( self::STATE_OPTION, array() );
-		$state = array_merge(
-			array(
-				'after'    => '',
-				'over'     => false,
-				'replaced' => 0,
-				'tries'    => 0,
-			),
-			is_array( $state ) ? $state : array()
-		);
-		$wild  = $state['over'] ? array() : array_column( HS_Card_Library_Snapshot::cards( 'wild' ), null, 'id' );
+		$state = self::state();
+		$wild  = $state['over'] && array() === $state['later'] ? array() : array_column( HS_Card_Library_Snapshot::cards( 'wild' ), null, 'id' );
 		// Without the catalog the addresses of the pictures are unknown: the next import wakes the job.
 		if ( array() === $wild ) {
 			return array(
@@ -107,11 +135,11 @@ final class HS_Card_Library_Art_Frames {
 				'over'     => true,
 			);
 		}
-		$before = (int) $state['replaced'];
+		$before = $state['replaced'];
 		$until  = min( $until, microtime( true ) + self::BUDGET );
 		$over   = true;
-		foreach ( self::ids( $wild ) as $id ) {
-			if ( strcmp( $id, (string) $state['after'] ) <= 0 ) {
+		foreach ( $state['over'] ? array() : self::ids( $wild ) as $id ) {
+			if ( strcmp( $id, $state['after'] ) <= 0 ) {
 				continue;
 			}
 			if ( microtime( true ) >= $until ) {
@@ -123,16 +151,43 @@ final class HS_Card_Library_Art_Frames {
 				$over = false;
 				break;
 			}
+			if ( null === $stored ) {
+				$state['later'][] = $id;
+			}
 			$state['after']     = $id;
 			$state['tries']     = 0;
 			$state['replaced'] += (int) $stored;
 		}
 		$state['over'] = $over;
+		if ( $over ) {
+			$state = self::retry( $state, $wild );
+		}
 		update_option( self::STATE_OPTION, $state, false );
 		return array(
-			'replaced' => (int) $state['replaced'] - $before,
+			'replaced' => $state['replaced'] - $before,
 			'over'     => $over,
 		);
+	}
+
+	/**
+	 * Ask the provider about the first waiting card; without an answer the card goes to the end of the line.
+	 *
+	 * @param array{after: string, over: bool, replaced: int, tries: int, later: string[]} $state Progress.
+	 * @param array<string, array<string, mixed>>                                          $wild  Cards by id.
+	 * @return array{after: string, over: bool, replaced: int, tries: int, later: string[]}
+	 */
+	private static function retry( array $state, array $wild ): array {
+		$state['later'] = array_slice( array_values( array_unique( $state['later'] ) ), 0, self::LATER_MAX );
+		$id             = array_shift( $state['later'] );
+		if ( null === $id ) {
+			return $state;
+		}
+		$stored = self::replace( $id, $wild[ $id ] ?? array( 'id' => $id ) );
+		if ( null === $stored ) {
+			$state['later'][] = $id;
+		}
+		$state['replaced'] += (int) $stored;
+		return $state;
 	}
 
 	/**
