@@ -224,21 +224,50 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	filter: drop-shadow(0 4px 6px rgb(0 0 0 / 22%));
 }
 
+/* The classes of a tier fill its width: up to four in a row, five, six and nine by three. What is left
+   for the last row shares it, so no row ends with an empty place. */
 #hs-arena-class-tiers .hs-act-tier__classes {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+	--act-row: 4;
+	display: flex;
+	flex-wrap: wrap;
 	gap: 10px;
 	margin: 0;
 	padding: 10px;
 	list-style: none;
 }
 
+@media (min-width: 1019px) {
+	#hs-arena-class-tiers .hs-act-tier__classes:has(> :nth-child(5):last-child),
+	#hs-arena-class-tiers .hs-act-tier__classes:has(> :nth-child(6):last-child),
+	#hs-arena-class-tiers .hs-act-tier__classes:has(> :nth-child(9):last-child) {
+		--act-row: 3;
+	}
+}
+
+@media (min-width: 768px) and (max-width: 1018px) {
+	#hs-arena-class-tiers .hs-act-tier__classes {
+		--act-row: 3;
+	}
+
+	#hs-arena-class-tiers .hs-act-tier__classes:has(> :nth-child(4):last-child) {
+		--act-row: 2;
+	}
+}
+
 #hs-arena-class-tiers .hs-act-class {
+	/* A pixel less than the exact share, so rounding never drops the last card of a row. */
+	flex: 1 1 calc((100% - (var(--act-row) - 1) * 10px) / var(--act-row) - 1px);
+	min-width: 0;
+	margin: 0;
+	container-type: inline-size;
+}
+
+#hs-arena-class-tiers .hs-act-class__in {
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	min-width: 0;
-	margin: 0;
+	box-sizing: border-box;
+	height: 100%;
 	border: 1px solid var(--act-line);
 	border-radius: 6px;
 	overflow: hidden;
@@ -250,6 +279,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	position: relative;
 	isolation: isolate;
 	aspect-ratio: 12 / 5;
+	max-height: 128px;
 	overflow: hidden;
 	background: #0b2033;
 }
@@ -335,6 +365,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 #hs-arena-class-tiers .hs-act-class__figs dt {
 	color: var(--act-muted);
 	font: 400 11px/14px "Open Sans", Arial, sans-serif;
+	white-space: nowrap;
 }
 
 #hs-arena-class-tiers .hs-act-class__figs dd {
@@ -374,12 +405,60 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	display: none;
 }
 
+/* A word after the number of runs: it takes no line of its own, so the figures of a row stay level. */
 #hs-arena-class-tiers .hs-act-few {
-	padding: 1px 6px;
-	border: 1px solid var(--act-line);
-	border-radius: 4px;
 	color: var(--act-muted);
-	font: 400 11px/16px "Open Sans", Arial, sans-serif;
+	font: 400 11px/14px "Open Sans", Arial, sans-serif;
+}
+
+/* A narrow card: the crest goes to the upper corner, so the longest name keeps to one line
+   and the names of a row stay level. */
+@container (max-width: 215px) {
+	#hs-arena-class-tiers .hs-act-class__name {
+		inset: 6px;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: space-between;
+		white-space: nowrap;
+	}
+}
+
+/* Two classes in a row: the win rate and the other figures share a line. */
+@container (min-width: 400px) {
+	#hs-arena-class-tiers .hs-act-class__body {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 6px 24px;
+	}
+
+	#hs-arena-class-tiers .hs-act-class__wr {
+		flex-wrap: nowrap;
+		white-space: nowrap;
+	}
+
+	#hs-arena-class-tiers .hs-act-class__figs {
+		padding: 0 0 0 24px;
+		border-top: 0;
+		border-left: 1px solid var(--act-line);
+	}
+
+	#hs-arena-class-tiers .hs-act-spark {
+		grid-column: 1 / -1;
+	}
+}
+
+/* A class alone in its row: the art beside the figures instead of a band across the page. */
+@container (min-width: 600px) {
+	#hs-arena-class-tiers .hs-act-class__in {
+		flex-direction: row;
+	}
+
+	#hs-arena-class-tiers .hs-act-class__head {
+		flex: 0 0 300px;
+		aspect-ratio: auto;
+		max-height: none;
+	}
 }
 
 /* ---------- Sparkline and plots: SVG stretched to the box, HTML labels ---------- */
@@ -1083,17 +1162,14 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	}
 
 	#hs-arena-class-tiers .hs-act-tier__classes {
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+		--act-row: 2;
 		padding: 8px;
 		gap: 8px;
 	}
 
 	#hs-arena-class-tiers .hs-act-class__name {
-		right: 8px;
-		bottom: 6px;
-		left: 8px;
 		gap: 6px;
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 17px;
 	}
 
@@ -1118,6 +1194,51 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	#hs-arena-class-tiers .hs-act-class__figs dd {
 		font-size: 13px;
 		line-height: 18px;
+	}
+
+	/* The last class of an odd tier takes the whole row: the art on the left, the name above the figures. */
+	@container (min-width: 240px) {
+		#hs-arena-class-tiers .hs-act-class__in {
+			display: grid;
+			grid-template-columns: 112px minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__head {
+			display: contents;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__head::after {
+			content: none;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__art {
+			grid-row: 1 / -1;
+			height: 0;
+			min-height: 100%;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__name {
+			position: static;
+			grid-column: 2;
+			padding: 10px 12px 0;
+			font-size: 14px;
+			color: var(--act-ink);
+			text-shadow: none;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__body {
+			display: flex;
+			grid-column: 2;
+			gap: 6px;
+			padding: 4px 12px 10px;
+		}
+
+		#hs-arena-class-tiers .hs-act-class__figs {
+			padding: 6px 0 0;
+			border-top: 1px solid var(--act-line);
+			border-left: 0;
+		}
 	}
 
 	#hs-arena-class-tiers .hs-act-charts {
@@ -1179,6 +1300,16 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	#hs-arena-class-tiers .hs-act-pick img {
 		width: 28px;
 		height: 28px;
+	}
+}
+
+@media (max-width: 359px) {
+	#hs-arena-class-tiers .hs-act-tier__classes {
+		--act-row: 1;
+	}
+
+	#hs-arena-class-tiers .hs-act-class .hs-act-class__in {
+		grid-template-columns: 88px minmax(0, 1fr);
 	}
 }
 

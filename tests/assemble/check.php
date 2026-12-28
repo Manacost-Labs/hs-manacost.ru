@@ -137,6 +137,27 @@ foreach (['standard','wild'] as $format) {
     $last=$refresh->invokeArgs(null,[$format, &$stats, time()-10, 4]);
     check($last===HS_Assemble_Sync::catalog($format) && count($calls)===$n+1,'Stop detail requests at the deadline and keep the last data');
 }
+// The line under the title holds for both formats, whichever is open, and says when the data are old.
+require_once dirname(__DIR__,2).'/wordpress/mu-plugins/hs-manacost-category-archive/view.php';
+require_once dirname(__DIR__,2).'/wordpress/mu-plugins/common-virtual-page/masthead.php';
+if (!function_exists('wp_date')) { function wp_date($format,$time) { return gmdate('d.m.Y H:i',$time); } }
+$carried = new ReflectionMethod(HS_Assemble_Render::class, 'carried');
+foreach (['Размораживание'=>'Размо|ражи|вание', 'Внимательный хранитель'=>'Вни|матель|ный хранитель', 'Непроглядные глубины'=>'Непрог|лядные глубины', 'РЕ-3-ВЕР'=>'РЕ-3-ВЕР', 'Скульптура'=>'Скульптура'] as $name=>$parts) {
+    check($carried->invoke(null, $name)===str_replace('|', "\u{AD}", $parts), 'Only a long word may be carried over: '.$name.' '.str_replace("\u{AD}", '|', $carried->invoke(null, $name)));
+}
+$facts = new ReflectionMethod(HS_Assemble_Render::class, 'facts');
+$kept = $options['hs_assemble_index'];
+$line = $facts->invoke(null);
+check(array_slice($line,0,2)===['3 карты в Стандарте','3 карты в Вольном'] && $line[2]['before']==='обновлено ' && $line[2]['time']===$top['time'], 'Card counts of both formats and the time of the data: '.json_encode($line,JSON_UNESCAPED_UNICODE));
+foreach (array_keys($kept['standard']) as $id) $options['hs_assemble_index']['standard'][$id]['time'] -= 600;
+check($facts->invoke(null)[2]['time']===$top['time']-600, 'The older time of the two formats is true for both');
+foreach (array_keys($kept['standard']) as $id) $options['hs_assemble_index']['standard'][$id]['time'] = time() - 3 * DAY_IN_SECONDS;
+check($facts->invoke(null)[2]['before']==='устаревшие данные от ', 'Old data are called old');
+foreach (array_keys($kept['standard']) as $id) unset($options['hs_assemble_index']['standard'][$id]['time'], $options['hs_assemble_index']['wild'][$id]['time']);
+check(count($facts->invoke(null))===2, 'An index stored before this version has no date to show');
+$options['hs_assemble_index'] = ['standard'=>$kept['standard'], 'wild'=>[]];
+check(count($facts->invoke(null))===2 && $facts->invoke(null)[0]==='3 карты в Стандарте', 'An empty format is not counted');
+$options['hs_assemble_index'] = $kept;
 $saved=$options;
 HS_Assemble_Sync::run();
 check(count($purged)===1,'Duplicate import is idempotent');

@@ -352,6 +352,7 @@ $tier_s = substr($html, strpos($html, 'hs-act-tier--s'), strpos($html, 'hs-act-t
 check(str_contains($tier_s, 'data-class="deathknight"') && str_contains($tier_s, 'data-class="hunter"') && !str_contains($tier_s, 'data-class="shaman"'), 'S tier: Death Knight and Hunter');
 check(str_contains($html, '<b>53,1%</b> побед <span class="hs-act-delta is-up"') && str_contains($html, '+0,8<span class="screen-reader-text"> п.п. за сутки</span>'), 'Win rate with its change since the day before');
 check(str_contains($html, '<span class="hs-act-few"') && substr_count($html, '<span class="hs-act-few"') === 2, 'Druid and Demon Hunter are marked as few runs');
+check(preg_match('~<dt>Забегов</dt><dd>[0-9]+ <span class="hs-act-few" title="Меньше 150 забегов за сутки[^"]*">мало<span class="screen-reader-text"> забегов</span></span></dd>~', $html) === 1, 'The mark stands after the number of runs, not on a line of its own');
 $cards = array_slice(explode('<li class="hs-act-class"', $html), 1);
 check(implode('', array_map(static fn(string $card): string => str_contains($card, 'loading="lazy"') ? 'L' : 'E', $cards)) === 'EEELLLLLLLL', 'The first three cards load their art at once, the rest lazily');
 check(!preg_match('/loading="lazy"[^>]*data-no-lazy|data-no-lazy[^>]*loading="lazy"/', $html), 'Native lazy images never carry data-no-lazy (WP Rocket would drop loading=lazy)');

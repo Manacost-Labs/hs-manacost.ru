@@ -241,7 +241,10 @@ final class HS_Assemble_Sync {
 				}
 				++$stats['updated'];
 			}
-			$list[ $id ] = $card + array( 'win' => $tree['win'] );
+			$list[ $id ] = $card + array(
+				'win'  => $tree['win'],
+				'time' => $tree['time'],
+			);
 		}
 		// Restore the provider's order independently of the import schedule.
 		$ordered = array_replace( array_intersect_key( $cards, $list ), $list );

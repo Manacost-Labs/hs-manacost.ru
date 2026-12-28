@@ -317,12 +317,13 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 
 /* ---------- Groups ---------- */
 
-/* The 20px between cards is the groups' own padding (10px each), not a grid gap: see below. */
+/* The 14px between cards is the groups' own padding (7px each), not a grid gap: see below.
+   Three groups to a row on a desktop, two on a tablet, one on a phone. */
 #hs-arena-legendaries .hs-alg-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
 	gap: 0;
-	margin: -10px;
+	margin: -7px;
 	padding: 0;
 	list-style: none;
 }
@@ -330,16 +331,16 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 #hs-arena-legendaries .hs-alg-group {
 	min-width: 0;
 	margin: 0;
-	padding: 10px;
-	/* Measured group heights per layout, so groups never rendered yet hold almost their real place. */
-	contain-intrinsic-size: auto 350px;
+	padding: 7px;
+	/* Measured height without the padding, so groups never rendered yet hold almost their real place. */
+	contain-intrinsic-size: auto 205px;
 }
 
 /* Below the first two rows, a group off screen is neither styled nor laid out until the reader
    comes near it; its last rendered height holds its place. The first rows are on screen at load
    and render with the page. A group paints only inside its padding, which leaves room for the
    card's shadow and its lift on hover. */
-#hs-arena-legendaries .hs-alg-group:nth-child(n+5) {
+#hs-arena-legendaries .hs-alg-group:nth-child(n+7) {
 	content-visibility: auto;
 }
 
@@ -359,16 +360,30 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	transition: transform .25s var(--alg-ease), box-shadow .25s ease, border-color .25s ease;
 }
 
+/* The name over the whole width, so the longest one fits on its line; below it the card on the left,
+   the tiles and the figures on the right. The figures sit at the bottom, level across a row
+   whatever the number of tiles. */
 #hs-arena-legendaries .hs-alg-group__body {
 	position: relative;
 	isolation: isolate;
 	display: grid;
 	flex: 1 1 auto;
-	grid-template-columns: minmax(0, min(40%, 156px)) minmax(0, 1fr);
-	align-items: center;
-	gap: 12px;
-	padding: 12px;
+	grid-template-columns: 102px minmax(0, 1fr);
+	grid-template-rows: auto 1fr auto;
+	gap: 7px 12px;
+	padding: 10px 12px 11px;
 	overflow: hidden;
+}
+
+#hs-arena-legendaries .hs-alg-group__name {
+	grid-column: 1 / -1;
+	margin: 0;
+	overflow: hidden;
+	color: var(--alg-ink);
+	font: 700 15px/20px Roboto, Arial, sans-serif;
+	letter-spacing: 0;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 #hs-arena-legendaries .hs-alg-group__art {
@@ -380,6 +395,9 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	object-fit: cover;
 	opacity: var(--alg-art);
 	filter: saturate(.85);
+	/* Under the card only: the name and the figures keep a plain background. */
+	-webkit-mask-image: linear-gradient(90deg, #000 12%, transparent 46%);
+	mask-image: linear-gradient(90deg, #000 12%, transparent 46%);
 	/* The art host letterboxes most crops with white bars on both sides (up to 15% each). */
 	transform: scale(1.5);
 	transition: opacity .4s ease, transform .6s var(--alg-ease);
@@ -390,6 +408,9 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 }
 
 #hs-arena-legendaries .hs-alg-group__card {
+	grid-row: 2 / -1;
+	grid-column: 1;
+	align-self: center;
 	display: block;
 	border-radius: 6px;
 	text-decoration: none;
@@ -403,8 +424,21 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	/* Card renders are 256×388: the box keeps that shape whatever arrives, so nothing moves. */
 	aspect-ratio: 256 / 388;
 	object-fit: contain;
-	filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
+	filter: drop-shadow(0 4px 7px rgba(0, 0, 0, .28));
 	transition: opacity .35s ease, transform .3s var(--alg-ease);
+}
+
+/* On this page the tiles stand on the card itself, without the frame of the Arena overview. */
+#hs-arena-legendaries .hs-alg-group__panel {
+	grid-column: 2;
+	align-self: start;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+#hs-arena-legendaries .hs-alg-group__none {
+	text-align: left;
 }
 
 /* Images on their way stay transparent and fade in when they arrive (legendaries.js). */
@@ -438,36 +472,31 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 
 #hs-arena-legendaries .hs-alg-stats {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-column: 2;
+	grid-template-columns: minmax(58px, 2fr) minmax(0, 3fr);
+	gap: 8px;
 	margin: 0;
-	padding: 10px 8px 12px;
-	border-top: 1px solid var(--alg-line);
-	background: var(--alg-soft);
-	text-align: center;
 }
 
 #hs-arena-legendaries .hs-alg-stat {
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
 	min-width: 0;
-	padding: 0 4px;
 }
 
 #hs-arena-legendaries .hs-alg-stat dt {
-	margin: 0 0 2px;
+	margin: 0;
 	color: var(--alg-muted);
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 500;
-	line-height: 1.25;
+	line-height: 16px;
+	white-space: nowrap;
 }
 
 #hs-arena-legendaries .hs-alg-stat dd {
 	margin: 0;
 	color: var(--alg-ink);
-	font-size: 21px;
+	font-size: 18px;
 	font-weight: 700;
-	line-height: 1.25;
+	line-height: 22px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -500,6 +529,81 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	text-decoration: underline;
 	text-underline-offset: 3px;
 	cursor: pointer;
+}
+
+/* ---------- The next portion ---------- */
+
+#hs-arena-legendaries .hs-alg-more {
+	margin: 24px 0 0;
+	text-align: center;
+}
+
+#hs-arena-legendaries .hs-alg-more a {
+	color: var(--alg-ink);
+	font-weight: 700;
+	text-decoration: none;
+	transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+#hs-arena-legendaries .hs-alg-more__btn {
+	display: inline-block;
+	min-width: 220px;
+	padding: 11px 24px;
+	border: 1px solid var(--alg-line);
+	border-radius: 6px;
+	background: var(--alg-field);
+	font-size: 15px;
+	line-height: 22px;
+}
+
+#hs-arena-legendaries .hs-alg-more a:is(:hover, :focus-visible) {
+	border-color: #0b3a52;
+	background: #0b3a52;
+	color: #fff;
+}
+
+#hs-arena-legendaries .hs-alg-more__shown {
+	margin: 8px 0 0;
+	color: var(--alg-muted);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+#hs-arena-legendaries .hs-alg-more__pages {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-arena-legendaries .hs-alg-more__pages li {
+	margin: 0;
+	padding: 0;
+}
+
+#hs-arena-legendaries .hs-alg-more__pages li::before {
+	content: none;
+}
+
+#hs-arena-legendaries .hs-alg-more__pages :is(a, span) {
+	display: block;
+	min-width: 44px;
+	padding: 10px;
+	border: 1px solid var(--alg-line);
+	border-radius: 4px;
+	font-size: 15px;
+	line-height: 22px;
+}
+
+#hs-arena-legendaries .hs-alg-more__pages span[aria-current] {
+	border-color: #0b3a52;
+	background: #0b3a52;
+	box-shadow: inset 0 -3px #e3a72f;
+	color: #fff;
+	font-weight: 700;
 }
 
 /* ---------- Card preview ---------- */
@@ -566,25 +670,18 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	#hs-arena-legendaries .hs-alg-sort select {
 		flex: 1 1 0;
 	}
-
-	#hs-arena-legendaries .hs-alg-group {
-		contain-intrinsic-size: auto 370px;
-	}
 }
 
-@media (max-width: 479px) {
+/* The narrowest phones: a smaller card leaves both figures their room. */
+@media (max-width: 359px) {
 	#hs-arena-legendaries .hs-alg-group__body {
-		grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
-		gap: 10px;
-		padding: 12px;
+		grid-template-columns: 88px minmax(0, 1fr);
+		column-gap: 10px;
 	}
 
-	#hs-arena-legendaries .hs-alg-stat dd {
-		font-size: 19px;
-	}
-
-	#hs-arena-legendaries .hs-alg-group {
-		contain-intrinsic-size: auto 290px;
+	#hs-arena-legendaries .hs-alg-stats {
+		grid-template-columns: 52px minmax(0, 1fr);
+		gap: 6px;
 	}
 }
 

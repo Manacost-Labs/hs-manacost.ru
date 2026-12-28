@@ -1,6 +1,7 @@
 // Battlegrounds timewarp tier list in a real browser: route, SEO tags, icon filters, table, details, keyboard,
 // lightbox galleries, animations, slices and widths.
 import { aside } from '../../ops/performance/side-by-side.mjs';
+import { columns, mixNames, unevenRows } from '../support/even-rows.mjs';
 import { reaches } from '../support/interaction.mjs';
 import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -143,7 +144,12 @@ check(await page.locator('.hs-bgt-about').count() === 0 && !(await page.locator(
 
 // Enhanced tools: minor timewarps first, tiers from S to F, every card revealed.
 check(await page.locator('[data-hs-bgt-tools]').isVisible(), 'Filters appear with the script');
-check(await page.locator('.hs-bgt-tools').evaluate(bar => getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)'), 'Filters sit on the page background');
+check(await page.locator('.hs-bgt-tools').evaluate(bar => {
+	const links = document.querySelector('.hs-bgt-switch');
+	const [above, below] = [links, bar].map(part => part.getBoundingClientRect());
+	const paint = part => getComputedStyle(part).backgroundColor;
+	return paint(bar) === paint(links) && paint(bar) !== 'rgba(0, 0, 0, 0)' && Math.abs(above.bottom - below.top) < 1 && above.width === below.width;
+}), 'The sample links and the filters are one panel');
 check(await page.locator('[data-hs-bgt-group="minor"]').isVisible() && await page.locator('[data-hs-bgt-group="major"]').isHidden(), 'Minor timewarps are shown first');
 check(await visibleCards(page).count() === fixture.minor && (await page.locator('[data-hs-bgt-found]').textContent()).includes(String(fixture.minor)), 'Every minor card is shown and counted');
 const tiers = await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier]').evaluateAll(items => items.map(item => item.getAttribute('data-hs-bgt-tier')).join(''));
@@ -464,6 +470,24 @@ await page.setViewportSize({ width: 390, height: 900 });
 const controls = await page.locator('[data-hs-bgt-tools] :is(button, select, input)').evaluateAll(items => items.filter(item => !item.hidden).map(item => item.getBoundingClientRect().height));
 check(controls.every(height => height >= 36), 'Filter controls are large enough to tap');
 await page.locator('[data-hs-bgt-tier="S"]').first().screenshot({ path: `${shots}/tier-390.png` });
+// Phones: the tier letter is a strip above its tiles, three to a row from 360 px, and a row stays level whatever the names.
+for (const [width, count] of [[320, 2], [360, 3], [390, 3], [430, 3]]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await columns(page, '.hs-bgt-cards') === count, `${count} tiles to a row at ${width}px`);
+	const strip = await page.locator('.hs-bgt-tier').evaluateAll(tiers => tiers.filter(tier => tier.offsetParent).every(tier => {
+		const box = tier.getBoundingClientRect();
+		const label = tier.querySelector('.hs-bgt-tier__label').getBoundingClientRect();
+		const letter = tier.querySelector('.hs-bgt-tier__letter').getBoundingClientRect();
+		return label.width > box.width - 4 && label.height < 60 && letter.top >= label.top && letter.bottom <= label.bottom && label.bottom <= tier.querySelector('.hs-bgt-cards').getBoundingClientRect().top + 1;
+	}));
+	check(strip, `The tier letter stands above its tiles at ${width}px`);
+}
+await mixNames(page, '.hs-bgt-card__name');
+for (const width of [320, 390, 768, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	const rows = await unevenRows(page, '.hs-bgt-card', { art: '.hs-bgt-card__art', name: '.hs-bgt-card__name', numbers: '.hs-bgt-card__stats' });
+	check(rows.compared > 20 && rows.uneven.length === 0, `Rows are level at ${width}px (${rows.compared} compared): ${rows.uneven.slice(0, 3).join('; ')}`);
+}
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Other slices: swapped in place (no page load; the head follows), noindex, canonical on the default slice; Back

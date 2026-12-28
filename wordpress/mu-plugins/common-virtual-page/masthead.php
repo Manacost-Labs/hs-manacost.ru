@@ -84,12 +84,13 @@ final class HS_Section_Masthead {
 	/**
 	 * When the statistics were collected: one wording and one date format for every tool.
 	 *
-	 * @param int $timestamp Unix time.
+	 * @param int  $timestamp Unix time.
+	 * @param bool $outdated  Whether the date is too old for this tool: the fact says so itself, no second note is needed.
 	 * @return array{text: string, before: string, time: int}
 	 */
-	public static function updated( int $timestamp ): array {
+	public static function updated( int $timestamp, bool $outdated = false ): array {
 		return array(
-			'before' => 'обновлено ',
+			'before' => $outdated ? 'устаревшие данные от ' : 'обновлено ',
 			'text'   => (string) wp_date( 'j F, H:i', $timestamp ),
 			'time'   => $timestamp,
 		);

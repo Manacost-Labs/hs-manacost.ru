@@ -22,10 +22,19 @@ cp tests/fixtures/arena-legendaries/dataset.json "$site/.integration/arena-legen
 cp tests/arena-legendaries/setup.php "$site/.integration/arena-legendaries-setup.php"
 cp tests/arena-legendaries/verify.php "$site/.integration/arena-legendaries-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
-"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-legendaries-setup.php > .artifacts/arena-legendaries/fixture.json
+cp tests/arena-legendaries/portions-setup.php "$site/.integration/arena-legendaries-portions-setup.php"
 integration_browsers 1 1
-"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
-    -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/arena-legendaries/browser.mjs
+run_browser() {
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
+        -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node "$1"
+}
+# The dataset has seven groups, one portion; the portions are checked on a longer list first.
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-legendaries-setup.php > .artifacts/arena-legendaries/fixture.json
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-legendaries-portions-setup.php > .artifacts/arena-legendaries/portions.json
+run_browser tests/arena-legendaries/portions.mjs
+# The same reading again, from the client cache, brings the seven groups back.
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-legendaries-setup.php > /dev/null
+run_browser tests/arena-legendaries/browser.mjs
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-legendaries-verify.php

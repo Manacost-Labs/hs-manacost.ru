@@ -68,7 +68,7 @@ final class HS_BG_Timewarp_Render {
 				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '" data-hs-soft>Показать основную выборку</a></p>';
 			return $header . self::frame( $html );
 		}
-		$html .= self::notice( $slice ) . HS_BG_Timewarp_Tools::render( $cards );
+		$html .= HS_BG_Timewarp_Tools::render( $cards ) . self::notice( $slice );
 		$index = 0;
 		foreach ( self::WARPS as $warp => $labels ) {
 			$group = array_values( array_filter( $cards, static fn( array $card ): bool => $warp === $card['warp'] ) );
@@ -93,7 +93,7 @@ final class HS_BG_Timewarp_Render {
 			$facts[] = self::count( (int) array_sum( array_column( $cards, 'games' ) ) ) . ' выборов';
 		}
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
-			$facts[] = HS_Section_Masthead::updated( (int) $slice['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $slice['fetched'], self::outdated( $slice ) );
 		}
 		$images = array(
 			820  => HS_BG_Timewarp_Page::asset( 'banner-820.webp' ),
@@ -142,14 +142,24 @@ final class HS_BG_Timewarp_Render {
 	}
 
 	/**
-	 * Note about outdated or free-only statistics.
+	 * Whether the provider calls the sample old, or it was collected too long ago.
+	 *
+	 * @param array<string, mixed> $slice Slice.
+	 */
+	private static function outdated( array $slice ): bool {
+		return (bool) $slice['stale'] || ( $slice['fetched'] > 0 && time() - (int) $slice['fetched'] > self::OUTDATED );
+	}
+
+	/**
+	 * Note about free-only statistics. Old data is marked next to the date in the masthead;
+	 * the note repeats it only when there is no date to mark.
 	 *
 	 * @param array<string, mixed> $slice Slice.
 	 */
 	private static function notice( array $slice ): string {
 		$notes = array();
-		if ( $slice['stale'] || ( $slice['fetched'] > 0 && time() - (int) $slice['fetched'] > self::OUTDATED ) ) {
-			$notes[] = 'Статистика давно не обновлялась' . ( $slice['fetched'] > 0 ? ' (данные от ' . self::date( (int) $slice['fetched'] ) . ')' : '' ) . '.';
+		if ( $slice['fetched'] <= 0 && self::outdated( $slice ) ) {
+			$notes[] = 'Статистика давно не обновлялась.';
 		}
 		if ( 'premium' !== $slice['level'] ) {
 			$notes[] = 'Сейчас доступны только частота выбора и число игр: тиры рассчитаны по частоте выбора.';
@@ -379,15 +389,5 @@ final class HS_BG_Timewarp_Render {
 			return $one;
 		}
 		return $last >= 2 && $last <= 4 && ! $teen ? $few : $many;
-	}
-
-	/**
-	 * Local date and time, «5 декабря, 21:52».
-	 *
-	 * @param int $timestamp Unix time.
-	 */
-	public static function date( int $timestamp ): string {
-		$text = wp_date( 'j F, H:i', $timestamp );
-		return false === $text ? '' : $text;
 	}
 }

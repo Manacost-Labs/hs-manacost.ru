@@ -79,7 +79,7 @@ check(await rows.count() === 31 && await ap.locator('.hs-ad-list__row.is-carouse
 const rowOf = text => ap.locator('.hs-ad-list__row', { hasText: text });
 check((await rowOf('Слайд 2 карусели').textContent()).includes('Sirus') && (await rowOf('Слайд 2 карусели').textContent()).includes('Показывается'), 'Built-in Sirus slide shows its partner and that it is on the site');
 check((await rowOf('Баннер в начале статьи').textContent()).includes('Выключено'), 'Switched-off article banner says so');
-check(await rowOf('Слайд 2 карусели').locator('img.hs-ad-list__thumb').evaluate(img => img.complete && img.naturalWidth > 0), 'Row shows the current picture');
+check(await rowOf('Слайд 2 карусели').locator('img.hs-ad-list__thumb').evaluate(img => img.complete ? img.naturalWidth > 0 : new Promise(done => { img.onload = () => done(true); img.onerror = () => done(false); })), 'Row shows the current picture');
 check((await rowOf('Фон сайта').textContent()).includes('Запланировано') && (await rowOf('Фон сайта').textContent()).includes('Статистика встроенной рекламы'), 'The planned wallpaper is distinct from the currently measured built-in wallpaper');
 check(await ap.locator('.hs-ad-list__kpis .hs-ad-cab__kpi').count() === 4, 'Totals above the list');
 await ap.getByRole('link', { name: '7 дней', exact: true }).click();

@@ -1,5 +1,6 @@
 // Arena class tier list in a real browser: route, SEO tags, tiers, charts, trend switches and day readout,
 // table sorting, keyboard, dark theme and widths.
+import { unevenRows } from '../support/even-rows.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -54,6 +55,39 @@ const letters = await page.locator('.hs-act-tier__label img.hs-act-letter').eval
 check(letters.length === 5 && letters.every(Boolean), 'Tier emblems load');
 const art = await page.locator('.hs-act-class__art').first().evaluate(img => img.complete && img.naturalWidth === 480);
 check(art, 'Class art of the category pages loads');
+
+// A tier of any size fills its width, and the names, win rates and figures of a row are level.
+const levels = await context.newPage();
+await levels.goto(`${base}${path}`);
+const parts = { name: '.hs-act-class__name', winrate: '.hs-act-class__wr b', figures: '.hs-act-class__figs dd', runs: '.hs-act-class__figs div:last-child dd', line: '.hs-act-spark' };
+await levels.evaluate(() => {
+	const lists = [...document.querySelectorAll('.hs-act-tier__classes')];
+	lists[0].append(...lists.slice(1).flatMap(list => [...list.children]));
+	window.classCards = [...lists[0].children];
+});
+for (const width of [320, 390, 768, 1024, 1440]) {
+	await levels.setViewportSize({ width, height: 900 });
+	for (let count = 1; count <= 11; count++) {
+		const rows = await levels.evaluate(count => {
+			const list = document.querySelector('.hs-act-tier__classes');
+			list.replaceChildren(...window.classCards.slice(-count));
+			const right = list.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(list).paddingRight);
+			const rows = new Map();
+			for (const card of list.children) {
+				const box = card.getBoundingClientRect();
+				rows.set(Math.round(box.top), [...rows.get(Math.round(box.top)) ?? [], box]);
+			}
+			return [...rows.values()].map(row => ({ size: row.length, gap: right - row.at(-1).right }));
+		}, count);
+		check(rows.every(row => Math.abs(row.gap) < 1.5), `${count} classes leave no empty place at ${width}px: ${JSON.stringify(rows)}`);
+		check(width < 1024 || count === 1 || rows.every(row => row.size > 1), `No class stands alone among ${count} on a wide screen (${width}px): ${rows.map(row => row.size)}`);
+		const level = await unevenRows(levels, '.hs-act-tier:first-child .hs-act-class', parts);
+		check(level.uneven.length === 0, `Rows of ${count} classes are level at ${width}px: ${level.uneven.slice(0, 3).join('; ')}`);
+	}
+	check(await levels.locator('.hs-act-class__name').evaluateAll(names => names.every(name => { const text = document.createRange(); text.selectNodeContents(name); return text.getBoundingClientRect().right <= name.closest('.hs-act-class').getBoundingClientRect().right - 4; })), `Every name fits its card at ${width}px`);
+	check(await overflow(levels) <= 0, `Tiers fit at ${width}px`);
+}
+await levels.close();
 check(await page.locator('.hs-act-spark').count() === 11 && await page.locator('.hs-act-delta').count() >= 11, 'Every card has its line and its change since the day before');
 await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/tiers-1440.png` });
 

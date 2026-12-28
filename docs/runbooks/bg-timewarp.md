@@ -69,7 +69,11 @@ gallery. The banner has no link; rendered cards (about 150 KB PNG) load only on 
 
 When the provider answers only free statistics (`stats_level: free`) the tiers are ranked
 by pick rate in six equal steps and the page says so; a slice older than two days or marked
-stale is flagged with its date.
+stale says «устаревшие данные от …» in place of «обновлено …» in the page header. That is the only
+mark of old data: a separate note appears only when the slice has no date.
+
+On phones (up to 600 px) the tier letter is a strip above its tiles, which stand three to a row
+from 360 px and two to a row on 320 px.
 
 ### Bundled assets
 

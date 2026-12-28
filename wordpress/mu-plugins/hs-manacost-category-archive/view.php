@@ -24,7 +24,8 @@ final class HS_Category_Archive_View {
 	private const ICON_LOCK = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4V3a2.5 2.5 0 015 0v1H8.5v6h-7V4h1zm1 0h3V3a1.5 1.5 0 00-3 0v1z"/></svg>';
 
 	/**
-	 * Tier lists use the category masthead with a sample summary in place of article counters.
+	 * Header of the tier lists under its old name: during a release PHP can still run the previous
+	 * page files for a minute. No page of this release calls it.
 	 *
 	 * @param string                            $title  Page title.
 	 * @param list<array{0: string, 1: string}> $trail  Breadcrumbs from the page schema.

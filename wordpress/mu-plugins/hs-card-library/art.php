@@ -11,7 +11,7 @@
  *
  * When the local Manacost HQ index has no match, card renders come from the HearthstoneJSON render of the card id first: the provider's picture of
  * some cards is a hero portrait without the card frame (Lone Ranger Reno, WW_0700). The provider's
- * picture is the fallback for cards the render does not have yet.
+ * picture is the fallback for cards the render does not have yet, or has without transparency (art-frames.php).
  *
  * @package HSManacost
  */
@@ -19,6 +19,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/../common-card-data/image.php';
+require_once __DIR__ . '/art-frames.php';
 
 /**
  * Downloaded card art.
@@ -128,7 +129,7 @@ final class HS_Card_Library_Art {
 			return $fallback ? self::url( $img ) : array( $img, '' );
 		}
 		$render  = self::RENDER . $id . '.png';
-		$sources = $img === $render || '' === $img ? array( $render ) : array( $render, $img );
+		$sources = self::sources( $render, $img );
 		$hq      = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
 		if ( '' !== $hq ) {
 			$local = self::local( 'c' . md5( implode( '|', $sources ) ) );
@@ -136,6 +137,29 @@ final class HS_Card_Library_Art {
 		}
 		// Until the render is stored, use the provider's picture (it loads in Russia). Tooltips need no proxy.
 		return self::pick( 'c' . md5( implode( '|', $sources ) ), $sources, '' === $img ? $render : $img, $fallback ? $render : '' );
+	}
+
+	/**
+	 * Sources of a card picture in order: the render, then the provider's picture.
+	 *
+	 * @param string $render Render of the card.
+	 * @param string $img    Provider's picture or ''.
+	 * @return string[]
+	 */
+	private static function sources( string $render, string $img ): array {
+		return $img === $render || '' === $img ? array( $render ) : array( $render, $img );
+	}
+
+	/**
+	 * Keys under which the whole picture of a card may be stored: the tile, and the renders of a token and the lightbox.
+	 *
+	 * @param string               $id   Card id.
+	 * @param array<string, mixed> $card Card row.
+	 * @return string[]
+	 */
+	public static function card_keys( string $id, array $card ): array {
+		$render = self::RENDER . $id . '.png';
+		return array( 'c' . md5( implode( '|', self::sources( $render, (string) ( $card['img'] ?? '' ) ) ) ), 'u' . md5( $render ), 'u' . md5( self::big( $id ) ) );
 	}
 
 	/**
@@ -252,17 +276,35 @@ final class HS_Card_Library_Art {
 		if ( null === $base ) {
 			return '';
 		}
-		$file = self::file( $key );
-		return is_file( $base[0] . '/' . $file ) ? $base[1] . '/' . $file : '';
+		// Browsers and edges keep a picture for a year: the replacement of an opaque card has a name of its own.
+		foreach ( 't' === $key[0] ? array( false ) : array( true, false ) as $clear ) {
+			$file = self::file( $key, $clear );
+			if ( is_file( $base[0] . '/' . $file ) ) {
+				return $base[1] . '/' . $file;
+			}
+		}
+		return '';
 	}
 
 	/**
 	 * Path of a key inside the art folder: one level of folders keeps each folder small.
 	 *
-	 * @param string $key Cache key.
+	 * @param string $key   Cache key.
+	 * @param bool   $clear Replacement of a picture stored without transparency.
 	 */
-	private static function file( string $key ): string {
-		return substr( $key, 0, 1 ) . '/' . substr( $key, 1, 2 ) . '/' . $key . '.webp';
+	private static function file( string $key, bool $clear = false ): string {
+		return substr( $key, 0, 1 ) . '/' . substr( $key, 1, 2 ) . '/' . $key . ( $clear ? '-clear' : '' ) . '.webp';
+	}
+
+	/**
+	 * File of a key on the disk, or '' when uploads are unavailable.
+	 *
+	 * @param string $key   Cache key.
+	 * @param bool   $clear Replacement of a picture stored without transparency.
+	 */
+	public static function path( string $key, bool $clear = false ): string {
+		$base = self::base();
+		return null === $base ? '' : $base[0] . '/' . self::file( $key, $clear );
 	}
 
 	/**
@@ -361,13 +403,14 @@ final class HS_Card_Library_Art {
 	 * Download the queue, then the pictures of the most played cards still missing, within a time budget.
 	 *
 	 * @param int $budget Seconds.
-	 * @return array{stored: int, failed: int, left: int}
+	 * @return array{stored: int, failed: int, left: int, replaced: int}
 	 */
 	public static function run( int $budget = self::BUDGET ): array {
 		$result = array(
-			'stored' => 0,
-			'failed' => 0,
-			'left'   => 0,
+			'stored'   => 0,
+			'failed'   => 0,
+			'left'     => 0,
+			'replaced' => 0,
 		);
 		if ( null === self::base() || HS_Card_Library_Page::disabled() ) {
 			return $result;
@@ -395,9 +438,10 @@ final class HS_Card_Library_Art {
 			$jobs  += self::prefill( $miss, $jobs );
 			$done   = self::fetch( $jobs, $until, $miss );
 			$result = array(
-				'stored' => count( $done['stored'] ),
-				'failed' => count( $done['failed'] ),
-				'left'   => count( $jobs ) - count( $done['stored'] ) - count( $done['failed'] ),
+				'stored'   => count( $done['stored'] ),
+				'failed'   => count( $done['failed'] ),
+				'left'     => count( $jobs ) - count( $done['stored'] ) - count( $done['failed'] ),
+				'replaced' => 0,
 			);
 			// Requests that queued more while the job ran keep their entries.
 			$queue = get_option( self::QUEUE_OPTION, array() );
@@ -407,11 +451,14 @@ final class HS_Card_Library_Art {
 				$miss = array_slice( $done['failed'] + $miss, 0, self::MISS_MAX, true );
 				update_option( self::MISS_OPTION, $miss, false );
 			}
+			// New pictures come first; the time they leave goes to cards stored without transparency.
+			$frames             = HS_Card_Library_Art_Frames::repair( $until );
+			$result['replaced'] = $frames['replaced'];
 			// The queue comes back soon; the rest of the library follows in steps until every card is stored.
-			if ( ( array() !== $queue || $result['left'] > 0 ) && false === wp_next_scheduled( self::HOOK ) ) {
+			if ( ( array() !== $queue || $result['left'] > 0 || ! $frames['over'] ) && false === wp_next_scheduled( self::HOOK ) ) {
 				wp_schedule_single_event( time() + ( array() !== $queue ? self::DELAY : self::STEP ), self::HOOK );
 			}
-			if ( $result['stored'] > 0 && false === get_transient( self::PURGE_KEY ) ) {
+			if ( $result['stored'] + $result['replaced'] > 0 && false === get_transient( self::PURGE_KEY ) ) {
 				// Cached pages still point at the sources: they are rebuilt with the stored files.
 				set_transient( self::PURGE_KEY, 1, self::PURGE_EVERY );
 				HS_Card_Library_Page::purge();
@@ -468,7 +515,8 @@ final class HS_Card_Library_Art {
 	}
 
 	/**
-	 * Download jobs in parallel rounds; a failed source moves on to the job's next source.
+	 * Download jobs in parallel rounds; a failed source moves on to the job's next source, and so does a card
+	 * on a painted background. That one is kept only when no source has a better picture.
 	 *
 	 * @param array<string, string[]> $jobs  Key => sources.
 	 * @param float                   $until Deadline.
@@ -479,6 +527,7 @@ final class HS_Card_Library_Art {
 		$stored  = array();
 		$failed  = array();
 		$pending = array();
+		$opaque  = array();
 		foreach ( $jobs as $key => $sources ) {
 			if ( ! isset( $miss[ $key ] ) ) {
 				$pending[ $key ] = 0;
@@ -493,10 +542,18 @@ final class HS_Card_Library_Art {
 			foreach ( HS_Card_Library_Art_Files::download( $urls, self::HOSTS ) as $key => $body ) {
 				$at = $round[ $key ];
 				unset( $pending[ $key ] );
+				if ( '' !== $body && HS_Card_Library_Art_Frames::expected( $key, $urls[ $key ] ) && HS_Card_Library_Art_Frames::opaque( $body ) ) {
+					$opaque[ $key ] ??= $body;
+					$jobs[ $key ]     = HS_Card_Library_Art_Frames::with_provider( $jobs[ $key ] );
+					$body             = '';
+				}
 				if ( '' !== $body && self::store( $key, $body ) ) {
 					$stored[ $key ] = true;
 				} elseif ( isset( $jobs[ $key ][ $at + 1 ] ) ) {
 					$pending[ $key ] = $at + 1;
+				} elseif ( isset( $opaque[ $key ] ) && self::store( $key, $opaque[ $key ] ) ) {
+					$stored[ $key ] = true;
+					HS_Card_Library_Art_Frames::later( $jobs[ $key ] );
 				} else {
 					$failed[ $key ] = time();
 				}

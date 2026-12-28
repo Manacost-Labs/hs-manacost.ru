@@ -18,7 +18,7 @@ final class HS_Arena_Legendaries_Page {
 
 	use HS_Virtual_Page_Route;
 
-	public const VERSION        = '1.1.1';
+	public const VERSION        = '1.2.0';
 	public const PATH           = '/arena/legendary-groups/';
 	public const DISABLE_OPTION = 'hs_arena_legendaries_disabled';
 
@@ -30,6 +30,13 @@ final class HS_Arena_Legendaries_Page {
 	 * @var string|null
 	 */
 	private static $body = null;
+
+	/**
+	 * How many portions the list has, counted once a request.
+	 *
+	 * @var int|null
+	 */
+	private static $pages = null;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -76,9 +83,25 @@ final class HS_Arena_Legendaries_Page {
 		return (bool) get_option( self::DISABLE_OPTION );
 	}
 
-	/** Public URL of the page. */
-	public static function url(): string {
-		return home_url( self::PATH );
+	/**
+	 * Public URL of the page.
+	 *
+	 * @param int $page Portion of the list, from 1.
+	 */
+	public static function url( int $page = 1 ): string {
+		return home_url( self::PATH ) . ( $page > 1 ? '?page=' . $page : '' );
+	}
+
+	/** Portion of the list the address asks for; anything the list does not have is the first one. */
+	public static function number(): int {
+		$page = filter_var( wp_unslash( $_GET['page'] ?? '' ), FILTER_VALIDATE_INT ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only number of a public list, validated here.
+		return is_int( $page ) && $page > 1 && $page <= self::pages() ? $page : 1;
+	}
+
+	/** How many portions the list has. */
+	public static function pages(): int {
+		self::$pages ??= max( 1, (int) ceil( count( HS_Arena_Legendaries_Sync::stored()['groups'] ) / HS_Arena_Legendaries_Render::PORTION ) );
+		return self::$pages;
 	}
 
 	/** Redirect variants of the path to the canonical one and build the page. */
@@ -88,7 +111,7 @@ final class HS_Arena_Legendaries_Page {
 		}
 		self::redirect_to_path( self::PATH );
 		$stored     = HS_Arena_Legendaries_Sync::stored();
-		self::$body = HS_Arena_Legendaries_Render::page( $stored['groups'], $stored['fetched_at'] );
+		self::$body = HS_Arena_Legendaries_Render::page( $stored['groups'], $stored['fetched_at'], self::number() );
 		status_header( 200 );
 	}
 
@@ -108,7 +131,8 @@ final class HS_Arena_Legendaries_Page {
 
 	/** Forget the built page (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$body = null;
+		self::$body  = null;
+		self::$pages = null;
 	}
 
 	/** The overview shares the group tiles, but not the standalone filter controls. */

@@ -6,7 +6,8 @@ Battlegrounds heroes from HSReplay statistics, read through the Koloda Data API
 chosen sample (player rating and period).
 
 - the category header with hero portraits, breadcrumbs (Главная / Поля сражений / Герои),
-  «Тир-лист героев», the selected sample, hero count and update time;
+  «Тир-лист героев», the selected sample, hero count and update time. A slice older than two days or marked stale
+  says «устаревшие данные от …» in place of «обновлено …»; a separate note appears only when there is no date;
 - slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other slices
   are `noindex, follow` with the canonical on `/battleground/heroes/`;
@@ -15,6 +16,7 @@ chosen sample (player rating and period).
   names, hero power names and texts, key minions and builds, and the tier list / table switch.
   The state lives in the address hash (`#tribe=ABERRATION,NAGA&armor=high&q=…`);
 - the tier list S to D (F when HSReplay gives it) with the tier letter images of the timewarp page.
+  On phones (up to 600 px) the letter is a strip above its tiles, three to a row from 360 px and two on 320 px.
   Each tile is the hero portrait (HearthstoneJSON WebP), cropped with `scale(1.25)`: 44 of 118
   portraits carry white side margins of up to 24 px of 256, and every frame crops past them. The
   armor is the in-game shield on the portrait corner; under the name sit the average place and
