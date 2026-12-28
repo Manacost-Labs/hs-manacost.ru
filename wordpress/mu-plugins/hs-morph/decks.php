@@ -91,7 +91,8 @@ final class HS_Morph_Decks {
 	 */
 	public static function rest_saved( $post ): void {
 		$assign = array( 'Unified_HS_Archetype_Detector', 'assign_deck' );
-		if ( $post instanceof WP_Post && is_callable( $assign ) ) {
+		// The archetype an editor removed here a moment ago does not come back with the same save.
+		if ( $post instanceof WP_Post && is_callable( $assign ) && ! self::removed( $post->ID ) ) {
 			call_user_func( $assign, $post->ID );
 		}
 	}
@@ -104,7 +105,7 @@ final class HS_Morph_Decks {
 	 */
 	public static function recheck( $post_id, $attempt = 1 ): void {
 		$assign = array( 'Unified_HS_Archetype_Detector', 'assign_deck' );
-		if ( ! is_callable( $assign ) ) {
+		if ( ! is_callable( $assign ) || self::removed( (int) $post_id ) ) {
 			return;
 		}
 		self::$attempt = (int) $attempt;
@@ -113,6 +114,15 @@ final class HS_Morph_Decks {
 		} finally {
 			self::$attempt = 0;
 		}
+	}
+
+	/**
+	 * Whether a deck had an automatic archetype and has none now.
+	 *
+	 * @param int $post_id Deck.
+	 */
+	private static function removed( int $post_id ): bool {
+		return empty( get_the_terms( $post_id, HS_Morph_Terms::TAXONOMY ) ) && HS_Morph_Terms::chosen( $post_id );
 	}
 
 	/**
@@ -195,7 +205,8 @@ final class HS_Morph_Decks {
 	}
 
 	/**
-	 * English archetype stored for a deck of the given format. Reads only post meta.
+	 * English archetype stored for a deck of the given format, unless an editor decided otherwise. Reads only what
+	 * is stored with the deck.
 	 *
 	 * @param mixed $identity Answer of an earlier filter.
 	 * @param mixed $post_id  Deck.
@@ -204,7 +215,8 @@ final class HS_Morph_Decks {
 	 */
 	public static function identity( $identity, $post_id = 0, $format = '' ) {
 		$post_id = (int) $post_id;
-		if ( $post_id < 1 || HS_Morph_Client::disabled() || get_post_meta( $post_id, self::FORMAT, true ) !== $format ) {
+		if ( $post_id < 1 || HS_Morph_Client::disabled() || get_post_meta( $post_id, self::FORMAT, true ) !== $format
+			|| HS_Morph_Terms::chosen( $post_id ) ) {
 			return $identity;
 		}
 		$stored = (string) get_post_meta( $post_id, self::ARCHETYPE, true );

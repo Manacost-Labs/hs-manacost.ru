@@ -82,7 +82,8 @@ final class HS_Morph_Catalogue {
 	 *
 	 * @param mixed $names Names from an earlier filter.
 	 * @param mixed $codes Deck codes.
-	 * @return mixed Code => {name: English name as the catalogue spells it, label: Russian name, class}.
+	 * @return mixed Code => {name: English name as the catalogue spells it, label: Russian name, class}, or null
+	 *               for a code the service answered without a name. A code nobody answered is absent.
 	 */
 	public static function deck_names( $names, $codes = array() ) {
 		if ( ! is_array( $names ) || ! is_array( $codes ) ) {
@@ -90,13 +91,11 @@ final class HS_Morph_Catalogue {
 		}
 		$codes = array_filter( $codes, 'is_string' );
 		foreach ( self::answers( $codes ) as $code => $answer ) {
-			if ( HS_Morph_Client::usable( $answer ) ) {
-				$names[ $code ] = array(
-					'name'  => HS_Morph_Names::english( $answer['format'], $answer['archetype'] ),
-					'label' => HS_Morph_Names::label( $answer['format'], $answer['archetype'], $answer['label'] ),
-					'class' => $answer['class'],
-				);
-			}
+			$names[ $code ] = ! HS_Morph_Client::usable( $answer ) ? null : array(
+				'name'  => HS_Morph_Names::english( $answer['format'], $answer['archetype'] ),
+				'label' => HS_Morph_Names::label( $answer['format'], $answer['archetype'], $answer['label'] ),
+				'class' => $answer['class'],
+			);
 		}
 		return $names;
 	}

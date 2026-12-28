@@ -20,12 +20,20 @@ final class HS_Morph_Client {
 	/** Set for a minute after a failure, so a broken service costs one timeout and not one per deck. */
 	public const DOWN = 'hs_morph_down';
 
+	/** Time of the last answer, and time and reason of the last failure. Kept without a term: a dead service must be seen. */
+	public const LAST_OK    = 'hs_morph_last_ok';
+	public const LAST_ERROR = 'hs_morph_last_error';
+
 	private const DEFAULT_URL  = 'http://127.0.0.1:18096';
 	private const PAUSE        = 60;
+	private const NOTE_EVERY   = 300;
 	private const MAX_CODES    = 100;
 	private const MAX_CODE     = 1000;
 	private const MAX_REQUEST  = 60000;
 	private const MAX_RESPONSE = 1048576;
+
+	/** A deck of the game itself: any revision of the service can read it. */
+	private const PROBE = 'AAECAea5AwSongbDgweD2gfziQgN4fgF0J4G3v8G/oMHqocHtpcHzpsHm7AHlb8Ht+EH1+kHvoEI+4kIAAA=';
 
 	private const FORMATS    = array( 'standard', 'wild', 'classic', 'twist' );
 	private const SOURCES    = array( 'rule', 'similar', 'unknown', 'outdated' );
@@ -101,18 +109,73 @@ final class HS_Morph_Client {
 			}
 			$result = self::ask( $batch, $timeout );
 			if ( is_string( $result ) ) {
-				set_transient( self::DOWN, $result, self::PAUSE );
-				do_action( 'hs_morph_result', $result, count( $batch ) );
+				self::note( $result, count( $batch ) );
 				$failed['answers'] = $answers;
 				return $failed;
 			}
-			do_action( 'hs_morph_result', 'ok', count( $batch ) );
+			self::note( 'ok', count( $batch ) );
 			$answers += $result;
 		}
 		return array(
 			'complete' => true,
 			'answers'  => $answers,
 		);
+	}
+
+	/**
+	 * Ask the service now, also during the pause after a failure.
+	 *
+	 * @return string "ok", "disabled", or the reason of the failure.
+	 */
+	public static function ping(): string {
+		if ( ! self::allowed() ) {
+			return 'disabled';
+		}
+		$result = self::ask( array( self::PROBE ), 5 );
+		$reason = is_string( $result ) ? $result : ( '' === $result[ self::PROBE ]['class'] ? 'malformed' : 'ok' );
+		self::note( $reason, 1 );
+		return $reason;
+	}
+
+	/**
+	 * Last answer and last failure.
+	 *
+	 * @return array{ok: int, error: int, reason: string} Times, 0 for never.
+	 */
+	public static function health(): array {
+		$error = get_option( self::LAST_ERROR );
+		return array(
+			'ok'     => (int) get_option( self::LAST_OK ),
+			'error'  => is_array( $error ) ? (int) ( $error['time'] ?? 0 ) : 0,
+			'reason' => is_array( $error ) ? (string) ( $error['reason'] ?? '' ) : '',
+		);
+	}
+
+	/**
+	 * Report the outcome of a request. An answer is written down once in five minutes, or right after a failure.
+	 *
+	 * @param string $outcome "ok" or the reason of the failure.
+	 * @param int    $codes   Codes in the request.
+	 */
+	private static function note( string $outcome, int $codes ): void {
+		$now = time();
+		if ( 'ok' !== $outcome ) {
+			set_transient( self::DOWN, $outcome, self::PAUSE );
+			update_option(
+				self::LAST_ERROR,
+				array(
+					'time'   => $now,
+					'reason' => $outcome,
+				),
+				false
+			);
+		} else {
+			$health = self::health();
+			if ( $health['ok'] <= $health['error'] || $now - $health['ok'] >= self::NOTE_EVERY ) {
+				update_option( self::LAST_OK, $now, false );
+			}
+		}
+		do_action( 'hs_morph_result', $outcome, $codes );
 	}
 
 	/**

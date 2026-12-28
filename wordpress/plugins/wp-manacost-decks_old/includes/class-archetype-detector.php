@@ -87,6 +87,15 @@ class Unified_HS_Archetype_Detector {
         return $match;
     }
 
+    /** Переносит колоду в объединённый архетип. Поставленный автоматикой не становится выбором редактора. */
+    public static function move_deck($post_id, $from, $to) {
+        wp_set_object_terms($post_id, array($to), self::TAXONOMY, true);
+        wp_remove_object_terms($post_id, array($from), self::TAXONOMY);
+        if ((int) get_post_meta($post_id, self::META_AUTO, true) === $from) {
+            update_post_meta($post_id, self::META_AUTO, $to);
+        }
+    }
+
     /**
      * Архетип по коду колоды (модуль hs-morph). Термин редактора остаётся: заменить можно
      * только пустой, назначенный автоматикой или «Черновик» от несохранённой записи.

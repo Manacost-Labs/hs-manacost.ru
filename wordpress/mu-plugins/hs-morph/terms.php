@@ -18,6 +18,9 @@ final class HS_Morph_Terms {
 	/** Title of an unsaved post. Decks opened in wp-admin got a term with this name. */
 	public const DRAFT = 'черновик';
 
+	/** Post meta of the decks plugin: the term the automation gave a deck. Another present term was picked by an editor. */
+	public const AUTO = '_hs_archetype_auto';
+
 	private const KEY_META  = '_hs_archetype_key';
 	private const NAME_META = '_hs_archetype_name_en';
 
@@ -68,12 +71,46 @@ final class HS_Morph_Terms {
 	}
 
 	/**
+	 * Whether an editor picked the archetype of a deck, or removed the one the automation gave it. Decks saved
+	 * before the mark existed have none and say nothing. Reads caches only, so a page may ask.
+	 *
+	 * @param int $post_id Deck.
+	 */
+	public static function chosen( int $post_id ): bool {
+		if ( ! metadata_exists( 'post', $post_id, self::AUTO ) ) {
+			return false;
+		}
+		$terms = get_the_terms( $post_id, self::TAXONOMY );
+		$terms = is_array( $terms ) ? array_values( $terms ) : array();
+		if ( 1 !== count( $terms ) ) {
+			return true;
+		}
+		return (int) get_post_meta( $post_id, self::AUTO, true ) !== $terms[0]->term_id && ! self::draft( $terms[0]->name );
+	}
+
+	/**
+	 * What the archetype of a deck is worth: the choice of an editor and an unmarked Russian name stay, the rest
+	 * may be replaced.
+	 *
+	 * @param int   $post_id Deck.
+	 * @param int[] $ids     Its term ids.
+	 * @return string none, draft, latin, automatic, chosen or other.
+	 */
+	public static function standing( int $post_id, array $ids ): string {
+		if ( self::chosen( $post_id ) ) {
+			return 'chosen';
+		}
+		$kind = self::kind( $ids );
+		return 'other' === $kind && metadata_exists( 'post', $post_id, self::AUTO ) ? 'automatic' : $kind;
+	}
+
+	/**
 	 * What kind of archetype term a deck has now.
 	 *
 	 * @param int[] $ids Term ids of the deck.
 	 * @return string none, draft, latin or other.
 	 */
-	public static function kind( array $ids ): string {
+	private static function kind( array $ids ): string {
 		if ( array() === $ids ) {
 			return 'none';
 		}

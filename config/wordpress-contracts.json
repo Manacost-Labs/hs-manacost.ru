@@ -113,6 +113,41 @@
         "line": 256
       },
       {
+        "name": "@constant:HS_Morph_Terms::AUTO",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 245
+      },
+      {
+        "name": "@constant:HS_Morph_Terms::AUTO",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 247
+      },
+      {
+        "name": "@constant:HS_Morph_Terms::AUTO",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 364
+      },
+      {
+        "name": "@constant:HS_Morph_Terms::AUTO",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 383
+      },
+      {
+        "name": "@constant:HS_Morph_Terms::AUTO",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 386
+      },
+      {
         "name": "@constant:MetaKeys::ANALYSIS",
         "resolved": false,
         "api": "get_post_meta",
@@ -626,30 +661,37 @@
       {
         "name": "@dynamic:$key",
         "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 251
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 140
+        "line": 150
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 141
+        "line": 151
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 157
+        "line": 167
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 173
+        "line": 183
       },
       {
         "name": "@dynamic:$key",
@@ -1006,7 +1048,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 206
+        "line": 269
       },
       {
         "name": "_deck_code",
@@ -1020,14 +1062,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 191
+        "line": 201
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 261
+        "line": 273
       },
       {
         "name": "_deck_code",
@@ -1788,6 +1830,13 @@
       {
         "name": "_hs_archetype_auto",
         "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/terms.php",
+        "line": 88
+      },
+      {
+        "name": "_hs_archetype_auto",
+        "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-detector.php",
         "line": 85
@@ -1797,7 +1846,21 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-detector.php",
-        "line": 101
+        "line": 94
+      },
+      {
+        "name": "_hs_archetype_auto",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-detector.php",
+        "line": 95
+      },
+      {
+        "name": "_hs_archetype_auto",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-detector.php",
+        "line": 110
       },
       {
         "name": "_hs_archetype_key",
@@ -2427,28 +2490,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 210
+        "line": 222
       },
       {
         "name": "_hs_morph_assigned_term",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 179
-      },
-      {
-        "name": "_hs_morph_assigned_term",
-        "resolved": true,
-        "api": "delete_post_meta",
-        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 190
+        "line": 231
       },
       {
         "name": "_hs_morph_assigned_term",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 290
+        "line": 366
+      },
+      {
+        "name": "_hs_morph_assigned_term",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 383
       },
       {
         "name": "_hs_morph_code",
@@ -2462,35 +2525,42 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 190
+        "line": 200
       },
       {
         "name": "_hs_morph_format",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 207
+        "line": 218
+      },
+      {
+        "name": "_hs_morph_previous_auto",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 243
+      },
+      {
+        "name": "_hs_morph_previous_auto",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 364
       },
       {
         "name": "_hs_morph_previous_terms",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 178
-      },
-      {
-        "name": "_hs_morph_previous_terms",
-        "resolved": true,
-        "api": "delete_post_meta",
-        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 189
+        "line": 229
       },
       {
         "name": "_hs_morph_previous_terms",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 288
+        "line": 363
       },
       {
         "name": "_hs_reader_comments_disabled",
@@ -3237,13 +3307,6 @@
         "line": 66
       },
       {
-        "name": "@constant:HS_Morph_Backfill::STATE",
-        "resolved": false,
-        "api": "delete_option",
-        "file": "wordpress/mu-plugins/hs-morph/cli.php",
-        "line": 117
-      },
-      {
         "name": "@constant:HS_TOOLTIP_BGS_SETTINGS_KEY",
         "resolved": false,
         "api": "get_option",
@@ -3598,14 +3661,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 272
+        "line": 279
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 322
+        "line": 329
       },
       {
         "name": "@dynamic:$key",
@@ -5369,14 +5432,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1525
+        "line": 1524
       },
       {
         "name": "hs_decks_cache_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1525
+        "line": 1524
       },
       {
         "name": "hs_decks_cache_version",
@@ -5927,30 +5990,65 @@
       {
         "name": "hs_morph_backfill_state",
         "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 39
-      },
-      {
-        "name": "hs_morph_backfill_state",
-        "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 54
+        "line": 58
       },
       {
         "name": "hs_morph_backfill_state",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 99
+        "line": 116
+      },
+      {
+        "name": "hs_morph_backfill_stopped",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 60
+      },
+      {
+        "name": "hs_morph_backfill_stopped",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-morph/backfill.php",
+        "line": 77
       },
       {
         "name": "hs_morph_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-morph/client.php",
-        "line": 36
+        "line": 44
+      },
+      {
+        "name": "hs_morph_last_error",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-morph/client.php",
+        "line": 146
+      },
+      {
+        "name": "hs_morph_last_error",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-morph/client.php",
+        "line": 164
+      },
+      {
+        "name": "hs_morph_last_ok",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-morph/client.php",
+        "line": 148
+      },
+      {
+        "name": "hs_morph_last_ok",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-morph/client.php",
+        "line": 175
       },
       {
         "name": "hs_new_home_disabled",
@@ -6104,14 +6202,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 377
+        "line": 384
       },
       {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 387
+        "line": 394
       },
       {
         "name": "hs_streamers_decks_@dynamic:$slug",
@@ -6146,14 +6244,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 378
+        "line": 385
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 384
+        "line": 391
       },
       {
         "name": "hs_streamers_index",
@@ -6167,7 +6265,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 373
+        "line": 380
       },
       {
         "name": "hs_streamers_live",
@@ -6181,14 +6279,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 108
+        "line": 109
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 125
+        "line": 126
       },
       {
         "name": "hs_tooltip_logs",
@@ -8106,42 +8204,42 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1479
+        "line": 1478
       },
       {
         "name": "unified_hs_archetype_migration_lock",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1481
+        "line": 1480
       },
       {
         "name": "unified_hs_archetype_migration_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1486
+        "line": 1485
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1502
+        "line": 1501
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1511
+        "line": 1510
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1623
+        "line": 1622
       },
       {
         "name": "unified_hs_deck_activity_logs_db_version",
@@ -9780,21 +9878,21 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 57
+        "line": 71
       },
       {
         "name": "hs_morph_backfill",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
-        "line": 71
+        "line": 86
       },
       {
         "name": "hs_morph_recheck",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-morph/decks.php",
-        "line": 125
+        "line": 135
       },
       {
         "name": "hs_new_home_refresh",
@@ -9829,7 +9927,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 42
+        "line": 43
       },
       {
         "name": "indexpilot_bridge_batch",

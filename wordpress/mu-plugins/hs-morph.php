@@ -9,7 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$hs_morph_files = array( 'client.php', 'names.php', 'terms.php', 'decks.php', 'catalogue.php', 'backfill.php', 'cli.php' );
+$hs_morph_files = array( 'client.php', 'names.php', 'terms.php', 'decks.php', 'catalogue.php', 'store.php', 'backfill.php', 'cli.php' );
 foreach ( $hs_morph_files as $hs_morph_file ) {
 	// A release can put this loader in place seconds before its folder.
 	if ( ! is_readable( __DIR__ . '/hs-morph/' . $hs_morph_file ) ) {

@@ -18,6 +18,7 @@ $GLOBALS['cron']       = true;
 $GLOBALS['admin']      = false;
 $GLOBALS['user']       = false;
 $GLOBALS['reply']      = null;
+$GLOBALS['writes']     = 0;
 
 final class WP_Error {
 }
@@ -29,6 +30,12 @@ function get_option( $key, $fallback = false ) {
 }
 function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ] ?? false;
+}
+function update_option( $key, $value, $autoload = null ) {
+	check( false === $autoload, 'the times of the service are not loaded with every page' );
+	$GLOBALS['options'][ $key ] = $value;
+	++$GLOBALS['writes'];
+	return true;
 }
 function set_transient( $key, $value, $ttl ) {
 	$GLOBALS['transients'][ $key ] = $value;
@@ -217,6 +224,33 @@ foreach ( array(
 	check( 1 === count( $GLOBALS['requests'] ), $case . ' stops requests for a while' );
 }
 
+// The last answer and the last failure stay known, with few writes.
+$GLOBALS['options'] = array();
+$up();
+check( array( 'ok' => 0, 'error' => 0, 'reason' => '' ) === HS_Morph_Client::health(), 'nothing was asked yet' );
+$GLOBALS['reply']  = $all( $row( 'Blood DK' ) );
+$GLOBALS['writes'] = 0;
+foreach ( array( $a, $b, $a ) as $code ) {
+	HS_Morph_Client::detect( array( $code ) );
+}
+check( 1 === $GLOBALS['writes'] && HS_Morph_Client::health()['ok'] >= time() - 5, 'a working service is noted once in a while' );
+$GLOBALS['reply'] = static fn() => new WP_Error();
+HS_Morph_Client::detect( array( $a ) );
+$GLOBALS['transients'] = array();
+$health                = HS_Morph_Client::health();
+check( $health['error'] >= time() - 5 && 'unavailable' === $health['reason'] && $health['ok'] > 0, 'a failure is remembered after the pause' );
+check( 'unavailable' === HS_Morph_Client::ping() && isset( $GLOBALS['transients'][ HS_Morph_Client::DOWN ] ), 'a check now sees a dead service' );
+$GLOBALS['reply'] = $all( $row( 'Blood DK' ) );
+check( 'ok' === HS_Morph_Client::ping(), 'and one that is back, although the pause is not over' );
+$GLOBALS['options'][ HS_Morph_Client::LAST_OK ] = time() - 200;
+$GLOBALS['writes']                              = 0;
+HS_Morph_Client::ping();
+check( 1 === $GLOBALS['writes'], 'the first answer after a failure is noted at once' );
+$GLOBALS['options'][ HS_Morph_Client::DISABLED ] = 1;
+$up();
+check( 'disabled' === HS_Morph_Client::ping() && array() === $GLOBALS['requests'], 'the off switch stops the check too' );
+$GLOBALS['options'] = array();
+
 // Batches: 100 codes and 64 KiB.
 $up();
 $GLOBALS['reply'] = $all( $row( 'Blood DK' ) );
@@ -298,9 +332,13 @@ check(
 			'label' => 'Рыцарь смерти Крови',
 			'class' => 'deathknight',
 		),
+		$b => null,
 	) === apply_filters( 'hs_morph_deck_names', array(), array( $a, $b ) ),
 	'only sure answers rename a deck'
 );
+$up();
+$GLOBALS['reply'] = static fn() => new WP_Error();
+check( array() === apply_filters( 'hs_morph_deck_names', array(), array( $a, $b ) ), 'no answer is not an answer without a name' );
 
 // Builds filed under a wrong archetype.
 $codes            = array_slice( $many, 0, 8 );
