@@ -50,7 +50,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Профиль</title>
       ${styles.map(name => `<link rel="stylesheet" href="${base}${name}">`).join('')}<link rel="stylesheet" href="/dark.css">
-      <body style="margin:0"><div class="td-theme-wrap"><main class="td-main-content-wrap mc-reader-page"><div class="td-page-content" style="max-width:1068px;margin:auto;padding:0 20px">${shells.get(pathname)}</div></main></div>
+      <body style="margin:0"><div class="td-theme-wrap"><style>main{margin:auto}@media(min-width:1181px){main{max-width:1164px}}</style><main class="td-main-content-wrap mc-reader-page"><div class="td-page-content" style="max-width:1068px;margin:auto;padding:0 20px">${shells.get(pathname)}</div></main></div>
       ${scripts.map(name => `<script src="${base}${name}"></script>`).join('')}`);
     return;
   }
@@ -362,11 +362,15 @@ try {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // The art fills the header behind the text too.
-  for (const width of [390, 1280]) {
+  // The header takes the white field from edge to edge right under the site menu, and the art has no bars beside or above it.
+  for (const width of [320, 390, 768, 1019, 1180, 1181, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const [block, picture] = await Promise.all([hero, art].map(node => node.boundingBox()));
-    assert.ok(Math.abs(picture.x - block.x) < 1 && Math.abs(picture.width - block.width) < 1 && picture.y <= block.y && picture.y + picture.height >= block.y + block.height - 1, `the art fills the header at ${width}px`);
+    const [field, block, picture] = await Promise.all([page.locator('main'), hero, art].map(node => node.boundingBox()));
+    for (const [name, box] of [['header', block], ['art', picture]]) {
+      assert.ok(Math.abs(box.x - field.x) < 1 && Math.abs(box.width - field.width) < 1 && Math.abs(box.y - field.y) < 1, `the ${name} leaves no white around it at ${width}px`);
+    }
+    // On a phone the art stands above the text, on wider screens behind it.
+    assert.ok(width < 701 ? picture.height === 300 : Math.abs(picture.height - block.height) < 1, `the art has its height at ${width}px`);
   }
   // Below the header the look stays in sight over the pinned tabs, and a choice made there is seen at once.
   const strip = page.locator('[data-reader-live]');

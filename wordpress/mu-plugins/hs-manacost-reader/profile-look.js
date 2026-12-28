@@ -77,7 +77,6 @@
     /** Dress a profile header; without a cover the favourite class decides the art. */
     apply(hero, look = {}) {
       const { cover = null, frame = null, nick = null, title = null, phrase = null, tone = null, favoriteClass = null, cards = [] } = look;
-      hero.classList.toggle('is-wide-art', !cover && !favoriteClass);
       hero.classList.toggle('has-frame', Boolean(frame));
       mark(hero, 'data-tone', tone);
       show(hero.querySelector('[data-profile-art]'), coverUrl(cover, favoriteClass));
@@ -90,7 +89,7 @@
       void showCards(cardsOf(hero), cards);
     },
     clear(hero) {
-      hero.classList.remove('is-wide-art', 'has-frame'); hero.removeAttribute('data-tone');
+      hero.classList.remove('has-frame'); hero.removeAttribute('data-tone');
       for (const image of hero.querySelectorAll('[data-profile-art],[data-profile-frame]')) show(image, '');
       hero.querySelector('.mc-profile__name').removeAttribute('data-nick');
       for (const node of hero.querySelectorAll('[data-profile-title],[data-profile-phrase]')) say(node, '');

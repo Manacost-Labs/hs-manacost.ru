@@ -288,7 +288,8 @@ echo json_encode($out);'''
         # The kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
         # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
         # The strip with the look over the pinned settings tabs (same day) took about 5 KB, all in the account.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 253_000)
+        # The header from edge to edge and its own phone layout (same day) took about 0.5 KB, all on profile pages.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 254_000)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]

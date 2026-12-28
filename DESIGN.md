@@ -370,8 +370,12 @@ favorite cards.
 - Five name styles belong to subscribers; the service checks the right on every
   read. Without it the stored key stays and the name is plain.
 - Comments show the name style, frame and title, always still.
-- The cover art fills the whole header. The header colour lies over it as a veil
-  under the text: from the left, on a phone from below. The pictures in
+- The header covers the white field of the page from edge to edge and starts
+  right under the site menu, with square corners. The text keeps the page column.
+- The cover art fills the header. The header colour lies over it as a veil under
+  the text from the left. On a phone the art stands above in its own 300 px and
+  melts into the header colour; avatar, bubble, name and title stand side by side
+  at its lower edge, the rest goes below across the whole width. The pictures in
   `banners/` are 1720 × 560, the hero stands at 73% of the width, and their text
   side is held dark, so every text keeps 4.5:1 on every art and colour.
 - Frames are 3D models lit from above: matte metal, stone, wood. The picture is
