@@ -14,22 +14,25 @@ jQuery(document).ready(function($) {
         if (views.includes(saved)) view = saved;
     } catch { /* Without storage the choice lasts until the next load. */ }
 
-    // Pictures load a screen ahead of the reader. When another view is open they are made ready
-    // too, once the page has loaded, so that the switch shows them at once.
+    // Pictures load a screen ahead of the reader. When another view is open, those near the screen are
+    // made ready too, once the page has loaded, so that the switch shows them at once. The narrow margin
+    // keeps a long list within the render limit.
     const pending = new Map();
     const waiting = [];
     let running = 0;
     let resumeAt = 0;
     let ahead = false;
     const visible = new Set();
-    const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
+    const watch = margin => window.IntersectionObserver && new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
             if (isIntersecting) visible.add(target);
             else visible.delete(target);
             if (isIntersecting && !waiting.includes(target)) waiting.push(target);
         }
         drain();
-    }, { rootMargin: '900px 0px' });
+    }, { rootMargin: margin + 'px 0px' });
+    const openObserver = watch(900);
+    const closedObserver = watch(300);
 
     function needsPicture(card) {
         return card.isConnected && card.closest(ahead ? '.hs-view-deckview, ' + viewBoxes : '.hs-view-deckview');
@@ -45,7 +48,8 @@ jQuery(document).ready(function($) {
             const card = waiting.shift();
             if (!visible.has(card)) continue;
             visible.delete(card);
-            observer?.unobserve(card);
+            openObserver?.unobserve(card);
+            closedObserver?.unobserve(card);
             if (!needsPicture(card) || card.dataset.deckviewBusy) continue;
             const saved = card.querySelector('.deck-feed-preview img:not([data-deckview-ru])');
             if (saved) {
@@ -172,8 +176,9 @@ jQuery(document).ready(function($) {
             // The browser loads the saved pictures of the open view by itself.
             if (open && saved && !saved.querySelector('[data-deckview-ru]')) return;
             if (card !== first || saved || !open) {
-                if (observer) observer.observe(card);
-                else dropPlace(card);
+                if (!openObserver) return dropPlace(card);
+                (open ? closedObserver : openObserver).unobserve(card);
+                (open ? openObserver : closedObserver).observe(card);
                 return;
             }
             visible.add(card);
@@ -193,6 +198,8 @@ jQuery(document).ready(function($) {
             if (box.classList.contains('hs-view-' + view)) return;
             box.dispatchEvent(new CustomEvent('hs:view', { bubbles: true, detail: view }));
             views.forEach(name => box.classList.toggle('hs-view-' + name, name === view));
+            // A page cached before the short view was removed.
+            box.classList.remove('hs-view-brief');
         });
         document.querySelectorAll('.hs-view-btn[data-view]').forEach(button => {
             button.setAttribute('aria-pressed', String(button.dataset.view === view));

@@ -2610,14 +2610,10 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     }
 }
 
-/* A picture replaces the ordinary content, also while its place waits for it. Without scripts the tiles stay. */
-.deck-card > .hs-deckview {
+/* A picture replaces the ordinary content, also while its place waits for it. */
+.deck-card > .hs-deckview,
+.hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
     display: none;
-}
-@media not (scripting: none) {
-    .hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
-        display: none;
-    }
 }
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview {
     display: block;
@@ -2655,8 +2651,14 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 @keyframes hs-deck-waiting {
     from { opacity: 0.35; }
 }
+/* Without scripts no picture will come: show the whole card list instead. */
 @media (scripting: none) {
     .hs-decks-container-server.hs-view-deckview .deck-card > .hs-deckview.is-waiting { display: none; }
+    .hs-decks-container-server.hs-view-deckview .deck-card:has(> .hs-deckview.is-waiting) {
+        display: block;
+        max-height: none;
+        > .deck-image { display: block; }
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     :is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img,

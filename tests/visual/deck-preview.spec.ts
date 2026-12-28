@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const origin = 'https://api.decks.hs-manacost.ru';
@@ -179,4 +180,39 @@ test('pictures are ready before the reader opens them from another view', async 
   expect(shown).toBe(true);
   expect(queries).toHaveLength(1);
   expect(await page.evaluate(() => localStorage.getItem('hs-decks-view-v3'))).toBe('deckview');
+});
+
+test('a long list prepares only the pictures near the screen', async ({ page }) => {
+  const queries = new Set<string>();
+  await page.route(origin + '/render**', route => {
+    queries.add(route.request().url());
+    return route.fulfill({ status: 503, body: '' });
+  });
+  await page.route('https://decks.test/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto('https://decks.test/');
+  await page.evaluate(() => localStorage.setItem('hs-decks-view-v3', 'list'));
+  const rows = Array.from({ length: 60 }, (_, index) =>
+    `<div style="height:90px" class="deck-card"><button class="copy-code-btn" data-code="AAECAQcAAA${String(index).padStart(2, '0')}">Код</button></div>`);
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="hs-decks-container-server hs-view-list" data-hs-decks-embed>${rows.join('')}</div>`);
+  await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
+  await expect.poll(() => queries.size).toBeGreaterThan(8);
+  await page.waitForTimeout(700);
+  // 300 px below the screen, not a whole screen.
+  expect(queries.size).toBeLessThanOrEqual(Math.ceil((page.viewportSize()!.height + 300) / 90) + 1);
+});
+
+test.describe('without scripts', () => {
+  test.use({ javaScriptEnabled: false });
+  test('the whole card list stays in place of the picture', async ({ page }) => {
+    const css = readFileSync('wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css', 'utf8');
+    const list = `<div class="deck-image deck-image--cards"><div style="height:1200px"></div><p>Последняя карта</p></div>`;
+    await page.setContent(`<style>${css}</style><div class="hs-decks-container-server hs-view-deckview" data-hs-decks-embed>
+      <div class="hs-decks-grid">${embedded(code).replace('<div class="deck-image deck-image--cards">Плитки карт</div>', list)}</div></div>`);
+    await expect(page.locator('.hs-deckview')).toBeHidden();
+    const image = (await page.locator('.deck-image').boundingBox())!;
+    expect(image.height).toBeGreaterThan(1200);
+    expect((await page.locator('.deck-card').boundingBox())!.height).toBeGreaterThan(image.height);
+  });
 });
