@@ -465,6 +465,7 @@ try {
       for (const fault of [502, 503, 504, 429, 'drop']) {
         readerFault = fault; await page.goto(`${origin}/account/id7/`);
         await expect(again).toBeVisible(); await expect(message).toHaveText(/временно недоступен|не загрузился/); await expect(visitorHeading).toBeHidden();
+        if (fault === 502) { await again.press('Enter'); await expect(again).toBeFocused(); }
         readerFault = 0; await again.click();
         await expect(visitorHeading).toHaveText('Борис'); await expect(again).toBeHidden(); await expect(message).toHaveText('');
       }
@@ -552,7 +553,7 @@ try {
       });
       assert.ok(sent > 4 * 1024 * 1024, `the photo is over the limit of the service: ${sent}`);
       await expect(editorStatus).toHaveText('Аватар обновлён.', { timeout: 20000 });
-      assert.equal(avatars.length, 1); assert.ok(avatars[0].bytes.length < 512 * 1024, `${avatars[0].bytes.length} bytes are sent`);
+      assert.equal(avatars.length, 1); assert.ok(avatars[0].bytes.length < 128 * 1024, `${avatars[0].bytes.length} bytes are sent`);
       const result = await page.evaluate(async ({ data, type }) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:${type};base64,${data}`)).blob());
         const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }), context = canvas.getContext('2d');
@@ -561,6 +562,26 @@ try {
       }, { data: avatars[0].bytes.toString('base64'), type: avatars[0].type });
       assert.deepEqual([result.width, result.height], [512, 512]); assert.ok(result.edge[1] > 100 && result.edge[0] < 60, `the middle square is taken: ${result.edge}`);
 
+      // Safari answers with PNG when it is asked for WebP: a photo then goes as JPEG and stays small. A canvas full of noise is not sent.
+      const upload = (change, type) => page.evaluate(async ([how, mime]) => {
+        const { toBlob } = HTMLCanvasElement.prototype, { getImageData } = CanvasRenderingContext2D.prototype;
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 1200 }), context = canvas.getContext('2d');
+        for (let index = 0; index < 4000; index++) { context.fillStyle = `hsl(${index * 37 % 360} 80% 50%)`; context.fillRect(index * 7919 % 1600, index * 104729 % 1200, 60, 60); }
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, 0.9));
+        if (how === 'safari') HTMLCanvasElement.prototype.toBlob = function (done, kind, quality) { toBlob.call(this, done, kind === 'image/webp' ? 'image/png' : kind, quality); };
+        if (how === 'noise') CanvasRenderingContext2D.prototype.getImageData = function (...area) { const data = getImageData.apply(this, area); data.data.fill(7); return data; };
+        const files = new DataTransfer(); files.items.add(new File([blob], 'photo', { type: mime }));
+        const field = document.querySelector('[data-reader-avatar-input]'); field.files = files.files; field.dispatchEvent(new Event('change', { bubbles: true }));
+        return blob.size;
+      }, [change, type]);
+      for (const [index, [change, given, type]] of [['safari', 'image/jpeg', 'image/jpeg'], ['safari', 'image/png', 'image/png'], ['noise', 'image/jpeg', 'image/jpeg']].entries()) {
+        await page.reload(); await page.getByRole('tab', { name: 'Настройки' }).click(); await expect(page.locator('[data-reader-avatar-input]')).toBeEnabled();
+        const size = await upload(change, given); await expect(editorStatus).toHaveText('Аватар обновлён.');
+        assert.equal(avatars.length, index + 2); assert.equal(avatars.at(-1).type, type);
+        assert.ok(change === 'noise' ? avatars.at(-1).bytes.length === size : avatars.at(-1).bytes.length < size, `${change} ${given}`);
+      }
+      avatars.length = 1; await page.reload(); await page.getByRole('tab', { name: 'Настройки' }).click();
+
       // A small picture goes as it is, and so does a file that the browser cannot read: the service answers about it.
       const small = readFileSync(`${plugin}default-avatar.webp`), input = page.locator('[data-reader-avatar-input]');
       await input.setInputFiles({ name: 'small.webp', mimeType: 'image/webp', buffer: small }); await expect.poll(() => avatars.length).toBe(2);
@@ -568,10 +589,10 @@ try {
       await expect(input).toBeEnabled(); await input.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024, 1) });
       await expect(editorStatus).toHaveText(/больше 4 МБ/); assert.equal(avatars.length, 2);
       await expect(input).toBeEnabled();
-      // Fifteen seconds of a slow connection are not a failure.
+      // The answer of the service about a slow connection comes at its tenth second, not a silence of this page before it.
       const slow = await context.newPage(); await slow.clock.install(); await slow.goto(`${origin}/account/`); await slow.getByRole('tab', { name: 'Настройки' }).click();
       avatarHold = Promise.withResolvers(); await slow.locator('[data-reader-avatar-input]').setInputFiles({ name: 'small.webp', mimeType: 'image/webp', buffer: small });
-      await expect.poll(() => avatars.length).toBe(3); await slow.clock.fastForward(15000);
+      await expect.poll(() => avatars.length).toBe(3); await slow.clock.fastForward(10500);
       await expect(slow.locator('[data-reader-editor-status]')).toHaveText('Сохраняем аватар…');
       avatarHold.resolve(); avatarHold = null; await expect(slow.locator('[data-reader-editor-status]')).toHaveText('Аватар обновлён.');
       await slow.close();

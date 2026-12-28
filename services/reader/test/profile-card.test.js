@@ -27,6 +27,7 @@ test('a name of wide letters stays inside its 704 px and a narrow one is not cut
     assert.ok(channels[0].max < 120, `${name} reaches the edge: ${channels[0].max}`);
   }
   assert.deepEqual(fitName('Иллидан Ярость').text, 'Иллидан Ярость');
+  for (const name of ['Әлихан Нұрсұлтан', 'Παναγιώτης', 'محمد عبد الله', 'გიორგი']) assert.equal(fitName(name).text, name, 'a name in another alphabet is not cut without need');
   assert.deepEqual(fitName('i'.repeat(20)), { text: 'i'.repeat(20), size: 88 });
   assert.equal(lineWidth('é'), lineWidth('e'), 'an accent adds no width');
 });

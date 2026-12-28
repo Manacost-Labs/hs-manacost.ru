@@ -84,14 +84,17 @@ An authenticated reader gets a profile preview and a labelled editing form:
 
 - Display name: 2–40 Unicode code points, trimmed, at least one of them visible; this can be a pseudonym.
 - About me: optional, at most 280 code points; plain text, line breaks allowed,
-  no more than one empty line in a row. The header shows at most fifteen lines.
+  no more than one empty line in a row. The header shows at most twenty lines.
 - Favorite class: optional, one of the eleven supported Hearthstone classes.
 - Photo: optional JPEG, PNG or WebP; replace or remove it. The browser cuts the
   middle square of a large photo to 512 px before the upload, because the service
   takes 4 MiB and 16 megapixels at most and stores 256 px.
 - Twitch and YouTube: a pasted link without https, with a query or with a tab of the
   channel is stored as the channel address. `socialUrl` in `services/reader/profiles.js`
-  and in `profile-look.js` must accept the same links.
+  and in `profile-look.js` must accept the same links. The editor released before
+  2026-12-28 refuses a whole profile whose YouTube handle is not Latin. After a code
+  rollback to it, count `youtube_url LIKE '%/@%\%%' ESCAPE '\'` in `reader_profiles`
+  and ask the owner before clearing these links.
 
 Text is explicitly saved. A photo change is saved separately and updates the
 shared revision without overwriting a dirty text draft. Focus/file selection

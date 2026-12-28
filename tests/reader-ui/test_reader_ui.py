@@ -289,9 +289,9 @@ echo json_encode($out);'''
         # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
         # The strip with the look over the pinned settings tabs (same day) took about 5 KB, all in the account.
         # The header from edge to edge and its own phone layout (same day) took about 0.5 KB, all on profile pages.
-        # The repair of profile faults (same day) took about 2.5 KB: photos made small before the upload, pasted
+        # The repair of profile faults (same day) took about 3 KB: photos made small before the upload, pasted
         # channel links, a repeat button, the question about unsaved text and marks that stay during a check.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 256_500)
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 257_000)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]

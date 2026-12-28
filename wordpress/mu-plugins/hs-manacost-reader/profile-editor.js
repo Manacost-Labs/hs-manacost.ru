@@ -47,14 +47,21 @@
 			const image = new Image();
 			await new Promise( ( resolve, reject ) => { image.onload = resolve; image.onerror = reject; image.src = source; } );
 			const { naturalWidth: width, naturalHeight: height } = image;
-			if ( file.size > 512 * 1024 || Math.max( width, height ) > 1024 ) {
+			if ( file.size > 128 * 1024 || Math.max( width, height ) > 1024 ) {
 				const canvas = document.createElement( 'canvas' ), side = Math.min( width, height );
 				canvas.width = canvas.height = Math.min( 512, side );
 				const context = canvas.getContext( '2d' );
+				// A browser that hides its canvas gives noise back: such a photo goes as it is.
+				context.fillStyle = '#123456';
+				context.fillRect( 0, 0, 1, 1 );
+				if ( context.getImageData( 0, 0, 1, 1 ).data.join() !== '18,52,86,255' ) throw new Error( 'canvas_hidden' );
+				context.clearRect( 0, 0, 1, 1 );
 				context.imageSmoothingQuality = 'high';
 				context.drawImage( image, ( width - side ) / 2, ( height - side ) / 2, side, side, 0, 0, canvas.width, canvas.height );
-				// Safari gives PNG here; the type of the result is the one that is sent.
-				const small = await new Promise( resolve => canvas.toBlob( resolve, 'image/webp', 0.9 ) );
+				const encode = type => new Promise( resolve => canvas.toBlob( resolve, type, 0.9 ) );
+				let small = await encode( 'image/webp' );
+				// Safari has no WebP and gives PNG, ten times heavier for a photo. PNG stays for pictures that may be transparent.
+				if ( small?.type !== 'image/webp' && file.type === 'image/jpeg' ) small = await encode( 'image/jpeg' );
 				if ( small && avatarTypes.has( small.type ) ) return small;
 			}
 		} catch ( error ) { /* The service gives its own answer about a file that this browser cannot read. */ }
@@ -386,8 +393,8 @@
 					}
 					headers = { ...headers, 'Content-Type': body.type };
 				}
-				// A picture may go through a slow connection longer than a line of text.
-				deadline = window.setTimeout( () => requestController.abort(), operation === 'avatar' ? 20000 : 7000 );
+				// The service itself gives a picture ten seconds and then says so; wait for that answer.
+				deadline = window.setTimeout( () => requestController.abort(), operation === 'avatar' ? 12000 : 7000 );
 				const response = await fetch( endpoint, { method, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers, body } );
 				const data = await response.json().catch( ( error ) => {
 					if ( requestController.signal.aborted ) throw error;

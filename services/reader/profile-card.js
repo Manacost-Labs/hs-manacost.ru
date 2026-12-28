@@ -44,14 +44,17 @@ export function commentsWord(count) {
 // Advances of DejaVu Sans Bold in hundredths of the font size, rounded up. This is the font the server draws with.
 const ADVANCES = new Map([
   [38, " '\\/|,.IJІЇijlії·"], [48, ':;-f!()[]t'], [60, '_`r–"*гґт?zзcsсэє'], [66, 'LвьГҐxхя«»vyу'], [70, 'kaeаекEFToочЕТ$0123456789бнп'],
-  [75, 'иbdghnpqu{}рЗSYZCPлРСЭЄц'], [81, 'ъBБВЬAKRVXАУХЯдЧ'], [86, 'UмКG#+<=>DHN^~ИЛНПOQО'], [94, '&ДыwЦЪ'], [101, 'ю@MжфМФ—…%'], [111, 'ЫmшWщ'], [121, 'Ю№'], [133, 'ЖШЩ'],
+  [75, 'иbdghnpqu{}рЗSYZCPлРСЭЄц'], [81, 'ъBБВЬAKRVXАУХЯдЧ'], [86, 'UмКG#+<=>DHN^~ИЛНПOQО'], [94, '&ДыwЦЪ'], [101, 'ю@MжфМФ—…%ҢΜ'], [111, 'ЫmшWщæÆ'], [121, 'Ю№'], [133, 'ЖШЩ'],
 ].flatMap(([advance, chars]) => [...chars].map(char => [char, advance / 100])));
+// Letters of other alphabets: Greek, Kazakh, Georgian, Arabic and accented Latin are on average 0.6–0.8.
+const OTHER_LETTER = 0.87;
 // Hieroglyphs and emoji come from other fonts; none of them is wider than this.
 const WIDEST = 1.35;
+const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 function advance(char) {
   if (/[\p{M}\p{Cf}]/u.test(char)) return 0;
-  return ADVANCES.get([...char.normalize('NFD')][0]) ?? WIDEST;
+  return ADVANCES.get([...char.normalize('NFD')][0]) ?? (/[\p{L}\p{N}]/u.test(char) && !EAST_ASIAN.test(char) ? OTHER_LETTER : WIDEST);
 }
 
 /** Width of a bold line in font sizes. */

@@ -80,7 +80,7 @@
   const retry = document.createElement('button');
   retry.type = 'button'; retry.hidden = true; retry.textContent = 'Повторить'; retry.dataset.publicProfileRetry = '';
   retry.className = 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary';
-  retry.addEventListener('click', () => { void load(); });
+  retry.addEventListener('click', async () => { await load(); if (!retry.hidden) retry.focus(); });
   status.after(retry);
   async function load() {
     controller?.abort(); const ticket = ++generation;

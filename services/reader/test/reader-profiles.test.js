@@ -94,7 +94,7 @@ test('profiles canonicalize only supported HTTPS Twitch and YouTube profile URLs
       ['http://twitch.tv/mana_cost', 'youtube.com/@Manacost', 'mana_cost', '@Manacost'],
       [' m.twitch.tv/Mana_Cost/videos ', 'https://youtube.com/@Manacost?si=AbC_123-x', 'mana_cost', '@Manacost'],
       ['https://www.twitch.tv/mana_cost/about?tt_content=share#top', 'https://www.youtube.com/@Manacost/videos', 'mana_cost', '@Manacost'],
-      ['twitch.tv/abc', 'https://www.youtube.com/@Манакост/', 'abc', `@${encodeURIComponent('Манакост')}`],
+      ['twitch.tv/abcd', 'https://www.youtube.com/@Манакост/', 'abcd', `@${encodeURIComponent('Манакост')}`],
       ['www.twitch.tv/mana_cost/', `https://youtube.com/@${encodeURIComponent('Манакост'.normalize('NFD'))}/featured`, 'mana_cost', `@${encodeURIComponent('Манакост')}`],
       [null, `https://www.youtube.com/@${encodeURIComponent('Ж'.repeat(30))}`, null, `@${encodeURIComponent('Ж'.repeat(30))}`],
       [null, 'm.youtube.com/channel/UCabcdefghijklmnopqrstuv/videos?view=0', null, 'channel/UCabcdefghijklmnopqrstuv'],
@@ -112,7 +112,7 @@ test('profiles canonicalize only supported HTTPS Twitch and YouTube profile URLs
     assert.equal(legacy.youtubeUrl, saved.youtubeUrl);
     for (const [twitchUrl, youtubeUrl] of [
       [ 'https://evil.test/mana_cost', null ], [ 'https://twitch.tv.evil.test/mana_cost', null ], [ 'https://twitch.tv/videos/12345', null ], [ 'https://twitch.tv:8443/mana_cost', null ],
-      [ 'javascript:alert(1)', null ], [ 'ftp://twitch.tv/mana_cost', null ], [ 'twitch.tv', null ], [ '', null ], [ 'https://twitch.tv/имя_канала', null ],
+      [ 'javascript:alert(1)', null ], [ 'ftp://twitch.tv/mana_cost', null ], [ 'twitch.tv', null ], [ 'twitch.tv/abc', null ], [ '', null ], [ 'https://twitch.tv/имя_канала', null ],
       [ null, 'https://youtube.com/watch?v=not-a-profile' ], [ null, 'https://youtube.com/@ab' ], [ null, 'https://user:pass@youtube.com/@name' ],
       [ null, 'https://youtube.com/@bad%name' ], [ null, 'https://youtube.com/@<b>bold</b>' ], [ null, `https://youtube.com/@name?${'x'.repeat(500)}` ],
     ]) {

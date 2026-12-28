@@ -25,7 +25,7 @@
     } catch { return null; }
     if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
     if (service === 'twitch') {
-      const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{3,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
+      const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{4,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
       return name ? `https://www.twitch.tv/${name[1].toLowerCase()}` : null;
     }
     if (!/^(?:www\.|m\.)?youtube\.com$/.test(url.hostname)) return null;

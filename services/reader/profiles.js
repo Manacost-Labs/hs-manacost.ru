@@ -69,7 +69,7 @@ function socialUrl(value, service) {
   } catch { throw invalid; }
   if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) throw invalid;
   if (service === 'twitch') {
-    const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{3,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
+    const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{4,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
     if (!name) throw invalid;
     return `https://www.twitch.tv/${name[1].toLowerCase()}`;
   }
