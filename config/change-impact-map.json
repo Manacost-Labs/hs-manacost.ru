@@ -222,6 +222,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_fun_decks tests.test_koloda_api -v", "bash ops/integration/fun-decks.sh", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-new-home.php", "wordpress/mu-plugins/hs-new-home/**", "tests/test_new_home.py", "tests/new-home/**", "ops/integration/new-home.sh", "docs/runbooks/new-home.md"],
+      "owner": "public-new-home",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-runtime-stack", "playwright", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_new_home tests.test_site_header -v", "bash ops/integration/new-home.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-cosmetics.php", "wordpress/mu-plugins/hs-cosmetics/**", "tests/test_cosmetics.py", "config/integrations/cosmetics.json", "tests/cosmetics/**", "ops/integration/cosmetics.sh", "docs/runbooks/cosmetics.md"],
       "owner": "public-cosmetics",
       "classified": true,

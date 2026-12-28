@@ -161,15 +161,13 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
 			continue;
 		}
 		$image = $match[2];
-		// Use the smaller derivative for the landscape and portraits on standard-density laptops.
+		// Use the smaller derivative for the portraits in the masthead of a tablet.
 		$compact = preg_replace( '~' . $asset . '\.(?:png(?:\.webp)?|webp)(?=\?|$)~', $asset . '-768x480.png.webp', $image, 1 ) ?? $image;
-		// Only hint the known boxed campaign. Match the CSS exactly on 1x
-		// laptops and wide desktops; leave fractional density to image-set.
+		// Only hint the known boxed campaign, at the widths where the CSS shows the full poster.
 		$hints = '';
 		$body  = new WP_HTML_Tag_Processor( substr( $html, $head_end ) );
 		if ( ! is_user_logged_in() && $body->next_tag( array( 'tag_name' => 'BODY' ) ) && $body->has_class( 'td-boxed-layout' ) ) {
-			$hints  = '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1600px)" href="' . esc_url( $image ) . '">';
-			$hints .= '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1165px) and (max-width: 1599.98px) and (resolution: 1dppx)" href="' . esc_url( $compact ) . '">';
+			$hints = '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1165px)" href="' . esc_url( $image ) . '">';
 		}
 		return $hints . hs_manacost_partner_wallpaper_style( $image, $compact, 'neverest' );
 	}
@@ -185,12 +183,15 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
  */
 function hs_manacost_partner_wallpaper_style( string $image, string $compact, string $scene = 'uploaded' ): string {
 	$layout = '';
-	foreach ( array( 'neverest-wallpaper', 'wallpaper-scene-' . $scene ) as $name ) {
+	// Up to this width the subjects stand in the masthead: the gutters of the column are too narrow for them.
+	$masthead = 'neverest' === $scene ? '1439.98px' : '1319.98px';
+	foreach ( array( 'wallpaper-masthead', 'neverest-wallpaper', 'wallpaper-scene-' . $scene ) as $name ) {
 		$file = __DIR__ . '/manacost-partner-placements/' . $name . '.css';
 		if ( ! is_readable( $file ) ) {
 			return '';
 		}
-		$layout .= file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
+		$css     = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
+		$layout .= 'wallpaper-masthead' === $name ? '@media screen and (min-width: 768px) and (max-width: ' . $masthead . ') {' . $css . '}' : $css;
 	}
 	$css_url = static fn( string $url ): string => str_replace( array( '"', '\\', '<', '>', "\n", "\r" ), '', esc_url_raw( $url ) );
 	return '<style id="manacost-partner-wallpaper">body.td-boxed-layout{--mc-full-art:url("' . $css_url( $image )

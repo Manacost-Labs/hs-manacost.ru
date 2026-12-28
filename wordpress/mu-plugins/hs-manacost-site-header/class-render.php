@@ -304,7 +304,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Desktop second row: a few direct links and Telegram.
+	 * Desktop second row: a few direct links, the choice of the home page and Telegram.
 	 *
 	 * @param array<string, mixed> $tree Navigation tree.
 	 * @param string               $here Request path.
@@ -314,7 +314,12 @@ final class HS_Manacost_Site_Header_Render {
 		foreach ( (array) ( $tree['secondary'] ?? array() ) as $item ) {
 			$html .= '<li>' . self::link( 'hs-hdr__link', (string) $item['url'], self::icon( (string) ( $item['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( (string) $item['label'] ) . '</span>', $here ) . '</li>';
 		}
-		return $html . '</ul>' . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__tg' ) . '</div>';
+		return $html . '</ul>' . self::home_switch() . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__tg' ) . '</div>';
+	}
+
+	/** «Новая главная» / «Старая главная» while the hs-new-home module offers both. */
+	private static function home_switch(): string {
+		return class_exists( 'HS_New_Home_Switch' ) ? HS_New_Home_Switch::links( static fn( string $name ): string => self::icon( $name ) ) : '';
 	}
 
 	/**
@@ -361,7 +366,7 @@ final class HS_Manacost_Site_Header_Render {
 				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::icon( 'next' ) . '</button></li>';
 			$levels .= self::level( $section, $id, $label, $here );
 		}
-		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div>';
+		$root .= '</ul>' . self::home_switch() . '<div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div>';
 		// Escaped markup other plugins add under the first level (hs-manacost-ad-slots: the partner menu card that sat
 		// under the Newspaper phone menu this header replaces).
 		$root .= (string) apply_filters( 'hs_manacost_site_header_panel_end', '' ) . '</div>';
