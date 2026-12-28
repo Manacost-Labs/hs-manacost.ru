@@ -606,9 +606,9 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	border-radius: 12px;
 	/* The hero of the deck's class stands on the right and fades into the card before the title. */
 	background:
-		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 80%) 58%, rgb(0 24 44 / 14%) 88%),
+		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 78%) 66%, rgb(0 24 44 / 18%) 94%),
 		linear-gradient(0deg, rgb(0 20 39 / 88%), transparent 60%),
-		var(--hsh-art, none) 100% 12% / 72% auto no-repeat #00182c;
+		var(--hsh-art, none) 100% 12% / max(72%, 280px) auto no-repeat #00182c;
 	color: #fff;
 }
 
@@ -630,6 +630,7 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 
 .hs-home .hsh-daily__deck strong {
 	display: block;
+	max-width: 300px;
 	font-size: 23px;
 	font-weight: 700;
 	line-height: 26px;
