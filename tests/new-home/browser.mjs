@@ -92,8 +92,16 @@ try {
 		assert.equal(await saved.isVisible(), false);
 		await page.reload();
 		assert.equal(await save.getAttribute('aria-pressed'), 'true', 'A bookmark outlives the page');
+		// Another tab saves its own article meanwhile: neither tab may wipe the other's bookmark.
+		const other = await page.context().newPage();
+		await other.goto(base + '/glavnaya/');
+		await other.locator('.hsh-front [data-hsh-save]').nth(1).click();
+		await page.locator('.hsh-front [data-hsh-save]').nth(2).click();
+		assert.equal(JSON.parse(await stored(page, 'hs-bookmarks')).length, 3, 'Bookmarks of two tabs add up');
+		await other.close();
+		await page.locator('.hsh-front [data-hsh-save]').nth(2).click();
 		await save.click();
-		assert.equal(await stored(page, 'hs-bookmarks'), '[]');
+		assert.deepEqual(JSON.parse(await stored(page, 'hs-bookmarks')).map(item => item.id), [Number(await page.locator('.hsh-front [data-id]').nth(1).getAttribute('data-id'))]);
 
 		const events = page.locator('[data-hsh-dialog="events"]');
 		if (await events.count()) {

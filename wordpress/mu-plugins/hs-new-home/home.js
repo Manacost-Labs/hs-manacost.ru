@@ -10,9 +10,7 @@
 	var API = '/reader-api/v1/favorites';
 	var signed = /(?:^|;\s*)mc_reader_signed_in=1(?:;|$)/.test( d.cookie );
 	// Bookmarks of this browser: { id, url, title } newest first. The account keeps its own list.
-	var local = read( 'hs-bookmarks' ).filter( function ( item ) {
-		return item && item.id && /^https?:\/\//.test( item.url );
-	} );
+	var local = bookmarks();
 	var opened = read( 'hs-home-opened' ).map( Number );
 	var account = {};
 	var toastTimer;
@@ -28,6 +26,13 @@
 		} catch ( err ) {
 			return [];
 		}
+	}
+
+	// Read again before every change: another tab may have added its own.
+	function bookmarks() {
+		return read( 'hs-bookmarks' ).filter( function ( item ) {
+			return item && item.id && /^https?:\/\//.test( item.url );
+		} );
 	}
 
 	function write( key, value ) {
@@ -100,14 +105,14 @@
 	}
 
 	function keep( item ) {
-		local = [ item ].concat( local.filter( function ( other ) {
+		local = [ item ].concat( bookmarks().filter( function ( other ) {
 			return other.id !== item.id;
 		} ) ).slice( 0, 200 );
 		return write( 'hs-bookmarks', local );
 	}
 
 	function drop( id ) {
-		local = local.filter( function ( item ) {
+		local = bookmarks().filter( function ( item ) {
 			return item.id !== id;
 		} );
 		write( 'hs-bookmarks', local );
@@ -356,7 +361,7 @@
 		}
 		var id = idOf( link );
 		var tags = link.parentNode.getAttribute( 'data-tags' );
-		opened = [ id ].concat( opened.filter( function ( other ) {
+		opened = [ id ].concat( read( 'hs-home-opened' ).map( Number ).filter( function ( other ) {
 			return other !== id;
 		} ) ).slice( 0, 200 );
 		write( 'hs-home-opened', opened );
@@ -379,7 +384,9 @@
 	w.addEventListener( 'pageshow', function ( event ) {
 		if ( event.persisted ) {
 			opened = read( 'hs-home-opened' ).map( Number );
+			local = bookmarks();
 			markOpened();
+			paint();
 		}
 	} );
 
