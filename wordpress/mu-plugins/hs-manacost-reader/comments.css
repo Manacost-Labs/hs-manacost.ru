@@ -69,6 +69,7 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__moderation-menu{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 12px;border:1px solid var(--mc-comments-divider);border-radius:8px;}
 .mc-comments .mc-comments__moderation-actions button{min-height:44px;}
 @media (min-width:561px){.mc-comments .mc-comments__reply .mc-comments__avatar{width:32px;height:32px;flex-basis:32px;font-size:16px;}
+.mc-comments .mc-comments__reply .mc-comments__face.has-frame{width:25px;height:25px;margin-inline:7.5px -.5px;}
 .mc-comments .mc-comments__reply>:is(.mc-comments__body,.mc-comments__image-link,.mc-comments__reactions,.mc-comments__actions,.mc-comments__moderation-actions){margin-inline-start:44px;}
 }
 .mc-comments .mc-comments__reactions+.mc-comments__actions{margin-inline-start:6px;}
@@ -144,7 +145,16 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__login-more{grid-area:1/2;display:inline-flex;align-items:center;justify-self:start;min-height:44px;min-width:44px;color:var(--text,var(--mc-b-link));text-decoration:underline;font-size:13px}
 .mc-comments .mc-comments__name{font-family:Roboto,var(--mc-ui-body)}
 .mc-comments .mc-comments__face{position:relative;flex:none}
-.mc-comments .mc-comments__avatar{border:2px solid var(--mc-b-card);box-shadow:0 0 0 2px var(--mc-b-navy)}
+/* The ring stays inside the picture: comments cut everything outside their box. */
+.mc-comments .mc-comments__avatar{padding:2px;border:2px solid var(--mc-b-navy)}
+/* The drawing is 220 units around a 140-unit avatar. The avatar gets smaller and the margins keep the text at its place. */
+.mc-comments .mc-comments__face.has-frame{width:30px;height:30px;margin-inline:9px 1px;}
+.mc-comments .mc-comments__face.has-frame .mc-comments__avatar{width:100%;height:100%;padding:0;border:0;}
+.mc-comments .mc-comments__frame{position:absolute;inset:-28.57%;display:block;width:157.14%;max-width:none;height:157.14%;pointer-events:none;}
+.mc-comments .mc-comments__face.has-frame .mc-comments__crest{right:-10px;bottom:-8px;width:18px;height:18px;}
+.mc-comments .mc-comments__who{min-width:0;}
+.mc-comments .mc-comments__identity:has(.mc-comments__title) time{align-self:start;margin-top:4px;}
+.mc-comments .mc-comments__title{display:block;color:var(--mc-ui-muted);font:500 13px/18px var(--mc-ui-body);}
 .mc-comments .mc-comments__crest{position:absolute;right:-6px;bottom:-5px;width:22px;height:22px;filter:drop-shadow(0 1px 2px rgb(0 0 0/45%))}
 .mc-comments .mc-comments__reply .mc-comments__crest{width:18px;height:18px}
 .mc-comments .mc-comments__author-badge--administrator{border-color:var(--mc-b-navy);border-radius:3px;background:var(--mc-b-navy);color:#fff}

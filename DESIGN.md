@@ -293,8 +293,8 @@ all status text/background pairs must meet WCAG AA. Decorative borders may use
 `outline-subtle`; interactive boundaries use `outline` so they remain visible.
 The keyboard focus ring is always `focus`, 2px wide with a 2px offset.
 
-Outside the cover art and the avatar frame a reader has chosen, never use gold
-gradients, glowing purple rails, neon outlines, glass blur, or a
+Outside the look a reader has chosen (cover art, avatar frame, name style and
+cover effect), never use gold gradients, glowing purple rails, neon outlines, glass blur, or a
 different accent per Hearthstone class. The class crest is enough color.
 
 ## Typography
@@ -349,12 +349,30 @@ page (`hs_reader_profile_hero()`):
 4. for everybody else: “Последние комментарии” under the section heading.
 
 Without a choice the cover shows the favorite class, and without a class the
-general hero art. Settings hold the text form, the avatar, the covers and the
-frames and the reading history as separate groups. A cover or a frame saves on click and shows in the
+general hero art. Settings hold the text form, the avatar, the look and the
+reading history as separate groups. Every choice of the look saves on click and shows in the
 header at once. Nothing links to a “public profile”: the address is the profile.
 
 The HTML does not know who is looking, so until the service answers only the
 empty header is visible. A missing profile is one plain sentence.
+
+### Profile look
+
+The owner approved this set on 2026-12-28. Readers pick everything from the
+site's own lists in `profile-look.php`; there is no free text, colour picker or
+upload, so nothing needs moderation. The eight parts are the cover art, header
+colour, cover effect, avatar frame, name style, title, phrase and up to three
+favorite cards.
+
+- The phrase is an emote bubble at the avatar, as in a match. It is picked from
+  bubbles placed around the reader's portrait. Bubble, frames and particles are
+  drawn for the site: no game screenshots or files.
+- Five name styles belong to subscribers; the service checks the right on every
+  read. Without it the stored key stays and the name is plain.
+- Comments show the name style, frame and title, always still.
+- Motion exists only in the profile header (cover effect, the arcane frame and
+  moving name styles) and stops under `prefers-reduced-motion: reduce`.
+- A name style keeps 4.5:1 on both themes; a test computes it.
 
 ### Saved articles
 
@@ -392,7 +410,7 @@ profile, form, and saved-list surfaces have no shadow. The only permitted page
 shadow is a subtle `0 8px 24px rgba(24, 48, 59, 0.08)` on a temporary menu or
 popover that visually leaves the document plane.
 
-Do not stack nested shadows or use a glow to imitate premium status. Subscriber
+Do not stack nested shadows or use a glow to imitate premium status (a name style is the reader's own choice). Subscriber
 and administrator roles are communicated by a compact badge, readable label,
 and server truth—not elevation.
 
@@ -557,6 +575,8 @@ Newspaper utility classes to achieve these screens.
 
 - `ui.css` owns colors, type, spacing, buttons, fields, focus, badges, and shared
   identity primitives.
+- `profile-look.js` applies stored keys to the header, `profile-picker.js` owns
+  the choices in Settings. Neither contains names: PHP prints them.
 - `profile.css` owns the profile header, tabs, section headings and comment lists
   of both views of the profile page.
 - `reader.css` owns the login form, settings, pickers and the bookmark list.

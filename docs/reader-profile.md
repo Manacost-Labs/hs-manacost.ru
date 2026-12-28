@@ -36,6 +36,28 @@ History stays out of public profiles, request URLs, logs and analytics.
 The browser opt-out is a one-year Secure SameSite=Lax cookie (hs_reading_paused=1) with no account identifier.
 The additive table can remain unused if the service code is rolled back.
 
+## Profile look (current Reader service)
+
+The same `PATCH /reader-api/v1/profile` as the text form saves the look when the
+body has exactly `version`, `cover`, `frame`, `nick`, `title`,
+`phrase`, `tone`, `effect` and `cards`. The first release's body with only
+`version`, `cover` and `frame` stays valid for open pages. Every field is a key
+from `services/reader/profile-look.js` or null; `cards` is a list of up to three
+card IDs. An unknown key is 400 `invalid_profile`, an old version 409, a new
+subscriber name style without the right 400 `subscribers_only`.
+
+SQLite stores keys only. The columns are additive, so older service code can run
+on the same database. A key that later leaves its list reads as not chosen. Never
+rename or delete a released key: change its drawing or name instead. The lists in
+`profile-look.php` and `profile-look.js` must match; a test compares them.
+
+`GET /wp-json/manacost-reader/v1/favorite-cards` is public and answers from the
+card library: `ids=A,B,C` for chosen cards, `q=text` for the search, no parameter
+for the starter set. IDs the library does not know are skipped.
+
+A changed file in `frames/` needs a new `?v=` in `profile-look.php`,
+`profile-look.js` and `comments.js`. The test prints the value.
+
 ## User experience
 
 The existing navy cabinet stays inside Newspaper's `td-container-wrap`, with

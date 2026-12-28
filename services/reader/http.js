@@ -40,7 +40,7 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
   const validWrite = (request, id) => request.headers.get('origin') === origin
     && request.headers.get('sec-fetch-site') !== 'cross-site' && Boolean(id)
     && matches(request.headers.get('x-reader-csrf'), csrf(id));
-  const profileRoutes = createProfileRoutes({ store, identity, profiles, validWrite, json, securityHeaders });
+  const profileRoutes = createProfileRoutes({ store, identity, profiles, community, validWrite, json, securityHeaders });
   const stagingCommunity = origin === 'https://test.hs-manacost.ru'
     && (!community?.boundary || community.boundary.origin === origin && community.boundary.deployment === 'staging');
   const productionCommunity = communityProductionEnabled === true && origin === 'https://hs-manacost.ru'

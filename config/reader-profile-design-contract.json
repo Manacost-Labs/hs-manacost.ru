@@ -10,7 +10,7 @@
     {
       "name": "Edit profile",
       "entry": "/account/",
-      "success": "Open the Settings tab, save the text form, avatar, cover or frame through the versioned API and see it in the header at once"
+      "success": "Open the Settings tab, save the text form, avatar or any part of the look through the versioned API and see it in the header at once"
     },
     {
       "name": "Join discussion",
@@ -99,7 +99,8 @@
     },
     "motion": {
       "duration_ms": 120,
-      "reduced_motion": "No transitions or animation"
+      "reduced_motion": "No transitions or animation",
+      "look": "Only the profile header moves: cover effect, arcane frame, moving name styles. Comments and pickers stay still"
     }
   },
   "components": [
@@ -114,6 +115,7 @@
         "long name",
         "chosen cover",
         "chosen frame",
+        "chosen look with phrase bubble and favorite cards",
         "error",
         "expired"
       ]
@@ -129,6 +131,10 @@
         "avatar removal",
         "cover saved on click",
         "frame saved on click",
+        "name style, title, phrase, colour and effect saved on click",
+        "favorite card search",
+        "random look",
+        "subscriber name style without a subscription",
         "service without the look fields"
       ]
     },
@@ -141,6 +147,7 @@
         "published",
         "legacy pending",
         "paid author",
+        "author with frame, name style and title",
         "reply",
         "deleted",
         "failure",
@@ -175,7 +182,7 @@
     ],
     "vertical_slices": [
       "Shared profile header and tabs",
-      "Settings with text form, avatar, covers and frames",
+      "Settings with text form, avatar and the look from preset lists",
       "Discussion inside articles"
     ],
     "dependencies": "Existing reader BFF and Newspaper; no native WP accounts/comments"

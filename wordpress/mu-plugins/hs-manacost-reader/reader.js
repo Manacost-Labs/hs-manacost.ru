@@ -536,6 +536,7 @@
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
 				administrator.hidden = data.canModerateComments !== true;
 				paid.hidden = data.paidSubscriber !== true;
+				profileEditor.setSubscriber( data.paidSubscriber || data.canModerateComments );
 			} catch ( error ) { /* An unavailable role lookup never confers administrator UI. */ }
 			finally { window.clearTimeout( deadline ); }
 		}

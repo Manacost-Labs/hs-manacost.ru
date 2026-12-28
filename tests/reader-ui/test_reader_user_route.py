@@ -1,6 +1,7 @@
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -191,16 +192,33 @@ class ReaderUserRouteTests(unittest.TestCase):
 
     def test_covers_and_frames_match_the_service_and_ship_as_files(self):
         lists = subprocess.run(
-            ['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode([array_keys(hs_reader_profile_covers()), array_keys(hs_reader_profile_frames())]);", str(PLUGIN / 'profile-look.php')],
+            ['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode([...array_map(static fn($list) => array_keys($list()), ['hs_reader_profile_covers', 'hs_reader_profile_frames', 'hs_reader_profile_nicks', 'hs_reader_profile_titles', 'hs_reader_profile_phrases', 'hs_reader_profile_tones', 'hs_reader_profile_effects']), hs_reader_profile_subscriber_nicks()]);", str(PLUGIN / 'profile-look.php')],
             check=True, capture_output=True, text=True)
-        covers, frames = json.loads(lists.stdout)
+        covers, frames, *words = json.loads(lists.stdout)
         service = subprocess.run(
-            ['node', '--input-type=module', '-e', "const look = await import(process.argv[1]); console.log(JSON.stringify([[...look.PROFILE_COVERS], [...look.PROFILE_FRAMES]]));", (ROOT / 'services/reader/profile-look.js').as_uri()],
+            ['node', '--input-type=module', '-e', "const look = await import(process.argv[1]); console.log(JSON.stringify([look.PROFILE_COVERS, look.PROFILE_FRAMES, look.PROFILE_NICKS, look.PROFILE_TITLES, look.PROFILE_PHRASES, look.PROFILE_TONES, look.PROFILE_EFFECTS, look.SUBSCRIBER_NICKS].map(list => [...list])));", (ROOT / 'services/reader/profile-look.js').as_uri()],
             check=True, capture_output=True, text=True)
-        self.assertEqual([covers, frames], json.loads(service.stdout))
+        self.assertEqual([covers, frames, *words], json.loads(service.stdout))
+        nicks, _titles, _phrases, tones, effects, _subscriber = words
+        styles = (PLUGIN / 'ui.css').read_text()
+        header = (PLUGIN / 'profile.css').read_text()
+        for key in nicks:
+            self.assertIn(f'.mc-reader-ui [data-nick="{key}"]', styles)
+        for key in tones:
+            self.assertIn(f'[data-tone="{key}"]{{--mc-p-tone:', header)
+        for key in effects:
+            self.assertIn(f'.mc-profile [data-effect="{key}"] i{{', header)
         self.assertEqual(sorted(path.name for path in (PLUGIN / 'covers').iterdir()),
                          sorted(name for key in covers for name in (f'{key}.webp', f'{key}-thumb.webp')))
         self.assertEqual(sorted(path.name for path in (PLUGIN / 'frames').iterdir()), sorted(f'{key}.svg' for key in frames))
+        # A drawing is cached for long: its address changes with the drawings, in all three places.
+        drawings = b''.join(path.read_bytes() for path in sorted((PLUGIN / 'frames').iterdir()))
+        version = hashlib.sha256(drawings).hexdigest()[:8]
+        self.assertIn(f"HS_READER_FRAMES_VERSION = '{version}'", (PLUGIN / 'profile-look.php').read_text())
+        self.assertIn(f"framesVersion = '{version}'", (PLUGIN / 'profile-look.js').read_text())
+        comments = (PLUGIN / 'comments.js').read_text()
+        self.assertIn(f'.svg?v={version}`', comments)
+        self.assertIn('subscriberNicks = [' + ', '.join(f"'{key}'" for key in words[-1]) + ']', comments)
         for path in (PLUGIN / 'covers').iterdir():
             self.assertEqual(path.read_bytes()[8:12], b'WEBP', path.name)
             self.assertLessEqual(path.stat().st_size, 16_000 if '-thumb' in path.name else 48_000, path.name)
@@ -209,6 +227,68 @@ class ReaderUserRouteTests(unittest.TestCase):
             self.assertIn('viewBox="-10 -10 220 220"', drawing, path.name)
             self.assertNotRegex(drawing, r'<script|<image|<foreignObject|\son\w+=|https?://(?!www\.w3\.org/2000/svg)', path.name)
             self.assertLessEqual(path.stat().st_size, 24_000, path.name)
+
+    def test_every_name_style_is_readable_where_it_is_shown(self):
+        def light(value):
+            value = value.lstrip('#')
+            value = ''.join(char * 2 for char in value) if len(value) == 3 else value
+            parts = [int(value[at:at + 2], 16) / 255 for at in (0, 2, 4)]
+            parts = [part / 12.92 if part <= .04045 else ((part + .055) / 1.055) ** 2.4 for part in parts]
+            return .2126 * parts[0] + .7152 * parts[1] + .0722 * parts[2]
+
+        def contrast(one, two):
+            high, low = sorted((light(one), light(two)), reverse=True)
+            return (high + .05) / (low + .05)
+
+        styles = (PLUGIN / 'ui.css').read_text()
+        header = (PLUGIN / 'profile.css').read_text()
+        tones = re.findall(r'--mc-p-tone:(#[0-9a-f]{6});', header) + ['#072035']
+        self.assertEqual(len(tones), 8)
+        dark = tones + re.findall(r'--hs-dark-surface(?:-[23])?: (#[0-9a-f]{6});', (ROOT / 'wordpress/mu-plugins/manacost-color-scheme/dark.css').read_text())
+        rules = dict(re.findall(r'^\.mc-reader-ui \[data-nick="(\w+)"\] \{(.*)\}$', styles, re.M))
+        light_rules = dict(re.findall(r'^html:not\(\[data-hs-theme="dark"\]\) \.mc-comments \[data-nick="(\w+)"\] \{(.*)\}$', styles, re.M))
+        self.assertEqual(len(rules), 18)
+        # The outlined name carries its own dark edge.
+        self.assertEqual(set(rules) - set(light_rules), {'card'})
+        for found, surfaces in ((rules, dark), (light_rules, ['#ffffff', '#fbf1dc'])):
+            for key, rule in found.items():
+                colours = re.findall(r'(?:--mc-n[123]: |[(,] ?)(#[0-9a-f]{3,6})\b', rule)
+                self.assertTrue(colours, key)
+                for colour in colours if key != 'golden' or found is light_rules else colours[:3]:
+                    for surface in surfaces:
+                        if key != 'card':
+                            self.assertGreaterEqual(contrast(colour, surface), 4.5, (key, colour, surface))
+        for tone in tones:
+            for colour in ('#e2ac40', '#9fb3c4', '#dce6ef', '#ffffff'):
+                self.assertGreaterEqual(contrast(colour, tone), 4.5, (colour, tone))
+
+    def test_favourite_cards_answer_only_with_library_cards(self):
+        fixture = pathlib.Path(__file__).with_name('favorite-cards-fixture.php')
+
+        def ask(query, *mode):
+            result = subprocess.run(['php', str(fixture), json.dumps(query), *mode], check=True, capture_output=True, text=True)
+            return json.loads(result.stdout)
+
+        def names(answer):
+            return [card['id'] for card in answer['items']]
+
+        chosen = ask({'ids': 'LOE_011,EX1_298,NO_PICTURE'})
+        self.assertEqual(names(chosen), ['LOE_011', 'EX1_298'], 'the order of the reader, without a card that has no picture')
+        self.assertEqual(chosen['headers'], {'Cache-Control': 'public, max-age=600'})
+        for card in chosen['items']:
+            self.assertRegex(card['image'], r'^https://api\.hs-manacost\.ru/v1/renders/\w+/normal_256\.webp\?v=[a-f0-9]{12}(#frame404)?$')
+            self.assertRegex(card['full'], r'/normal_512\.webp\?v=')
+        # Russian and English names, ё as е, one row for a card printed twice.
+        self.assertEqual(names(ask({'q': 'рено'})), ['LOE_011'])
+        self.assertEqual(names(ask({'q': 'Fireball'})), ['CS2_029'])
+        self.assertEqual(names(ask({'q': 'еж'})), ['EX1_tk9'])
+        self.assertEqual(len(names(ask({'q': 'рагнарос'}))), 1)
+        self.assertIn('EX1_298', names(ask({})))
+        # Nothing found, a one-letter search and a switched-off library are empty answers that nobody keeps.
+        for answer in (ask({'q': 'нет такой карты'}), ask({'q': 'о'}), ask({}, 'disabled')):
+            self.assertEqual((answer['status'], answer['items'], answer['headers']), (200, [], {'Cache-Control': 'no-store'}))
+        for query in ({'ids': ''}, {'ids': 'A1,B2,C3,D4'}, {'ids': '../x'}, {'ids': ['EX1_298']}, {'q': ['x']}, {'q': 'я' * 121}):
+            self.assertEqual(ask(query), {'status': 400, 'error': 'invalid_input'}, query)
 
 
 if __name__ == '__main__':

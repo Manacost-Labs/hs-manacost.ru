@@ -44,8 +44,19 @@ export async function bodyBytes(request, limit) {
   } finally { reader.releaseLock(); }
 }
 
+/** Name styles of Boosty subscribers are also open to the site's administrators. */
+async function mayWearSubscriberNick(community, subject, signal) {
+  const [paid, admins] = await Promise.allSettled([community?.entitlements?.get([subject], signal), community?.permissions?.get([subject], signal)]);
+  signal.throwIfAborted();
+  if ([paid, admins].some(result => result.value instanceof Map && result.value.get(subject) === true)) return true;
+  // An empty answer means that the subscription service did not reply, not that there is no subscription.
+  if (!(paid.value instanceof Map) || !paid.value.has(subject)) throw new EntitlementUnavailable();
+  return false;
+}
+class EntitlementUnavailable extends Error {}
+
 /** Private profile routes; no public author lookup or comments are enabled here. */
-export function createProfileRoutes({ store, identity, profiles, validWrite, json, securityHeaders }) {
+export function createProfileRoutes({ store, identity, profiles, community, validWrite, json, securityHeaders }) {
   const uploads = new Map(); let windowStart = Date.now();
   return async (request, url, id, signal) => {
     const avatar = url.pathname === '/reader-api/v1/profile/avatar';
@@ -80,7 +91,12 @@ export function createProfileRoutes({ store, identity, profiles, validWrite, jso
         return new Response(image.bytes, { headers: { ...securityHeaders, 'Content-Type': 'image/webp', 'Cross-Origin-Resource-Policy': 'same-origin' } });
       }
       const current = profiles.getOrCreate(subject, 'Читатель');
-      if (edit) return json(200, { profile: profiles.update(subject, input) });
+      if (edit) {
+        if (profiles.asksSubscriberNick(subject, input) && !await mayWearSubscriberNick(community, subject, signal)) return json(400, { error: 'subscribers_only' });
+        // The answer above may take a while: a logout in the meantime wins.
+        if (store.getSession(id)?.userId !== subject) return json(401, { error: 'not_authenticated' });
+        return json(200, { profile: profiles.update(subject, input) });
+      }
       const value = request.headers.get('x-reader-profile-version') ?? '';
       if (!/^[1-9][0-9]{0,14}$/.test(value)) throw new ProfileValidationError();
       const version = Number(value);
@@ -100,6 +116,7 @@ export function createProfileRoutes({ store, identity, profiles, validWrite, jso
       }
       return json(200, { profile: profiles.setAvatar(subject, normalized, version) });
     } catch (error) {
+      if (error instanceof EntitlementUnavailable) return json(503, { error: 'entitlements_unavailable' });
       if (error instanceof BodyTooLarge) return json(413, { error: 'too_large' });
       if (error instanceof ProfileConflictError) return json(409, { error: 'profile_conflict' });
       if (error instanceof ProfileValidationError) return json(400, { error: 'invalid_profile' });

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AVATAR_PRESETS, avatarPresetBytes } from './avatar-presets.js';
-import { isProfileLook, profileLook } from './profile-look.js';
+import { BASIC_LOOK_FIELDS, LOOK_FIELDS, SUBSCRIBER_NICKS, isProfileLook, profileLook } from './profile-look.js';
 
 export class ProfileValidationError extends Error {
   constructor(message) { super(message); this.name = 'ProfileValidationError'; }
@@ -16,7 +16,7 @@ const FALLBACK_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 const MAX_SUBJECT_LENGTH = 512;
 const LEGACY_PROFILE_FIELDS = [ 'version', 'displayName', 'bio', 'favoriteClass' ];
 const PROFILE_FIELDS = [ ...LEGACY_PROFILE_FIELDS, 'twitchUrl', 'youtubeUrl' ];
-const LOOK_FIELDS = [ 'version', 'cover', 'frame' ];
+const LOOK_COLUMNS = LOOK_FIELDS.join(', ');
 
 function boundedSubject(subject) {
   if (typeof subject !== 'string' || !subject.trim() || subject.length > MAX_SUBJECT_LENGTH) throw new ProfileValidationError('authenticated subject required');
@@ -76,6 +76,11 @@ function hasExactFields(input, fields) {
     && Object.keys(input).length === fields.length && fields.every(key => Object.hasOwn(input, key));
 }
 
+/** Field set of a look update, or null when the input is the text form. */
+function lookFieldsOf(input) {
+  return [LOOK_FIELDS, BASIC_LOOK_FIELDS].find(fields => hasExactFields(input, ['version', ...fields])) ?? null;
+}
+
 export class ReaderProfiles {
   constructor({ db, issuer, now = Date.now } = {}) {
     if (!db || typeof db.exec !== 'function' || typeof db.prepare !== 'function') throw new ProfileValidationError('database required');
@@ -103,8 +108,7 @@ export class ReaderProfiles {
       if (!columns.has('twitch_url')) db.exec('ALTER TABLE reader_profiles ADD COLUMN twitch_url TEXT');
       if (!columns.has('youtube_url')) db.exec('ALTER TABLE reader_profiles ADD COLUMN youtube_url TEXT');
       if (!columns.has('avatar_preset')) db.exec('ALTER TABLE reader_profiles ADD COLUMN avatar_preset TEXT');
-      if (!columns.has('cover')) db.exec('ALTER TABLE reader_profiles ADD COLUMN cover TEXT');
-      if (!columns.has('frame')) db.exec('ALTER TABLE reader_profiles ADD COLUMN frame TEXT');
+      for (const field of LOOK_FIELDS) if (!columns.has(field)) db.exec(`ALTER TABLE reader_profiles ADD COLUMN ${field} TEXT`);
       if (!columns.has('public_number')) db.exec('ALTER TABLE reader_profiles ADD COLUMN public_number INTEGER');
       // Every reader gets a short public number in creation order. Numbers are
       // never reused or renumbered, so /account/id<number>/ links stay stable.
@@ -115,13 +119,13 @@ export class ReaderProfiles {
       db.exec('COMMIT');
     } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
     this.statements = {
-      select: db.prepare('SELECT id, display_name, bio, favorite_class, version, avatar_version, avatar_preset, twitch_url, youtube_url, cover, frame, public_number FROM reader_profiles WHERE issuer = ? AND subject = ?'),
+      select: db.prepare(`SELECT id, display_name, bio, favorite_class, version, avatar_version, avatar_preset, twitch_url, youtube_url, ${LOOK_COLUMNS}, public_number FROM reader_profiles WHERE issuer = ? AND subject = ?`),
       insert: db.prepare('INSERT OR IGNORE INTO reader_profiles (id, issuer, subject, display_name, bio, favorite_class, version, avatar, avatar_version, twitch_url, youtube_url, public_number) VALUES (?, ?, ?, ?, \'\', NULL, 1, NULL, NULL, NULL, NULL, (SELECT COALESCE(MAX(public_number), 0) + 1 FROM reader_profiles))'),
       update: db.prepare('UPDATE reader_profiles SET display_name = ?, bio = ?, favorite_class = ?, twitch_url = ?, youtube_url = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
-      updateLook: db.prepare('UPDATE reader_profiles SET cover = ?, frame = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
+      updateLook: db.prepare(`UPDATE reader_profiles SET ${LOOK_FIELDS.map(field => `${field} = ?`).join(', ')}, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?`),
       avatar: db.prepare('SELECT avatar, avatar_version FROM reader_profiles WHERE issuer = ? AND subject = ?'),
       setAvatar: db.prepare('UPDATE reader_profiles SET avatar = ?, avatar_version = ?, avatar_preset = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
-      publicRow: db.prepare('SELECT id, subject, display_name, bio, favorite_class, avatar_version, twitch_url, youtube_url, cover, frame, public_number FROM reader_profiles WHERE issuer = ? AND public_number = ?'),
+      publicRow: db.prepare(`SELECT id, subject, display_name, bio, favorite_class, avatar_version, twitch_url, youtube_url, ${LOOK_COLUMNS}, public_number FROM reader_profiles WHERE issuer = ? AND public_number = ?`),
       publicAvatar: db.prepare('SELECT avatar FROM reader_profiles WHERE issuer = ? AND public_number = ? AND avatar_version = ?'),
     };
   }
@@ -153,7 +157,8 @@ export class ReaderProfiles {
 
   update(subject, input) {
     subject = boundedSubject(subject);
-    if (hasExactFields(input, LOOK_FIELDS)) return this.updateLook(subject, input);
+    const lookFields = lookFieldsOf(input);
+    if (lookFields) return this.updateLook(subject, input, lookFields);
     const includesSocials = hasExactFields(input, PROFILE_FIELDS);
     if (!includesSocials && !hasExactFields(input, LEGACY_PROFILE_FIELDS)) throw new ProfileValidationError('complete profile fields required');
     if (!Number.isSafeInteger(input.version) || input.version < 1) throw new ProfileValidationError('profile version invalid');
@@ -169,11 +174,15 @@ export class ReaderProfiles {
     return this.dto(this.statements.select.get(this.issuer, subject));
   }
 
-  /** Cover and frame are saved on click, apart from the text form. */
-  updateLook(subject, input) {
+  /** The look is saved on click, apart from the text form. Fields an older page does not send stay as they are. */
+  updateLook(subject, input, fields) {
     if (!Number.isSafeInteger(input.version) || input.version < 1) throw new ProfileValidationError('profile version invalid');
-    if (!isProfileLook(input)) throw new ProfileValidationError('profile look invalid');
-    const result = this.statements.updateLook.run(input.cover, input.frame, this.issuer, subject, input.version);
+    if (!isProfileLook(input, fields)) throw new ProfileValidationError('profile look invalid');
+    const current = this.row(subject);
+    if (!current) throw new ProfileConflictError();
+    const look = { ...profileLook(current), ...Object.fromEntries(fields.map(field => [field, input[field]])) };
+    const values = LOOK_FIELDS.map(field => (field === 'cards' ? (look.cards.length ? JSON.stringify(look.cards) : null) : look[field]));
+    const result = this.statements.updateLook.run(...values, this.issuer, subject, input.version);
     if (result.changes !== 1) throw new ProfileConflictError();
     return this.dto(this.statements.select.get(this.issuer, subject));
   }
@@ -200,6 +209,11 @@ export class ReaderProfiles {
     const result = this.statements.setAvatar.run(avatarPresetBytes(preset), avatarVersion(), preset, this.issuer, subject, version);
     if (result.changes !== 1) throw new ProfileConflictError();
     return this.dto(this.statements.select.get(this.issuer, subject));
+  }
+
+  /** Whether this update puts on a name style of Boosty subscribers that the reader does not wear yet. */
+  asksSubscriberNick(subject, input) {
+    return lookFieldsOf(input) === LOOK_FIELDS && SUBSCRIBER_NICKS.includes(input.nick) && this.row(subject)?.nick !== input.nick;
   }
 
   /** Public profile by its short number; callers decide visibility (bans). */

@@ -23,6 +23,8 @@
 	SKIP += ', .hscl-modes, .hscl-kinds, .hs-arch-formats, .hs-filter-chips--modes, .hsa-tabs, #hs-meta [data-hs-swap-nav], .hs-ctl-switch, .hs-ctl-seg, .hs-act-switch, .hs-alg-classes, .ah-classes, .hs-bgh-switch, .hs-bgh-seg, .hs-bgt-switch, .hs-bgt-seg, #hs-bg-catalog .switch, #hs-bg-catalog .sections, .hs-bgg-filters, .hs-bgv-item__now';
 	// The new home page has a full set of dark colours of its own.
 	SKIP += ', .hs-home, .hs-side';
+	// The parchment bubble of a reader profile keeps its dark letters.
+	SKIP += ', .mc-profile__say';
 	var MAX_ELEMENTS = 8000;
 	var ICONS =
 		'<svg class="hs-scheme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z"/></svg>' +

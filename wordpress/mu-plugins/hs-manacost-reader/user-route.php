@@ -148,6 +148,8 @@ function hs_reader_user_route_prepare(): void {
 		exit;
 	}
 	add_filter( 'redirect_canonical', '__return_false', PHP_INT_MAX );
+	// Favourite cards open in the site's viewer.
+	add_filter( 'hs_manacost_lightbox_should_enqueue', '__return_true' );
 	status_header( 200 );
 }
 

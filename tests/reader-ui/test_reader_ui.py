@@ -45,7 +45,8 @@ echo json_encode($GLOBALS['scripts']);'''
         self.assertIn('hs-manacost-reader-email', scripts['hs-manacost-reader']['deps'])
         self.assertEqual(scripts['hs-manacost-reader-email'].get('group'), 0)
         self.assertEqual(scripts['hs-manacost-reader-profile-look'].get('group'), 0)
-        self.assertEqual(scripts['hs-manacost-reader-profile-editor']['deps'], ['hs-manacost-reader-profile-look'])
+        self.assertEqual(scripts['hs-manacost-reader-profile-picker'].get('group'), 0)
+        self.assertEqual(scripts['hs-manacost-reader-profile-editor']['deps'], ['hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker'])
         profile = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), 'profile'],
                                  capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(profile.stdout), scripts, 'the owner opens the same account at /account/id12/')
@@ -168,7 +169,7 @@ echo json_encode($GLOBALS['assets']);'''
         expected = {
             file.name: hashlib.sha256(file.read_bytes()).hexdigest()[:12]
             for file in (PHP.parent / name for name in (
-                'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'profile.css', 'bootstrap.js', 'profile-look.js', 'profile-editor.js',
+                'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'profile.css', 'bootstrap.js', 'profile-look.js', 'profile-picker.js', 'profile-editor.js',
                 'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'public-profile.js',
                 'article-favorite.css', 'article-favorite.js',
             ))
@@ -224,7 +225,7 @@ echo json_encode($GLOBALS['assets']);'''
             PHP.parent / name
             for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'reader.js', 'profile-editor.js',
-                'comments.css', 'profile.css', 'profile-look.js', 'comments.js', 'community-ui.js', 'public-profile.js',
+                'comments.css', 'profile.css', 'profile-look.js', 'profile-picker.js', 'comments.js', 'community-ui.js', 'public-profile.js',
                 'article-favorite.css', 'article-favorite.js',
             )
         )
@@ -241,7 +242,9 @@ echo json_encode($GLOBALS['assets']);'''
         # placeholder (owner request, 2026-12-14). The one-page profile (covers,
         # frames and settings tab, 2026-12-28) replaced more code than it added.
         # The private reading history of the same day took about 2.5 KB.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 198_500)
+        # Name styles, titles, phrases, effects, colours and favourite cards of a
+        # profile (owner request, 2026-12-28) took about 36 KB, 5 KB of it on articles.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 234_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -253,7 +256,8 @@ echo json_encode($GLOBALS['assets']);'''
         # +0.2 KB: the cabinet's session check starts on hover/tap (owner request, 2026-12-14).
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_900)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 42_500)
+        # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 44_000)
         self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 20_000)
 
     @classmethod
@@ -274,6 +278,7 @@ echo json_encode($GLOBALS['assets']);'''
         function esc_attr($s){return htmlspecialchars($s, ENT_QUOTES, 'UTF-8', false);}
         function esc_html($s){return esc_attr($s);}
         function esc_html__($s,$domain=''){return esc_html($s);}
+        function wp_json_encode($v,$f=0){return json_encode($v,$f);}
         require $argv[1];
         echo hs_manacost_reader_account_shell(array('login_endpoint' => $argv[2]));
         """
@@ -289,7 +294,7 @@ echo json_encode($GLOBALS['assets']);'''
                 self.assertIn(f'data-provider="{method}"', html)
 
     def test_account_omits_secondary_panels_and_repeated_copy(self):
-        fixture = "define('ABSPATH','/fixture/'); function hs_manacost_reader_is_account_request(){return true;} function esc_attr($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html__($s,$domain=''){return esc_html($s);} "
+        fixture = "define('ABSPATH','/fixture/'); function wp_json_encode($v,$f=0){return json_encode($v,$f);} function hs_manacost_reader_is_account_request(){return true;} function esc_attr($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html__($s,$domain=''){return esc_html($s);} "
         for enabled in (False, True):
             setup = fixture + 'function hs_reader_comments_enabled(){return ' + ('true' if enabled else 'false') + ';} require $argv[1]; echo hs_manacost_reader_account_shell();'
             html = subprocess.run(['php', '-r', setup, str(PHP)], capture_output=True, text=True, check=True).stdout

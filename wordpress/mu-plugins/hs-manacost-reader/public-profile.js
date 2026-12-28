@@ -111,7 +111,8 @@
         || (profile.administrator !== undefined && typeof profile.administrator !== 'boolean')) throw new Error('not_found');
       $('[data-public-profile-name]').textContent = profile.name;
       if (number) {
-        document.title = `${profile.name} — профиль читателя`;
+        // A logout may have opened the login form before this answer came.
+        if (window.location.pathname.startsWith('/account/id')) document.title = `${profile.name} — профиль читателя`;
         numberNode.textContent = `ID ${number}`; numberNode.hidden = false;
         if (Number.isSafeInteger(profile.comments) && profile.comments > 0) comments.textContent = String(profile.comments);
         // The feed is optional: without it (an editorial outage) the profile still shows.
@@ -130,7 +131,7 @@
         classCrest.src = `${classIconBase}${profile.favoriteClass.replace(/-/g, '')}.png`;
         classCrest.hidden = false;
       }
-      look.apply(hero, { cover: look.safe(profile.cover), frame: look.safe(profile.frame), favoriteClass: className ? profile.favoriteClass : null });
+      look.apply(hero, { ...look.read(profile), favoriteClass: className ? profile.favoriteClass : null });
       for (const social of socialLinks) {
         const href = safeSocialUrl(profile[`${social.service}Url`], social.service);
         social.node.hidden = !href;

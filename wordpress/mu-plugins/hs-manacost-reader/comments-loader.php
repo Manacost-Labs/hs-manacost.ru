@@ -12,6 +12,10 @@ require_once __DIR__ . '/comments-editorial.php';
 require_once __DIR__ . '/comments-editorial-control.php';
 require_once __DIR__ . '/article-favorite.php';
 require_once __DIR__ . '/article-cards.php';
+// A release copies this file a moment before the new one.
+if ( is_readable( __DIR__ . '/favorite-cards.php' ) ) {
+	require_once __DIR__ . '/favorite-cards.php';
+}
 require_once __DIR__ . '/user-route.php';
 
 /** Register opt-in public shells, never a WordPress authentication adapter. */
@@ -24,6 +28,9 @@ function hs_reader_comments_bootstrap(): void {
 	require_once __DIR__ . '/public-profile.php';
 	add_action( 'rest_api_init', 'hs_reader_editorial_routes' );
 	add_action( 'rest_api_init', 'hs_reader_article_cards_route' );
+	if ( function_exists( 'hs_reader_favorite_cards_route' ) ) {
+		add_action( 'rest_api_init', 'hs_reader_favorite_cards_route' );
+	}
 	add_filter( 'comments_template', 'hs_reader_comments_template', 100 );
 	add_filter( 'the_content', 'hs_reader_article_favorite_content', 20 );
 	add_action( 'wp_enqueue_scripts', 'hs_reader_comments_assets', 20 );
