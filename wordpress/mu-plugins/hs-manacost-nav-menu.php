@@ -46,10 +46,11 @@ final class HS_Manacost_Nav_Menu {
 
 	/** Pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at about half size, sharp on 2x screens). */
 	public const TILE_ARTS = array(
-		'heroes'   => array( 480, 210 ),
-		'timewarp' => array( 480, 210 ),
-		'games'    => array( 480, 210 ),
-		'seasons'  => array( 480, 210 ),
+		'heroes'     => array( 480, 210 ),
+		'timewarp'   => array( 480, 210 ),
+		'games'      => array( 480, 210 ),
+		'seasons'    => array( 480, 210 ),
+		'strategies' => array( 480, 210 ),
 	);
 
 	/** Icons drawn by the menu stylesheets; an unknown name renders no icon rather than an empty square. */

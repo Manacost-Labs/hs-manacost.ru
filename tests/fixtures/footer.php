@@ -15,7 +15,7 @@ $other = (object) array( 'theme_location' => 'header-menu', 'echo' => false );
 check( null === HS_Manacost_Footer::menu( null, $other ), 'Other menus are untouched' );
 check( 'x' === HS_Manacost_Footer::menu( 'x', (object) array( 'theme_location' => 'footer-menu', 'echo' => false ) ), 'Earlier short-circuit wins' );
 $html = HS_Manacost_Footer::menu( null, (object) array( 'theme_location' => 'footer-menu', 'echo' => false ) );
-check( 5 === substr_count( $html, '<h2 class="hs-footer-h">' ), 'Five columns' );
+check( 6 === substr_count( $html, '<h2 class="hs-footer-h">' ), 'Six columns' );
 check( str_contains( $html, 'href="https://example.test/feedback/?type=bug">Сообщить об ошибке</a>' ) && str_contains( $html, '/feedback/?type=idea' ), 'Feedback links' );
 check( 1 === substr_count( $html, 'href="https://example.test/assets/">Ассеты</a>' ), 'One assets link' );
 check( 1 === substr_count( $html, 'href="https://api.hs-manacost.ru/docs">API для разработчиков</a>' ), 'Developer docs' );

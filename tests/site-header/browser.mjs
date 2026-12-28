@@ -29,7 +29,7 @@ async function open(url, width, height, mobile = false) {
 	check(await page.locator('.td-header-wrap + .manacost-telegram-news:visible').count() === 1 && await page.locator('.manacost-telegram-news').count() === 1, 'Telegram directly below the menu at ' + width);
 	return { context, page };
 }
-const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
+const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret')?.getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
 const openOnes = async page => Object.entries(await states(page)).filter(([, v]) => v).map(([k]) => k).join(',');
 // The pointer opens and closes sections by timers. On a busy runner they fire late.
 const settles = async (page, sections) => {
@@ -81,7 +81,7 @@ check(await page.locator('ul.sf-menu, ul.td-mobile-main-menu').count() === 0, 'T
 check(await page.locator('link#hs-manacost-site-header-css[data-no-minify]').count() === 1, 'Header stylesheet is enqueued, kept out of minification');
 check(/site-header\.css\?ver=\d+\.\d+\.\d+-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
 check(await page.locator('head script#hs-site-header').count() === 1, 'Header script is inlined in <head>');
-check(await page.locator('.hs-hdr__section').count() === 5, 'Five sections');
+check(await page.locator('.hs-hdr__section').count() === 6 && await page.locator('.hs-hdr__caret').count() === 5 && await page.locator('[data-hs-section="news"] > *').count() === 1, 'Six sections, «Новости» is a plain link');
 check(!(await page.content()).includes('Трекер'), 'No tracker button');
 const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
 check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
@@ -169,6 +169,11 @@ const decksBox = await page.locator('#hs-hdr-dd-decks').boundingBox();
 await page.mouse.move(decksBox.x + decksBox.width - 20, decksBox.y + decksBox.height - 20, { steps: 10 });
 await page.waitForTimeout(300);
 check(await openOnes(page) === 'decks', 'A diagonal into the open dropdown does not switch to the next section');
+// A name without a dropdown closes the open one instead of leaving it over the page.
+await page.hover('[data-hs-section="news"] .hs-hdr__label');
+check(await settles(page, ''), 'Resting on «Новости» closes the open dropdown');
+await page.hover('[data-hs-section="decks"] .hs-hdr__label');
+await settles(page, 'decks');
 const bgLabel = await page.locator('[data-hs-section="bg"] .hs-hdr__label').boundingBox();
 await page.mouse.move(bgLabel.x + bgLabel.width / 2, bgLabel.y + bgLabel.height / 2, { steps: 4 });
 check(await settles(page, 'bg'), 'Moving on to the next section switches to it');
@@ -177,11 +182,65 @@ const opacityOnOpen = section => page.evaluate(id => {
 	document.querySelector(`[data-hs-section="${id}"] .hs-hdr__caret`).click();
 	return Number(getComputedStyle(document.getElementById(`hs-hdr-dd-${id}`)).opacity);
 }, section);
-check(await opacityOnOpen('news') < 1, 'A dropdown fades in when it opens');
+check(await opacityOnOpen('meta') < 1, 'A dropdown fades in when it opens');
 await page.mouse.click(5, 880);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 check(await opacityOnOpen('decks') === 1, 'With reduced motion it appears at once');
 await context.close();
+
+// Every followed link is counted once, by its part of the menu and its page alone.
+{
+	const { context: countContext, page: counted } = await open(`${base}/`, 1440, 900);
+	const followed = async (selector, button = 'left') => {
+		await counted.evaluate(() => { window.hsEvents = []; window.plausible = (...args) => window.hsEvents.push(args); });
+		await counted.locator(selector).first().click({ button, force: true });
+		return counted.evaluate(() => window.hsEvents);
+	};
+	await counted.evaluate(() => document.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }));
+	await counted.evaluate(() => document.addEventListener('auxclick', e => e.preventDefault()));
+	for (const [open, selector, place, to] of [
+		['', '[data-hs-section="news"] .hs-hdr__label', 'bar', '/category/novosti/'],
+		['', '.hs-hdr__secondary a[href$="/library/"]', 'second-row', '/library/'],
+		['decks', '#hs-hdr-dd-decks .hs-hdr__crest[href$="/mag/"]', 'dropdown-decks', '/hearthstone-top-decks/mag/'],
+		['meta', '#hs-hdr-dd-meta a[href$="/patches/"]', 'dropdown-meta', '/patches/'],
+	]) {
+		if (open) await counted.evaluate(id => { const li = document.querySelector(`[data-hs-section="${id}"]`); if (!li.classList.contains('is-open')) li.querySelector('.hs-hdr__caret').click(); }, open);
+		const events = await followed(selector);
+		check(events.length === 1 && events[0][0] === 'menu_click' && events[0][1].props.place === place && events[0][1].props.to === to && events[0][1].interactive === false && Object.keys(events[0][1].props).length === 2, `Counted: ${place} ${to}: ${JSON.stringify(events)}`);
+	}
+	// The open dropdown lies over the second row.
+	await counted.keyboard.press('Escape');
+	check((await followed('.hs-hdr__secondary a', 'middle')).length === 1, 'A link opened in a new tab by the wheel is counted');
+	check((await followed('.hs-hdr__secondary a', 'right')).length === 0, 'A context menu is not a followed link');
+	check((await followed('[data-hs-section="bg"] .hs-hdr__caret')).length === 0, 'Opening a dropdown is not a followed link');
+	await counted.keyboard.press('Escape');
+	await counted.evaluate(() => { window.plausible = () => { throw new Error('tracker'); }; });
+	await counted.locator('.hs-hdr__secondary a').first().click();
+	await counted.evaluate(() => { delete window.plausible; });
+	await counted.locator('.hs-hdr__secondary a').first().click();
+	await countContext.close();
+}
+
+// The crests: eleven in one row at every desktop width, no name cut or laid over its neighbour.
+for (const width of [1019, 1100, 1140, 1141, 1440]) {
+	const { context: crestContext, page: crests } = await open(`${base}/`, width, 800);
+	for (const id of ['decks', 'guides', 'arena']) {
+		await crests.evaluate(name => document.querySelector(`[data-hs-section="${name}"] .hs-hdr__caret`).click(), id);
+		const row = await crests.evaluate(name => {
+			const dd = document.getElementById(`hs-hdr-dd-${name}`), box = dd.getBoundingClientRect();
+			const names = [...dd.querySelectorAll('.hs-hdr__crest .hs-hdr__text')].map(el => el.getBoundingClientRect());
+			const links = [...dd.querySelectorAll('.hs-hdr__line .hs-hdr__link')].map(el => el.getBoundingClientRect());
+			return {
+				crests: names.length, rows: new Set([...dd.querySelectorAll('.hs-hdr__crest')].map(el => Math.round(el.getBoundingClientRect().top))).size,
+				apart: names.every((r, i) => r.left >= box.left && r.right <= box.right && (i === 0 || r.left >= names[i - 1].right)),
+				line: new Set(links.map(r => Math.round(r.top))).size, tall: links.every(r => r.height >= 44), fits: dd.scrollWidth <= dd.clientWidth,
+			};
+		}, id);
+		check(row.crests === (id === 'arena' ? 0 : 11) && (id === 'arena' || row.rows === 1) && row.apart && row.line === 1 && row.tall && row.fits, `«${id}» at ${width}px: ${JSON.stringify(row)}`);
+		await crests.screenshot({ path: `${shots}/${id}-${width}.png` });
+	}
+	await crestContext.close();
+}
 
 // Current section on an article of a BG category.
 ({ context, page } = await open(fixture.url, 1440, 900));
@@ -198,7 +257,7 @@ await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
 await context.close();
 
-// Arena class pictures: twelve tiles above the columns; no picture is fetched until the dropdown opens, the tiles keep
+// Arena class pictures: twelve tiles above the line of links; no picture is fetched until the dropdown opens, the tiles keep
 // their shape while the pictures arrive, the keyboard reaches them with a visible frame; light and dark.
 const CLASS_ART = /\/hs-manacost-site-header\/classes\/[a-z]+\.webp/;
 for (const scheme of ['light', 'dark']) {
@@ -217,7 +276,7 @@ for (const scheme of ['light', 'dark']) {
 	const tiles = arena.locator('#hs-hdr-dd-arena .hs-hdr__hero');
 	check(await tiles.count() === 12, `Twelve class pictures in the Arena dropdown (${scheme})`);
 	check(art.length === 0, `No class picture is fetched before the dropdown opens (${scheme})`);
-	check(await arena.locator('#hs-hdr-dd-arena > .hs-hdr__group--heroes + .hs-hdr__cols').count() === 1, 'The pictures sit above the columns');
+	check(await arena.locator('#hs-hdr-dd-arena > .hs-hdr__group--heroes + .hs-hdr__group--line').count() === 1, 'The pictures sit above the line of links');
 	const arenaCaret = arena.locator('[data-hs-section="arena"] .hs-hdr__caret');
 	await arenaCaret.focus();
 	await arena.keyboard.press('Enter');
@@ -245,10 +304,10 @@ for (const scheme of ['light', 'dark']) {
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
 	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
-	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__cols .hs-hdr__i').evaluateAll(icons => icons.length > 3 && icons.every(icon => {
+	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__line .hs-hdr__i').evaluateAll(icons => icons.length > 3 && icons.every(icon => {
 		const style = getComputedStyle(icon);
 		return style.backgroundColor === style.color && !icon.style.backgroundColor;
-	})), `Arena column icons keep their own colour (${scheme})`);
+	})), `Arena link icons keep their own colour (${scheme})`);
 	await arena.mouse.move(5, 880);
 	await arena.waitForTimeout(300);
 	await arena.screenshot({ path: `${shots}/arena-desktop-${scheme}.png` });
@@ -258,7 +317,6 @@ for (const scheme of ['light', 'dark']) {
 // Phone.
 ({ context, page } = await open(`${base}/`, 390, 844, true));
 check(await page.locator('.hs-hdr__logo img').evaluate(image => image.naturalWidth === 192), 'The phone layout shows a decoded logo');
-check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.getBoundingClientRect().right <= innerWidth)), 'All four quick links are in view');
 await page.click('.hs-hdr__menu');
 check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
 check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
@@ -273,6 +331,32 @@ check(await page.evaluate(() => document.activeElement.classList.contains('hs-hd
 await page.screenshot({ path: `${shots}/phone-bg.png` });
 await page.click('#hs-hdr-lv-bg .hs-hdr__back');
 check(await page.evaluate(() => document.activeElement.getAttribute('data-hs-open')) === 'bg', '«Назад» returns to the first level, focus on the section');
+for (const id of ['decks', 'meta', 'arena', 'guides']) {
+	await page.click(`[data-hs-open="${id}"]`);
+	// The level slides in from the right.
+	check(await reaches(page, level => {
+		const rows = [...document.querySelectorAll(`#hs-hdr-lv-${level} a`)].map(a => a.getBoundingClientRect());
+		return rows.length > 5 && rows.every(r => r.height >= 44 && r.left >= 0 && r.right <= innerWidth);
+	}, id), `Phone «${id}»: every link is easy to tap and in view`);
+	await page.evaluate(() => { window.hsEvents = []; window.plausible = (...args) => window.hsEvents.push(args); });
+	await page.locator(`#hs-hdr-lv-${id} a`).first().evaluate(a => { a.addEventListener('click', e => e.preventDefault(), { once: true }); a.click(); });
+	check(await page.evaluate(() => window.hsEvents.map(e => e[1].props.place).join()) === `panel-${id}`, `Counted: panel-${id}`);
+	await page.waitForTimeout(250);
+	await page.screenshot({ path: `${shots}/phone-${id}.png` });
+	await page.click(`#hs-hdr-lv-${id} .hs-hdr__back`);
+}
+check(await page.evaluate(() => {
+	window.hsEvents = [];
+	const card = document.createElement('div');
+	card.className = 'hs-ad-menu';
+	card.innerHTML = '<a href="/ad-go/1/">ad</a>';
+	card.firstChild.addEventListener('click', e => e.preventDefault());
+	document.querySelector('[data-hs-level="root"]').append(card);
+	card.firstChild.click();
+	card.remove();
+	return window.hsEvents.length === 0;
+}), 'The partner card in the panel is an ad, not a menu link');
+await page.evaluate(() => { delete window.plausible; });
 await page.keyboard.press('Escape');
 check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
 await page.click('.hs-hdr__menu');
@@ -344,10 +428,18 @@ await context.close();
 for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1019, 768, false], [1024, 768, false], [1100, 800, false], [1140, 800, false], [1141, 800, false], [1440, 900, false], [1920, 1080, false]]) {
 	({ context, page } = await open(`${base}/`, w, h, m));
 	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
+	if (m) {
+		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 4 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5)), `All four quick links are in view at ${w}px`);
+	}
 	if (!m) {
-		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the five sections must end before VIP.
+		// The theme boxes the bar at 980px below 1141px: the six sections must end before VIP.
 		check(await page.evaluate(() => {
-			const tools = document.querySelector('#hs-hdr .hs-hdr__tools').getBoundingClientRect();
+			// This WordPress has no reader's cabinet; its button takes room on the live site.
+			const row = document.querySelector('#hs-hdr .hs-hdr__tools');
+			if (!row.querySelector('.hs-hdr__account')) {
+				row.append(Object.assign(document.createElement('a'), { className: 'hs-hdr__tool hs-hdr__account' }));
+			}
+			const tools = row.getBoundingClientRect();
 			const items = [...document.querySelectorAll('#hs-hdr .hs-hdr__sections > li')].map(li => li.getBoundingClientRect());
 			return items.length === 6 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
 		}), `The bar fits in one row before the tools at ${w}px`);

@@ -43,7 +43,8 @@ gets a new address on the edges.
 
 Tile pictures (480×210, ≤30 KB each, listed in `TILE_ARTS`): `heroes` and `timewarp` are the banners of
 `/battleground/heroes/` and `/battleground/timewarp/`; `games` is Blizzard's Battlegrounds launch
-art (the crown); `seasons` is the season 15 art. A new tile is a new file in `tiles/`, one
+art (the crown); `seasons` is the season 15 art; `strategies` (the new header only) is cut from the banner of
+`/battleground/strategies/`. A new tile is a new file in `tiles/`, one
 `TILE_ARTS` row and the classes on the menu item; an unknown name renders no picture.
 
 ## Changing the menu on production

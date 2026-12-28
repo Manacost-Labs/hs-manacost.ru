@@ -5,7 +5,7 @@
 .td-sub-footer-container:has(.hs-footer) .td-pb-row::before,.td-sub-footer-container:has(.hs-footer) .td-pb-row::after{display:none}
 .td-sub-footer-container .td-sub-footer-menu:has(.hs-footer),.td-sub-footer-container:has(.hs-footer) .td-sub-footer-copy{float:none;width:100%;text-align:left;line-height:inherit}
 .td-sub-footer-container:has(.hs-footer) .td-sub-footer-copy{border-top:1px solid rgba(255,255,255,.12);padding-top:16px;font-size:12px;line-height:1.5;color:rgba(255,255,255,.55)}
-.hs-footer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px}
+.hs-footer{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px}
 .hs-footer-col{min-width:0}
 .hs-footer .hs-footer-h{margin:0 0 12px;padding:0;font:600 13px/1.2 Rubik,Roboto,Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#fff}
 .hs-footer .hs-footer-h::after{content:"";display:block;width:28px;height:3px;margin-top:8px;background:#dd8500}
