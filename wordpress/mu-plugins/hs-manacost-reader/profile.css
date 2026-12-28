@@ -106,8 +106,8 @@
 @media (prefers-reduced-motion:reduce){
   .mc-profile .mc-profile__effect i{top:var(--y);bottom:auto;opacity:.7;}
 }
-@media (max-width:1000px){
-  /* The text column ends at 624px whatever the width is. */
+@media (max-width:1018px){
+  /* The theme keeps the page 740px wide up to here; the text column ends at 624px. */
   .mc-profile .mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/86%),rgb(0 0 0/84%) 624px,transparent 820px);}
   .mc-profile .mc-profile__copy{max-width:360px;}
 }
