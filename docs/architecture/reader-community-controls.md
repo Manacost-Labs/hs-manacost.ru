@@ -33,7 +33,7 @@ before enabling a persistent Reader cookie.
    exact tuple after every awaited permission/editorial check immediately before
    the synchronous mutation transaction. Logout, rotation/replacement or expiry
    denies the in-flight mutation. Refresh and verification precede capture.
-3. Reactions are `like`, `thanks`, `fire`, `laugh`, `wow`, `sad`, one per Reader/comment; explicit PUT
+3. Reactions are `like`, `thanks`, `fire`, `laugh`, `wow`, `sad`, `angry`, `dislike`, one per Reader/comment; explicit PUT
    of a reaction or null is idempotent. Public counts and the signed-in reader's
    selection are returned without exposing voter identities. Only published,
    editorially eligible comments accept reactions. Authentication, CSRF, bounded
@@ -45,14 +45,16 @@ before enabling a persistent Reader cookie.
    include issuer; deployment is isolated by the staging-only community guard.
    Bound combined erasure work to 5,000 reaction rows, otherwise return the
    existing `erasure_needs_operator` path before making any changes.
-   Keys are never renamed: `thanks` is the heart. The last three kinds live in
+   Keys are never renamed: `thanks` is the heart. All kinds after the first three live in
    `reader_comment_reactions_more`, because the CHECK of the first table admits three
    and an earlier release must keep working on the same file. Read both through the
    view `reader_comment_reactions_all`; it keeps one vote per Reader even after a
-   rollback has written to the first table. The page accepts an answer with three
-   kinds as well as with six. The scripts from before 2026-12-28 accept only three:
-   a page loaded before that release was complete hides the row under comments, or reports a saved
-   reaction as failed, until it is reloaded.
+   rollback has written to the first table. The other tables hold no list of kinds:
+   `KINDS` in `comment-reactions.js`, the PHP names, the names in `reactions.js` and the
+   strip `emoji.webp` are the whole change for a new one. The page skips kinds it does
+   not know and does without missing ones. Scripts from before `angry` and `dislike`
+   (2026-12-28) are strict: a page loaded before that release was complete hides the
+   row under comments, or reports a saved reaction as failed, until it is reloaded.
    After a rollback the earlier code does not see the newer tables. A reader erased
    by it keeps rows in `reader_comment_reactions_more` and `reader_article_reactions`:
    repeat the erasure after the return.

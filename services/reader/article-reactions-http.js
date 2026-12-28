@@ -34,7 +34,7 @@ export function createReactionLimits({ now = Date.now, capacity = 20_000 } = {})
 
 /** Reactions at the end of an article. A guest may react too; the cookie appears with the first reaction. */
 export function createArticleReactionRoutes({ community, store, profiles, identity, origin, validWrite, json, readCookie,
-  readers = createReactionLimits(), guests = createReactionLimits() }) {
+  readers = createReactionLimits(), guests = createReactionLimits(), days = createReactionLimits() }) {
   const reactions = community?.comments?.articleReactions;
   if (!reactions || !profiles) return async () => null;
   const { editorial } = community;
@@ -46,6 +46,7 @@ export function createArticleReactionRoutes({ community, store, profiles, identi
       // The counts are public. Trouble or delay with the account hides only the reader's own choice.
       const soon = AbortSignal.any([signal, AbortSignal.timeout(OWN_CHOICE_MS)]);
       const late = new Promise((resolve, reject) => soon.addEventListener('abort', () => reject(soon.reason), { once: true }));
+      signal.throwIfAborted();
       const verified = await Promise.race([verifiedWriter(store, identity, id, soon), late]).catch(() => null);
       signal.throwIfAborted();
       const profile = verified && profiles.row(verified.session.userId);
@@ -79,8 +80,8 @@ export function createArticleReactionRoutes({ community, store, profiles, identi
     const response = json(200, { reactions: reactions.set(postId, reaction, who, () => {
       // Whoever drops the cookie each time is still one address.
       if (signedIn) return;
-      // The day comes first: a refused address must not fill the memory and push its own count out of it.
-      guests(`day ${address}`, 300, 24 * HOUR);
+      // The day comes first and has a memory of its own: the names of articles must not push it out.
+      days(address, 300, 24 * HOUR);
       guests(`article ${postId} ${address}`, 60, 24 * HOUR);
     }) });
     if (fresh) response.headers.append('Set-Cookie', `${VISITOR_COOKIE}=${visitor}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`);

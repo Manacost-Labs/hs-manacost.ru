@@ -193,7 +193,7 @@ try {
     await field.waitFor();
     await guest.getByText('Пока нет комментариев.', { exact: true }).waitFor();
     const box = await guest.locator('[data-mc-comments]').boundingBox();
-    assert.ok(box.height <= 200, 'Guest composer fits 200px at ' + width + ': ' + box.height);
+    assert.ok(box.height <= 120, 'An empty guest form fits 120px at ' + width + ': ' + box.height);
     const initial = await field.boundingBox();
     await field.focus();
     assert.ok((await field.boundingBox()).height > initial.height && await login.isHidden());

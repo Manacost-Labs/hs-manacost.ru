@@ -7,7 +7,7 @@ import { guestMark, readerMark } from '../article-reactions.js';
 import { ReaderProfiles } from '../profiles.js';
 
 const issuer = 'https://hearthpulse.net/identity';
-const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 const row = (counts, selected = null) => kinds.map(kind => ({ kind, count: counts[kind] ?? 0, selected: kind === selected }));
 const denied = (fn, code) => assert.throws(fn, error => error instanceof ReaderCommentError && error.code === code);
 function fixture(t) {
@@ -59,6 +59,41 @@ test('the kinds of 2026-12-28 share the one vote with the first three and leave 
   reactions.set('bob', item.id, 'sad');
   f.comments.remove('alice', item.id, { version: 1 });
   assert.deepEqual(stored(), [0, 0, 0]);
+});
+
+test('the tables of the first release lose their list of kinds and keep every vote', t => {
+  const f = fixture(t); const item = f.submit(); const { reactions, articleReactions: votes } = f.comments;
+  reactions.set('bob', item.id, 'wow'); reactions.set('alice', item.id, 'like');
+  votes.set(17, 'fire', [guestMark('a')]); votes.set(18, 'sad', [readerMark(f.alice.id)]);
+  const all = () => ['reader_comment_reactions', 'reader_comment_reactions_more', 'reader_article_reactions'].map(name => f.db.prepare(`SELECT * FROM ${name} ORDER BY 1,2,3`).all());
+  const before = all();
+  // Exactly what PR #913 has created on production.
+  f.db.exec(`DROP VIEW reader_comment_reactions_all;
+    CREATE TABLE m AS SELECT * FROM reader_comment_reactions_more; CREATE TABLE a AS SELECT * FROM reader_article_reactions;
+    DROP TABLE reader_comment_reactions_more; DROP TABLE reader_article_reactions;
+    CREATE TABLE reader_comment_reactions_more (
+      issuer TEXT NOT NULL, comment_id TEXT NOT NULL, profile_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('laugh','wow','sad')), updated_at INTEGER NOT NULL,
+      PRIMARY KEY(issuer,comment_id,profile_id)
+    ); CREATE INDEX reader_reactions_more_owner ON reader_comment_reactions_more(issuer,profile_id,comment_id);
+    CREATE VIEW reader_comment_reactions_all AS
+      SELECT issuer,comment_id,profile_id,kind,updated_at FROM reader_comment_reactions
+      UNION ALL SELECT m.issuer,m.comment_id,m.profile_id,m.kind,m.updated_at FROM reader_comment_reactions_more m
+        WHERE NOT EXISTS (SELECT 1 FROM reader_comment_reactions r
+          WHERE r.issuer=m.issuer AND r.comment_id=m.comment_id AND r.profile_id=m.profile_id);
+    CREATE TABLE reader_article_reactions (
+      issuer TEXT NOT NULL, post_id INTEGER NOT NULL, who TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('like','thanks','fire','laugh','wow','sad')), updated_at INTEGER NOT NULL,
+      PRIMARY KEY(issuer,post_id,who)
+    ); CREATE INDEX reader_article_reactions_owner ON reader_article_reactions(issuer,who);
+    INSERT INTO reader_comment_reactions_more SELECT * FROM m; INSERT INTO reader_article_reactions SELECT * FROM a; DROP TABLE m; DROP TABLE a;`);
+  assert.throws(() => votes.set(17, 'angry', [guestMark('b')]), /CHECK/);
+  for (let start = 0; start < 2; start++) new ReaderComments({ db: f.db, issuer });
+  assert.deepEqual(all(), before);
+  const names = f.db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%reactions%' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(own => own.name);
+  assert.deepEqual(names, ['reader_article_reactions', 'reader_article_reactions_owner', 'reader_comment_reactions', 'reader_comment_reactions_all', 'reader_comment_reactions_more', 'reader_reactions_more_owner', 'reader_reactions_owner']);
+  assert.deepEqual(reactions.set('bob', item.id, 'dislike'), row({ like: 1, dislike: 1 }, 'dislike'));
+  assert.deepEqual(votes.set(17, 'angry', [guestMark('b')]), row({ fire: 1, angry: 1 }, 'angry'));
 });
 
 test('an article keeps one vote per visitor; a reader and their browser are the same visitor', t => {

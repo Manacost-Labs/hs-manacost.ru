@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { fail, isUUID, transaction } from './community-errors.js';
 
-export const KINDS = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+export const KINDS = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 const TABLES = ['reader_comment_reactions', 'reader_comment_reactions_more'];
 const tableOf = kind => TABLES[Number(KINDS.indexOf(kind) > 2)];
 const MAX_ERASURE = 5000;

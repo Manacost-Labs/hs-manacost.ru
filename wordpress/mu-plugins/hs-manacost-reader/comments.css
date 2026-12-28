@@ -81,6 +81,10 @@ html[data-hs-theme="dark"] .mc-comments .mc-comments__role--vip{color:#f2c45a;}
 .mc-comments .mc-comments__reply-context .mc-ui-button{margin-bottom:8px;}
 .mc-comments textarea.mc-ui-control{grid-area:body;min-height:62px;line-height:22px;box-sizing:border-box;max-height:320px;padding:8px 12px;border-color:var(--mc-comments-field-line);field-sizing:content;background:var(--raised,var(--mc-ui-field));color:var(--text,var(--mc-ui-text));transition:border-color 140ms,box-shadow 140ms,opacity 160ms;}
 .mc-comments [data-writing] textarea.mc-ui-control,.mc-comments textarea.mc-ui-control:not(:placeholder-shown){min-height:108px}
+/* Nobody is writing yet: one line. The buttons come with the focus. */
+.mc-comments .mc-comments__composer:not([data-writing],[data-sending],:has(textarea:not(:placeholder-shown),[data-comments-submit]:disabled,.mc-comments__attachment-preview:not([hidden]))) textarea.mc-ui-control{height:44px;min-height:44px;padding-block:10px;overflow:hidden;resize:none;}
+.mc-comments .mc-comments__composer:not([data-writing],[data-sending],:has(textarea:not(:placeholder-shown),[data-comments-submit]:disabled,.mc-comments__attachment-preview:not([hidden])))>:is(.mc-comments__field-meta,.mc-comments__attachment,.mc-comments__composer-footer){display:none;}
+.td-post-content:has(~.mc-comments)>:last-child{margin-bottom:0;}
 .mc-comments textarea.mc-ui-control:hover:not(:disabled):not(:focus){border-color:var(--mc-ui-border);}
 .mc-comments .mc-comments__field-meta{grid-area:meta;display:flex;justify-content:flex-end;align-items:center;min-height:44px;margin-top:10px;}
 .mc-comments .mc-comments__field-meta .mc-ui-help{margin:0;}

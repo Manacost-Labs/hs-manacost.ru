@@ -86,6 +86,7 @@
       let seen = 0;
       for (const value of item.reactions) {
         const button = group.querySelector(`[data-reaction="${value.kind}"]`);
+        if (!button) continue;
         button.disabled = pending;
         button.hidden = !open && !value.count && !value.selected && value.kind !== 'like';
         seen += Number(!button.hidden);

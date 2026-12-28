@@ -10,7 +10,7 @@ import { ReaderProfiles } from '../profiles.js';
 
 const origin = 'https://test.hs-manacost.ru';
 const path = '/reader-api/v1/threads/17/reactions';
-const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 const row = (counts, selected = null) => ({ reactions: kinds.map(kind => ({ kind, count: counts[kind] ?? 0, selected: kind === selected })) });
 function fixture(t) {
   const store = new ReaderStore({ encryptionKey: randomBytes(32) }); t.after(() => store.close());
@@ -145,15 +145,14 @@ test('one address adds a bounded number of guest votes a day over all articles',
 });
 
 test('an address over its daily limit leaves no new names in the memory', async t => {
-  const names = []; const guests = (key, most) => {
-    names.push(key); if (key.startsWith('day')) throw new ReaderCommentError(429, 'reaction_rate_limited');
-  };
+  const names = []; const guests = key => { names.push(key); };
+  const days = () => { throw new ReaderCommentError(429, 'reaction_rate_limited'); };
   const f = fixture(t); const session = { getSession: () => null };
   const route = createArticleReactionRoutes({ community: { comments: f.comments, editorial: f.editorial }, store: session, profiles: {}, identity: f.identity, origin,
-    validWrite: () => false, json: (status, body) => Response.json(body, { status }), readCookie: () => null, guests });
+    validWrite: () => false, json: (status, body) => Response.json(body, { status }), readCookie: () => null, guests, days });
   const request = new Request(origin + path, { method: 'PUT', headers: { origin, 'x-reader-reaction': '1', 'content-type': 'application/json', 'x-real-ip': '192.0.2.1' }, body: '{"reaction":"like"}' });
   assert.equal((await route(request, new URL(request.url), null, AbortSignal.timeout(5000))).status, 429);
-  assert.deepEqual(names, ['write 192.0.2.1', 'day 192.0.2.1']);
+  assert.deepEqual(names, ['write 192.0.2.1']);
 });
 
 test('writes in an hour are bounded for an address and for a session', async t => {

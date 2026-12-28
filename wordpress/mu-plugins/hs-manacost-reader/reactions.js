@@ -1,19 +1,20 @@
 (() => {
   'use strict';
   // Keys never change. «thanks» was a thin heart before the pictures of 2026-12-28.
-  const kinds = Object.freeze([['like', 'Нравится'], ['thanks', 'Обожаю'], ['fire', 'Огонь'], ['laugh', 'Смешно'], ['wow', 'Ого'], ['sad', 'Грустно']]);
+  const kinds = Object.freeze([['like', 'Нравится'], ['thanks', 'Обожаю'], ['fire', 'Огонь'], ['laugh', 'Смешно'], ['wow', 'Ого'], ['sad', 'Грустно'],
+    ['angry', 'Злит'], ['dislike', 'Не нравится']]);
   const labels = new Map(kinds);
-  /** An earlier service answers with the first three kinds. */
+  /** The service may be older or newer than the page: fewer kinds are fine, unknown ones are not shown. */
   const valid = reactions => Array.isArray(reactions) && reactions.length >= 3 && reactions[0]?.kind === 'like'
     && new Set(reactions.map(value => value?.kind)).size === reactions.length
-    && reactions.every(value => labels.has(value?.kind) && Number.isSafeInteger(value.count) && value.count >= 0 && typeof value.selected === 'boolean')
+    && reactions.every(value => typeof value?.kind === 'string' && Number.isSafeInteger(value.count) && value.count >= 0 && typeof value.selected === 'boolean')
     && reactions.filter(value => value.selected).length <= 1;
   /** One vote: the next kind replaces the previous one, null takes it back. */
   const change = (reactions, next) => reactions.map(value => value.kind === next
     ? { ...value, selected: true, count: value.count + Number(!value.selected) }
     : value.selected ? { ...value, selected: false, count: Math.max(0, value.count - 1) } : { ...value });
   const chosen = reactions => reactions.find(value => value.selected)?.kind ?? null;
-  const short = count => count < 1000 ? String(count || '') : `${(Math.floor(count / 100) / 10).toLocaleString('ru')}К`;
+  const short = count => count < 1000 ? String(count || '') : `${(count < 10000 ? Math.floor(count / 100) / 10 : Math.floor(count / 1000)).toLocaleString('ru')}К`;
   /** Patched in place: transitions and keyboard focus survive new counts. */
   function paint(button, value) {
     button.setAttribute('aria-pressed', String(value.selected));
