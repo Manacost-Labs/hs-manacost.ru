@@ -125,6 +125,12 @@ try {
   status = 200; await button(/^Огонь/).click(); await until(async () => (await names())[2] === 'Огонь: 18 *', 'works again');
   assert.equal(await group.getByRole('alert').count(), 0);
 
+  // A service older than the page: a kind it does not know is refused and does not stay pressed.
+  reset(); const six = value => ({ reactions: value.reactions.slice(0, 6) }); state = six(state); hold = true; await page.goto(origin); await until(() => held.length, 'counts are held');
+  await button(/^Злит/).click(); assert.equal((await names())[6], 'Злит: 1 *'); status = 400; hold = false; json(held.pop(), 200, state);
+  await group.getByRole('alert').filter({ hasText: 'Не удалось сохранить' }).waitFor();
+  assert.deepEqual((await names()).slice(5), ['Грустно: 0', 'Злит: 0', 'Не нравится: 0']);
+
   // The session of another tab: the CSRF value is asked again once, never in a circle.
   reset(); await open(); await button(/^Ого:/).click(); await until(() => writes.length === 1, 'guest vote');
   session = 'new-session'; status = request => request.headers['x-reader-csrf'] === session ? 200 : 403;

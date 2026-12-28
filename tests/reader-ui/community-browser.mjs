@@ -32,7 +32,7 @@ const assets = new Map([
   ['/comments.css', ['text/css', readFileSync(`${plugin}/comments.css`)]],
   ['/ui.css', ['text/css', readFileSync(`${plugin}/ui.css`)]],
 ]);
-// The first three kinds alone are the answer of a service older than 2026-12-28. Flows with `kinds.length` 6 follow at the end.
+// The first three kinds alone are the answer of a service older than 2026-12-28. Flows with all kinds follow at the end.
 const allKinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 let kinds = allKinds.slice(0, 3);
 const reactions = (selected = null, counts = [5, 2, 1, 0, 0, 0, 0, 0]) => kinds.map((kind, index) => ({ kind, count: counts[index], selected: kind === selected }));

@@ -38,7 +38,10 @@
   let shown = kinds.map(([kind]) => ({ kind, count: 0, selected: false })); // what the reader sees
   let known = null; // what the service has said
   let loading = null, busy = false, wanted = null;
-  const draw = next => { shown = next; for (const value of next) if (buttons.has(value.kind)) paint(buttons.get(value.kind), value); };
+  const draw = next => {
+    shown = next;
+    for (const [kind, button] of buttons) paint(button, next.find(value => value.kind === kind) ?? { kind, count: 0, selected: false });
+  };
   async function ask(options = {}) {
     const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000), ...options });
     const data = response.ok ? await response.json() : null;

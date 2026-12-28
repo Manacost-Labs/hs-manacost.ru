@@ -101,6 +101,24 @@ test('a slow account keeps the counts waiting a moment, not until the request di
   assert.ok(Date.now() - from < 3000);
 });
 
+test('a request that has already ended does not wait for the account', { timeout: 5000 }, async t => {
+  const f = fixture(t); const user = await f.reader('one'); const id = user.headers.cookie.split('=')[1];
+  f.identity.verify = () => new Promise(() => {}); // does not listen to the signal
+  const route = createArticleReactionRoutes({ community: { comments: f.comments, editorial: f.editorial }, store: f.store, profiles: {}, identity: f.identity, origin,
+    validWrite: () => false, json: (status, body) => Response.json(body, { status }), readCookie: () => null });
+  const alive = setInterval(() => {}, 100); t.after(() => clearInterval(alive));
+  const request = new Request(origin + path);
+  assert.equal((await route(request, new URL(request.url), id, AbortSignal.abort())).status, 503);
+});
+
+test('metrics keep one line for all articles', async t => {
+  const f = fixture(t);
+  for (const post of [17, 18, 19]) await f.call(`/reader-api/v1/threads/${post}/reactions`);
+  const { routes } = await (await f.call('/reader-internal/metrics')).json();
+  assert.equal(routes['/reader-api/v1/threads/:id/reactions'].requests, 3);
+  assert.equal(Object.keys(routes).some(route => /\d{2}/.test(route)), false);
+});
+
 test('a logout while the article is being checked wins over the vote', async t => {
   const f = fixture(t); const user = await f.reader('one');
   const allowed = f.editorial.get; let release;
