@@ -999,7 +999,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 219
+        "line": 248
       },
       {
         "name": "_deck_code",
@@ -1797,14 +1797,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 179
+        "line": 208
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 216
+        "line": 245
       },
       {
         "name": "_hs_deck_archived",
@@ -5208,7 +5208,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 629
+        "line": 636
       },
       {
         "name": "hs_decks_per_page",
@@ -5236,21 +5236,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 569
+        "line": 576
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 605
+        "line": 612
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 796
+        "line": 803
       },
       {
         "name": "hs_decks_per_page",
@@ -10825,14 +10825,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 179
+        "line": 208
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 216
+        "line": 245
       },
       {
         "name": "edit_post",

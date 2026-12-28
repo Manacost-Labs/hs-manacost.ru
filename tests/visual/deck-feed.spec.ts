@@ -31,6 +31,7 @@ test('archetype pagination follows the archive link and updates embedded grids i
     await page.goto(path);
     await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
     await page.addScriptTag({ content: 'window.hsDecks = { ajaxurl: "/fixture-deck-filter/" };' });
+    await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
     await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
     await page.evaluate(() => new Promise<void>(resolve => {
       const { jQuery } = window as Window & { jQuery: (ready: () => void) => void };
@@ -110,7 +111,7 @@ for (const view of ['list', 'cards']) {
             <div class="deck-card">
               ${pictures(rows)}
               <div class="deck-list-row">
-                <ul class="deck-list-cards">${portrait.repeat(rows)}</ul>
+                <ul class="deck-list-cards" data-cells="${rows}">${portrait.repeat(rows)}</ul>
               </div>
             </div>
             <div class="deck-card hs-decks-ad-card">Реклама</div>
@@ -167,6 +168,7 @@ const face = (id: number) => `<a class="deck-list-card-face" href="#card-${id}">
 async function loadDecks(page: Page) {
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
   await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
   await expect(page.locator('#image-modal')).toBeAttached();
 }

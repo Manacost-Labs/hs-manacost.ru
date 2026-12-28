@@ -100,14 +100,43 @@ trait HS_Decks_Embeds {
      */
     private function embed_container($cards, array $args) {
         $open = static fn($view) => '<div class="hs-decks-container-server hs-view-' . $view . ' ' . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>';
-        $grid = '<div class="hs-decks-grid">' . $cards . '</div></div>';
         if (isset($args['view']) && $args['view'] === 'list') {
-            return $open('list') . $grid;
+            return $open('list') . '<div class="hs-decks-grid">' . $cards . '</div></div>';
         }
         // Opened early, the connections do not delay the first picture: one for the address, one for the image.
         return $open('deckview') . self::VIEW_SCRIPT
             . '<link rel="preconnect" href="https://api.decks.hs-manacost.ru" crossorigin><link rel="preconnect" href="https://api.decks.hs-manacost.ru">'
-            . $grid;
+            . $this->picture_preload($args['rows'] ?? array())
+            . '<div class="hs-decks-grid">' . $cards . '</div>' . $this->picture_script() . '</div>';
+    }
+
+    /**
+     * The browser asks for the address of the first picture while it still reads the page, before styles and scripts.
+     * On a wide screen the first row has more decks. hs-deck-picture.js makes the same request and gets this answer.
+     *
+     * @param mixed $rows Embedded decks (see embed_markup).
+     * @return string
+     */
+    private function picture_preload($rows) {
+        $html = '';
+        foreach (array_slice(array_values(array_filter((array) $rows, static fn($row) => !empty($row['code']))), 0, 3) as $index => $row) {
+            $html .= '<link rel="preload" as="fetch" crossorigin="anonymous" referrerpolicy="no-referrer"' . ($index ? ' media="(min-width: 1020px)"' : '')
+                . ' href="' . esc_url('https://api.decks.hs-manacost.ru/render?deck_code=' . rawurlencode(trim((string) $row['code'])) . '&image_style=parchment') . '">';
+        }
+        return $html;
+    }
+
+    /**
+     * The loader printed right after the decks: the first pictures start while the page is still loading its scripts.
+     *
+     * @return string
+     */
+    private function picture_script() {
+        $path = dirname(__DIR__, 2) . '/assets/js/hs-deck-picture.js';
+        $code = is_readable($path) ? (string) file_get_contents($path) : '';
+        // The page prints it once per container. The comments stay in the file.
+        $code = trim((string) preg_replace('#^\s*(?://.*|/\*\*(?s:.*?)\*/)\n#m', '', $code));
+        return $code === '' ? '' : '<script>' . $code . "\nhsDeckPicture.start(document.currentScript.parentNode);</script>";
     }
 
     /**

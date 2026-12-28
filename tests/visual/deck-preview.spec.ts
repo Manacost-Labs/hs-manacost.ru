@@ -30,6 +30,7 @@ async function feed(page: Page, html: string, grid = 'data-server-feed="1"') {
     </div>`);
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
   await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
   await expect(page.getByRole('button', { name: 'Картинки' })).toHaveAttribute('aria-pressed', 'true');
 }
@@ -167,6 +168,7 @@ test('pictures are ready before the reader opens them from another view', async 
     <div class="hs-decks-container-server hs-view-deckview"><div class="hs-decks-grid">${embedded(code)}</div></div>`);
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
   await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
   await expect(page.getByText('Плитки карт')).toBeVisible();
   const loaded = page.locator('.hs-deckview:not(.is-waiting) img');
@@ -196,11 +198,99 @@ test('a long list prepares only the pictures near the screen', async ({ page }) 
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="hs-decks-container-server hs-view-list" data-hs-decks-embed>${rows.join('')}</div>`);
   await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
   await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
   await expect.poll(() => queries.size).toBeGreaterThan(8);
   await page.waitForTimeout(700);
   // 300 px below the screen, not a whole screen.
   expect(queries.size).toBeLessThanOrEqual(Math.ceil((page.viewportSize()!.height + 300) / 90) + 1);
+});
+
+// As HS_Decks_Embeds prints it: the preload, the decks and the loader right after them.
+const container = (value: string) => {
+  const loader = readFileSync('wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js', 'utf8');
+  return `<div class="hs-decks-container-server hs-view-deckview" data-hs-decks-embed>
+    <link rel="preload" as="fetch" crossorigin="anonymous" referrerpolicy="no-referrer" href="${origin}/render?deck_code=${encodeURIComponent(value)}&#038;image_style=parchment">
+    <div class="hs-decks-grid">${embedded(value)}</div>
+    <script>${loader}\nhsDeckPicture.start(document.currentScript.parentNode);</script></div>`;
+};
+
+test('the first picture does not wait for the other scripts and is asked for once', async ({ page }) => {
+  const queries: string[] = [], priorities: string[] = [];
+  await page.route(origin + '/render**', route => {
+    queries.push(route.request().url());
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=60' }, json: {
+      success: true, image_path: '/static/generated/full.jpg', preview_image_path: '/static/generated/small.webp',
+    } });
+  });
+  await page.route(origin + '/static/generated/**', route =>
+    route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  // jQuery never comes: the deck script of the page cannot start.
+  await page.route('https://decks.test/late.js', () => {});
+  await page.route('https://decks.test/', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+    <script defer src="/late.js"></script>${container('AAECAQcAAA+A')}` }));
+  await page.goto('https://decks.test/', { waitUntil: 'commit' });
+  const image = page.locator('.hs-deckview:not(.is-waiting) img');
+  await expect(image).toBeVisible();
+  priorities.push(await image.evaluate((img: HTMLImageElement) => img.fetchPriority));
+  expect(priorities).toEqual(['high']);
+  expect(queries).toEqual([origin + '/render?deck_code=AAECAQcAAA%2BA&image_style=parchment']);
+});
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`a click moves the mark and shows the view softly, motion ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.route(origin + '/**', route => route.fulfill({ status: 503, body: '' }));
+    await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+      <div class="hs-decks-view-switch"><button class="hs-view-btn" data-view="deckview" aria-pressed="true">Картинки</button>
+        <button class="hs-view-btn" data-view="cards" aria-pressed="false">Плитки</button></div>
+      <div class="hs-decks-container-server hs-view-deckview"><div class="hs-decks-grid">${embedded(code)}</div></div>`);
+    await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+    await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+    await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
+    await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
+    const moving = await page.getByRole('button', { name: 'Плитки' }).evaluate(button => {
+      (button as HTMLButtonElement).click();
+      const names = (element: Element) => document.getAnimations().filter(({ effect }) => (effect as KeyframeEffect).target === element);
+      const mark = names(button).find(({ effect }) => (effect as KeyframeEffect).pseudoElement === '::before');
+      if (mark) { mark.pause(); mark.currentTime = 0; }
+      return {
+        mark: getComputedStyle(button, '::before').transform,
+        tiles: names(document.querySelector('.deck-image--cards')!).map(animation => (animation as CSSAnimation).animationName),
+      };
+    });
+    if (motion === 'reduce') expect(moving).toEqual({ mark: 'none', tiles: [] });
+    else {
+      // It starts from the place of the previous button, on the left.
+      expect(Number(moving.mark.split(',')[4])).toBeLessThan(-20);
+      expect(moving.tiles).toEqual(['hs-deck-appear']);
+    }
+    await expect(page.locator('.is-switching')).toHaveCount(0);
+    await expect(page.getByText('Плитки карт')).toBeVisible();
+  });
+}
+
+test('tiles start with the results and the copy button, and a narrow card puts them in two lines', async ({ page }) => {
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="hs-decks-container-server hs-view-cards" data-hs-decks-embed><div class="hs-decks-grid" style="display:block">
+      <div class="deck-card deck-card--embed"><div class="deck-header"><h3 class="deck-title">Воин с пушками</h3></div>
+        <div class="deck-image deck-image--cards">Плитки карт</div>
+        <div class="deck-code-field"><button class="copy-code-btn" data-code="${code}">Скопировать код</button></div>
+        <div class="deck-stats"><div class="deck-stats-row"><div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">27 554</span><span class="deck-stat-label">Игр</span></div>
+          <div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-good">100,0%</span><span class="deck-stat-label">Винрейт</span></div></div></div>
+      </div></div></div>`);
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  const box = async (name: string) => (await page.locator(name).boundingBox())!;
+  for (const [width, beside] of [[400, true], [250, false]] as const) {
+    await page.locator('.deck-card').evaluate((card, value) => { (card as HTMLElement).style.width = value + 'px'; }, width);
+    const [title, winrate, games, copy, tiles] = [await box('.deck-title'), await box('.deck-stat-winrate-main'),
+      await box('.deck-stat-games'), await box('.copy-code-btn'), await box('.deck-image--cards')];
+    expect(title.y + title.height).toBeLessThanOrEqual(winrate.y);
+    expect(winrate.x + winrate.width).toBeLessThanOrEqual(games.x);
+    if (beside) expect(games.x + games.width).toBeLessThanOrEqual(copy.x);
+    else expect(games.y + games.height).toBeLessThanOrEqual(copy.y);
+    expect(copy.y + copy.height).toBeLessThanOrEqual(tiles.y);
+  }
 });
 
 test.describe('without scripts', () => {

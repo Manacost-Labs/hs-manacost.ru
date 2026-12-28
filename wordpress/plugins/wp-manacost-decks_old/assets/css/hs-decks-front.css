@@ -2036,6 +2036,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
+    isolation: isolate;
     gap: 2px;
     padding: 3px;
     border: 1px solid var(--hs-filter-border);
@@ -2069,6 +2070,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     }
 }
 :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
+    position: relative;
     display: inline-flex;
     flex: 1 1 auto;
     align-items: center;
@@ -2085,15 +2087,24 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     white-space: normal;
     overflow-wrap: anywhere;
     cursor: pointer;
-    transition: background-color var(--hs-motion-control) var(--hs-motion-ease);
+    transition: background-color var(--hs-motion-control) var(--hs-motion-ease), color var(--hs-motion-control) var(--hs-motion-ease);
 }
 :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="false"]:hover {
     background: color-mix(in srgb, currentColor 8%, transparent);
 }
 :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"] {
-    background: var(--hs-filter-current, var(--hs-feed-navy));
     color: #fff;
+}
+/* The mark lies under the labels of all buttons: hs-decks-front.js slides it from the previous one. */
+:is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 4px;
+    background: var(--hs-filter-current, var(--hs-feed-navy));
     box-shadow: inset 0 -3px var(--hs-filter-accent);
+    transform-origin: 0 50%;
 }
 :is(#hs-card-library, #hs-archetypes, body) :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn:focus-visible {
     outline: 2px solid currentColor;
@@ -2110,6 +2121,11 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
         width: 100%;
     }
 }
+/* Three labels in one line on the narrowest phones. */
+@media (max-width: 359px) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn svg { display: none; }
+    .deck-card .deck-list-row .deck-list-curve { width: 48px; }
+}
 @media (prefers-reduced-motion: reduce) {
     :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
         transition: none;
@@ -2117,9 +2133,11 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 }
 @media (forced-colors: active) {
     :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"] {
-        background: Highlight;
         color: HighlightText;
         text-decoration: underline;
+    }
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"]::before {
+        background: Highlight;
     }
 }
 .hs-decks-container-server.hs-view-list .hs-decks-grid {
@@ -2128,6 +2146,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 }
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card:not(.hs-decks-ad-card) {
     padding: 0;
+    container: deck-row / inline-size;
 }
 /* Промо-карточка портретная (900×1031): в «Списке» она остаётся размером с карточку
    сетки, а не растягивается на всю строку и весь экран. */
@@ -2173,12 +2192,14 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     min-width: 0;
 }
 .deck-card .deck-list-title {
+    display: -webkit-box;
     overflow: hidden;
     color: var(--mc-card-ink);
     font: 700 16px/1.25 var(--mc-card-title-font);
     text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
 }
 .deck-card a.deck-list-title:hover {
     text-decoration: underline;
@@ -2219,13 +2240,13 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     font: 700 18px/1.2 var(--mc-card-title-font);
     font-variant-numeric: tabular-nums;
 }
-.deck-card .deck-list-stat dd.winrate-good {
+:is(#hs-card-library, #hs-archetypes, body) .deck-card .deck-list-stat dd.winrate-good {
     color: var(--mc-card-like);
 }
-.deck-card .deck-list-stat dd.winrate-medium {
+:is(#hs-card-library, #hs-archetypes, body) .deck-card .deck-list-stat dd.winrate-medium {
     color: var(--mc-card-gold-dark);
 }
-.deck-card .deck-list-stat dd.winrate-low {
+:is(#hs-card-library, #hs-archetypes, body) .deck-card .deck-list-stat dd.winrate-low {
     color: var(--mc-card-dislike);
 }
 .deck-card .deck-list-stat--streamer dd {
@@ -2410,34 +2431,67 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     border-radius: 2px 2px 0 0;
     background: var(--mc-card-blue);
 }
+/* Beside a sidebar the name, numbers and button still share one line. */
+@container deck-row (min-width: 560px) and (max-width: 800px) {
+    .deck-card .deck-list-main { gap: 10px 14px; }
+    .deck-card .deck-list-name { flex-basis: 110px; }
+    .deck-card .deck-list-stats {
+        flex: 2 1 220px;
+        flex-wrap: nowrap;
+        gap: 6px 16px;
+    }
+    /* Only results: the free place goes to the name. */
+    .deck-card .deck-list-stats:not(:has(.deck-list-stat--date)) { flex: 0 1 150px; }
+    .deck-card .deck-list-stat { min-width: max-content; }
+    .deck-card .deck-list-stat--date { min-width: 0; }
+    .deck-card .deck-list-stat--date dd {
+        line-height: 1.35;
+        white-space: normal;
+    }
+}
+/* On a phone the whole deck is in view: the curve stands by the name, the portraits fill even rows. */
 @media (max-width: 768px) {
     :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card .deck-list-row {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "main" "cards" "curve";
-        padding: 12px 14px 14px;
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        grid-template-areas: "class name curve" "stats stats stats" "copy copy copy" "cards cards cards";
+        align-items: center;
+        gap: 10px 12px;
+        padding: 12px 14px 16px;
     }
+    .deck-card .deck-list-main { display: contents; }
+    .deck-card .deck-list-class { grid-area: class; }
+    .deck-card .deck-list-name { grid-area: name; }
     .deck-card .deck-list-stats {
-        gap: 6px 20px;
+        grid-area: stats;
+        gap: 6px 18px;
     }
+    .deck-card .deck-list-stats:empty { display: none; }
+    .deck-card .deck-list-stat { min-width: 0; }
     .deck-card .deck-list-row .copy-code-btn {
+        grid-area: copy;
         width: 100%;
         margin: 0;
     }
     .deck-card .deck-list-cards {
-        flex-wrap: nowrap;
-        margin: 0 -14px;
-        padding: 4px 14px 6px;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scrollbar-width: none;
+        --deck-list-size: 36px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, var(--deck-list-size));
+        justify-content: space-between;
+        gap: 8px 6px;
+        /* The badges hang over the portraits: keep them inside the paint containment of the feed. */
+        padding: 0 5px 4px 0;
     }
-    .deck-card .deck-list-cards::-webkit-scrollbar {
-        display: none;
+    /* The cards of a sideboard follow their owner as cells of their own, in a dashed ring. */
+    .deck-card :is(.deck-list-card--owner, .deck-list-sideboard) { display: contents; }
+    .deck-card .deck-list-sideboard-label { display: none; }
+    .deck-card .deck-list-sideboard .deck-list-card-face {
+        place-self: center;
+        outline: 1px dashed rgba(180, 76, 120, 0.7);
+        outline-offset: 2px;
     }
     .deck-card .deck-list-curve {
-        justify-self: start;
-        width: 96px;
-        height: 24px;
+        width: 60px;
+        height: 32px;
         padding-left: 0;
         border-left: 0;
     }
@@ -2591,10 +2645,12 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 
 /* Only the inner lists have a predictable height. Keep focus rings outside paint containment. */
 @media screen and (max-width: 767px) and (pointer: coarse) {
-    @supports (contain-intrinsic-block-size: auto 1px) {
-        .hs-decks-feed .hs-view-list > [data-server-feed] > .deck-card > .deck-list-row > .deck-list-cards:not(:focus-within) {
+    @supports (contain-intrinsic-block-size: auto calc(round(up, attr(data-cells type(<integer>)) / 2, 1) * 1px)) {
+        .hs-decks-feed .hs-view-list > [data-server-feed] > .deck-card > .deck-list-row > .deck-list-cards[data-cells]:not(:focus-within) {
             content-visibility: auto;
-            contain-intrinsic-block-size: auto var(--deck-list-size);
+            /* Cells of 36px with 6px between them, 33px of padding around; rows are 8px apart. */
+            --deck-list-rows: round(up, attr(data-cells type(<integer>)) / round(down, (100cqi - 27px) / 42px), 1);
+            contain-intrinsic-block-size: auto calc(var(--deck-list-rows) * 44px - 8px);
         }
     }
     /* Leave the first deck uncontained to preserve text rendering at the top of the feed.
@@ -2629,10 +2685,12 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     height: 100%;
     object-fit: contain;
 }
-/* Also when the reader opens the view: display starts the animation again. */
-:is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img { animation: hs-deck-picture 0.18s ease-out; }
-@keyframes hs-deck-picture {
-    from { opacity: 0.2; }
+/* A picture appears softly when it arrives and, since display starts the animation again, when its view opens. */
+:is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img { animation: hs-deck-appear 0.24s cubic-bezier(.2, .7, .2, 1); }
+/* The tiles and rows do the same only after a click on the switch. The decks near it are enough. */
+.is-switching .deck-card:nth-child(-n+6) > :is(.deck-image--cards, .deck-list-row) { animation: hs-deck-appear 0.24s cubic-bezier(.2, .7, .2, 1); }
+@keyframes hs-deck-appear {
+    from { opacity: 0; transform: translateY(8px); }
 }
 /* The empty parchment has three rows of cards, as the picture that is coming. */
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview.is-waiting {
@@ -2662,16 +2720,84 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 @media (prefers-reduced-motion: reduce) {
     :is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img,
-    .hs-deckview.is-waiting::before { animation: none; }
+    .hs-deckview.is-waiting::before,
+    .is-switching .deck-card > :is(.deck-image--cards, .deck-list-row) { animation: none; }
 }
 
-/* Embedded decks of one row end together: the copy buttons and results line up under tiles of any length. */
+/* Embedded decks of one row end together: the copy buttons and results line up. */
 [data-hs-decks-embed]:not(.hs-view-list) > .hs-decks-grid { align-items: stretch; }
-[data-hs-decks-embed].hs-view-cards .deck-card--embed {
-    display: flex;
-    flex-direction: column;
+
+/* Tiles follow the order of the list rows: name, results with the copy button, then the cards. So decks of any
+   length start level, nothing hangs below a short one, and the code is at hand without scrolling past the cards. */
+.hs-decks-container-server.hs-view-cards > .hs-decks-grid > .deck-card:not(.deck-shortcode, .hs-decks-ad-card, #hs-none) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: none;
+    max-height: none;
+    align-content: start;
+    column-gap: 12px;
+    & > * { grid-column: 1 / -1; }
+    & > .deck-header { order: -4; }
+    & > .deck-stats {
+        order: -3;
+        grid-column: 1;
+        align-self: center;
+        margin: 8px 0 0;
+        padding: 0;
+        border: 0;
+        .deck-stats-row {
+            display: flex;
+            gap: 0 clamp(10px, 4vw, 18px);
+        }
+        .deck-stat-item {
+            align-items: flex-start;
+            padding: 0;
+            border: 0;
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+        /* The same order and look as in the list rows. */
+        .deck-stat-games { order: 1; }
+        .deck-stat-games .deck-stat-value { color: var(--mc-card-ink); }
+        .deck-stat-value { font-size: 18px; }
+        .deck-stat-label {
+            order: -1;
+            margin: 0;
+            font: 600 11px/1.2 var(--mc-card-body-font);
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+    }
+    & > :is(.deck-code-field, .deck-actions) {
+        order: -2;
+        grid-column: 1 / -1;
+        margin-top: 8px;
+        padding: 0;
+    }
+    &:has(> .deck-stats) > :is(.deck-code-field, .deck-actions) { grid-column: 2; }
+    & > .deck-archetype-link { order: -1; }
+    & > .deck-image {
+        margin-top: 10px;
+        padding-block: 0;
+        border: 0;
+    }
 }
-[data-hs-decks-embed].hs-view-cards .deck-card--embed .deck-code-field { margin-top: auto; padding-top: 8px; }
+/* A narrow card of an embedded grid has no place for the button beside the results. */
+[data-hs-decks-embed].hs-view-cards > .hs-decks-grid > .deck-card--embed { container: deck-tile / inline-size; }
+@container deck-tile (max-width: 310px) {
+    .hs-decks-container-server.hs-view-cards > .hs-decks-grid > .deck-card:not(.deck-shortcode, .hs-decks-ad-card, #hs-none):has(> .deck-stats) > :is(.deck-stats, .deck-code-field) { grid-column: 1 / -1; }
+}
+/* Decks of one feed row share the tracks, so results and cards start on the same line. */
+@supports (grid-template-rows: subgrid) {
+    @media (min-width: 540px) {
+        .hs-decks-container-server.hs-view-cards > .hs-decks-grid[data-server-feed] > .deck-card:not(.deck-shortcode, .hs-decks-ad-card, #hs-none) {
+            grid-template-rows: subgrid;
+            & > :is(.deck-stats, .deck-actions) { grid-row: 2; }
+            & > .deck-archetype-link { grid-row: 3; }
+            & > .deck-image { grid-row: 4 / 6; }
+        }
+    }
+}
 .deck-image--cards .hs-arch-tiles > li.hs-card-tooltip {
     display: block !important;
     min-width: 0;
