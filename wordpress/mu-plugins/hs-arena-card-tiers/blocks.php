@@ -50,7 +50,7 @@ final class HS_Arena_Card_Tiers_Blocks {
 			. self::select( 'sort', 'Сортировка', HS_Arena_Card_Tiers_Render::SORTS, $state['sort'], true )
 			. '<input type="hidden" name="order" value="' . esc_attr( $state['order'] ) . '" data-order>'
 			. '</div><div class="hs-ctl-filters__row">'
-			. '<fieldset class="hs-ctl-seg hs-ctl-seg--tier" data-field="tier"><legend>Тир</legend>' . $tiers . '</fieldset>'
+			. '<fieldset class="hs-ctl-seg" data-field="tier"><legend>Тир</legend>' . $tiers . '</fieldset>'
 			. '<fieldset class="hs-ctl-seg" data-field="cost"><legend>Мана</legend>' . $costs . '</fieldset>'
 			. $scope
 			. '</div><div class="hs-ctl-filters__foot">'

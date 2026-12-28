@@ -63,7 +63,7 @@ final class HS_Arena_Hub {
 		$patch = HS_Arena_Class_Tiers_Render::released( $stored['patches'] )[0] ?? null;
 		$facts = HS_Arena_Class_Tiers_Render::facts( $stored['classes'], $stored['fetched_at'], $patch );
 		$trail = array( array( 'Главная', home_url( '/' ) ), array( 'Арена', home_url( '/arena/' ) ) );
-		return HS_Section_Masthead::tier_list_head( 'Арена Hearthstone', $trail, HS_Section_Masthead::arena_art(), $facts, 350 )
+		return HS_Section_Masthead::tier_list_head( 'Арена Hearthstone', $trail, HS_Section_Masthead::arena_art(), $facts, 233 )
 			. '<div class="td-main-content-wrap td-container-wrap"><main class="td-container" id="mc-arena">' . $body . '</main></div>';
 	}
 

@@ -341,7 +341,7 @@ $html = HS_Arena_Class_Tiers_Render::page($kept);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
 check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && strpos($html, 'hs-tool-head') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/arena/">Арена</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span></nav>'), 'Crumbs through the Arena overview');
-check(str_contains($html, 'обновлено <time datetime="2026-12-05T21:30:00+00:00">'), 'Collection time in Moscow time with a genitive month');
+check(str_contains($html, 'обновлено <time datetime="2026-12-05T21:30:00+00:00">6 December, 00:30</time>'), 'Collection time in Moscow time with a genitive month');
 check(str_contains($html, '<li>6' . "\u{00A0}" . '614 забегов за сутки</li>'), 'Runs of the day with a no-break thousands space');
 check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч 37.2 от 28 ноября</a>'), 'Latest patch links to our article');
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');

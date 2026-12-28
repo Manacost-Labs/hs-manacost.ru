@@ -502,8 +502,6 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	cursor: pointer;
 }
 
-/* The whole box is the link. */
-
 /* ---------- Card preview ---------- */
 
 #hs-arena-legendaries .hs-alg-preview {

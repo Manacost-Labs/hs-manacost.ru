@@ -687,6 +687,18 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	color: inherit;
 }
 
+/* A focus ring drawn on navy is gold: the blue one of the light theme is lost there. */
+:is(#hs-bg-heroes, #hs-bg-timewarp) table thead th button:focus-visible,
+#hs-arena-class-tiers .hs-act-table thead th button:focus-visible {
+	outline-color: #ffce68;
+}
+#hs-archetypes :is(.hs-arch-switch, .hs-arch-classes) li > a[aria-current]:focus-visible,
+#hs-card-library .hscl-icons ul li a[aria-current]:focus-visible,
+#hs-matchups :is(.mu-pages, [data-hs-swap-nav] li) > a[aria-current]:focus-visible {
+	outline-color: #ffce68;
+	outline-offset: -3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root { --hs-motion-control: 0s; }
 	#hs-card-library .hscl-icons a img,
