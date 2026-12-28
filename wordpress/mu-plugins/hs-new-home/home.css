@@ -606,7 +606,7 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	border-radius: 12px;
 	/* The hero of the deck's class stands on the right and fades into the card before the title. */
 	background:
-		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 78%) 66%, rgb(0 24 44 / 18%) 94%),
+		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 78%) var(--hsh-dim, 66%), rgb(0 24 44 / 18%) 94%),
 		linear-gradient(0deg, rgb(0 20 39 / 88%), transparent 60%),
 		var(--hsh-art, none) 100% 12% / max(72%, 280px) auto no-repeat #00182c;
 	color: #fff;
@@ -1517,6 +1517,17 @@ html:has(.hsh-dialog[open]) {
 }
 
 /* Tablets. */
+/* Three narrow columns: the title takes most of the deck card, so the dark part goes under all of it. */
+@media (min-width: 1019px) and (max-width: 1199px) {
+	.hs-home .hsh-daily {
+		--hsh-dim: 84%;
+	}
+
+	.hs-home .hsh-daily__deck strong {
+		max-width: 236px;
+	}
+}
+
 @media (min-width: 768px) and (max-width: 1018px) {
 	.hs-home {
 		--hsh-gap: 20px;
