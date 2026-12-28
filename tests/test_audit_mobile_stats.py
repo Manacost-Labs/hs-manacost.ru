@@ -32,18 +32,20 @@ class MobileStatsTest(unittest.TestCase):
         markup = render("meta", "echo $html;")
         self.assertIn("Доля от ", markup)
         self.assertIn("Игр от 100", markup)
-        self.assertIn("Сортировка · Популярность ↓", markup)
-        choices = markup.split('class="hm-sort">')[1].split('</details>')[0]
-        self.assertEqual(choices.count('<a '), 7)
-        self.assertIn('Популярность ↑', choices)
+        choices = markup.split('<select name="sort"')[1].split('</select>')[0]
+        self.assertEqual(choices.count('<option '), 7)
+        self.assertIn('value="popularity" selected>Популярность<', choices)
 
     def test_matchup_direction(self):
         markup = render("matchups", "echo $html;")
-        self.assertIn("Ваш винрейт против соперника", markup)
+        self.assertIn("Винрейт архетипа в строке против соперника в столбце", markup)
+        self.assertRegex(markup, r'<ol aria-label="Винрейт по матчапам, \d+ соперник')
         self.assertIn("Прочерк означает отсутствие данных", markup)
 
     def test_archetype_rows(self):
         markup = render("archetypes", "echo $html;")
-        self.assertGreater(markup.count('data-search="'), 0)
-        self.assertEqual(markup.count('data-search="'),
-                         markup.count('class="hs-arch-metrics" aria-expanded="false"'))
+        rows = markup.count('data-search="')
+        self.assertGreater(rows, 0)
+        # Phones read the numbers in the row itself, nothing is folded behind a button.
+        self.assertGreaterEqual(markup.count('class="hs-arch-table__num '), rows)
+        self.assertNotIn('aria-expanded="false" aria-label="Показатели', markup)

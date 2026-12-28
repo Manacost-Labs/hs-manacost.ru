@@ -169,20 +169,26 @@ abstract class HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Square art thumbnail of an archetype with its class crest; the crest alone without stored art.
+	 * Square art thumbnail of an archetype with its class crest. Without stored art it shows the hero of the
+	 * class; the crest stays alone only when the class is unknown too.
 	 *
 	 * @param string $format    Public format value.
 	 * @param string $slug      Archetype slug.
 	 * @param string $class_key Class key or ''.
 	 * @param bool   $eager     Above the fold: no lazy loading.
+	 * @param int    $size      Frame size: 44 in rows, larger in tiles. The page sets the same value in --hs-thumb.
 	 */
-	public static function thumb( string $format, string $slug, string $class_key, bool $eager = false ): string {
+	public static function thumb( string $format, string $slug, string $class_key, bool $eager = false, int $size = 44 ): string {
 		$art = HS_Archetypes_Assets::art( $format, $slug );
-		if ( null === $art ) {
-			return '<span class="hs-arch-thumb hs-arch-thumb--crest">' . self::crest( $class_key, 40 ) . '</span>';
+		if ( null === $art && '' === $class_key ) {
+			return '<span class="hs-arch-thumb hs-arch-thumb--crest">' . self::crest( '', 40 ) . '</span>';
 		}
-		$img = '<img src="' . esc_url( $art['webp'][128] ) . '" width="44" height="44" alt=""' . ( $eager ? '' : ' loading="lazy"' ) . ' decoding="async">';
-		return '<span class="hs-arch-thumb"><picture>' . ( isset( $art['avif'][128] ) ? '<source type="image/avif" srcset="' . esc_url( $art['avif'][128] ) . '">' : '' ) . $img . '</picture>'
+		$set    = static fn( array $files ): string => esc_url( $files[128] ) . ( $size > 44 && isset( $files[256] ) ? ' 1x, ' . esc_url( $files[256] ) . ' 2x' : '' );
+		$webp   = $art['webp'] ?? array( 128 => self::category_base() . 'art/card-' . $class_key . '.webp' );
+		$source = isset( $art['avif'][128] ) ? '<source type="image/avif" srcset="' . $set( $art['avif'] ) . '">' : '';
+		$dense  = $size > 44 && isset( $webp[256] ) ? ' srcset="' . $set( $webp ) . '"' : '';
+		$img    = '<img src="' . esc_url( $webp[128] ) . '"' . $dense . ' width="' . $size . '" height="' . $size . '" alt=""' . ( $eager ? '' : ' loading="lazy"' ) . ' decoding="async">';
+		return '<span class="hs-arch-thumb"><picture>' . $source . $img . '</picture>'
 			. ( '' !== $class_key ? '<img class="hs-arch-thumb__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="20" height="20" alt="" loading="lazy" decoding="async">' : '' ) . '</span>';
 	}
 

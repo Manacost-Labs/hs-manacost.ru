@@ -147,6 +147,17 @@ function wp_mkdir_p($dir) { return true; }
 function set_url_scheme($url) { return $url; }
 // The deck feed's card database knows the mana costs the card dictionary lacks.
 add_filter('hs_decks_card_mana', static fn($map) => $map + [999999 => 7]);
+/** Records every resize; $GLOBALS['broken_art'] names a file the editor cannot read. */
+final class Fixture_Image_Editor {
+    private int $width = 0;
+    public function set_quality($quality) { return true; }
+    public function resize($width, $height, $crop) { $this->width = $width; return true; }
+    public function save($file, $mime) { $GLOBALS['resized'][] = [basename($file), $this->width, $mime]; return ['path' => $file]; }
+}
+function wp_get_image_editor($path) {
+    $GLOBALS['tried_on_disk'] = ($GLOBALS['tried_on_disk'] ?? true) && isset($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][explode('-', basename($path))[0]]['tried']);
+    return basename($path) === ($GLOBALS['broken_art'] ?? '') ? new WP_Error('invalid_image') : new Fixture_Image_Editor();
+}
 function wp_safe_remote_get($url, $args = []) { $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
 function wp_remote_retrieve_body($response) { return ''; }
 function wp_remote_retrieve_response_code($response) { return 0; }
@@ -360,10 +371,16 @@ HS_Archetypes_Data::save_cards([
     3 => ['BE_784', "И'Шарадж, Гроза Титанов", 9, 'legendary'], 4 => ['AA_005', 'Охотник', 1, 'common'],
 ]);
 $bare = ['formats' => [
-    'standard' => ['items' => ['dragon' => ['name' => 'Без сборок'], 'y-shaarj' => ['name' => "И'Шарадж Охотник"], 'control' => ['name' => 'Контроль Воин']]],
+    'standard' => ['items' => ['dragon' => ['name' => 'Без сборок'], 'y-shaarj' => ['name' => "И'Шарадж Охотник"], 'control' => ['name' => 'Контроль Воин'], 'xl-dragon' => ['name' => 'Большая колода']]],
     'wild' => ['items' => ['dragon' => ['name' => 'Без сборок', 'decks' => [['cards' => [[1, 1]]]]]]],
 ]];
-check(HS_Archetypes_Assets::signatures($bare) === ['standard:dragon' => 'EX_001', 'standard:y-shaarj' => 'BE_784', 'wild:dragon' => 'EX_001'], 'An archetype without cards borrows art only from its other format or its own name');
+check(HS_Archetypes_Assets::signatures($bare) === ['standard:dragon' => 'EX_001', 'standard:xl-dragon' => 'EX_001', 'standard:y-shaarj' => 'BE_784', 'wild:dragon' => 'EX_001'], 'An archetype without cards borrows art only from its other format, the deck it varies or its own name');
+// The catalogue has no builds of it, the feed of the site does.
+add_filter('hs_morph_archetype_cards', static fn($lists, $format, $name) => $GLOBALS['feed_builds'][$format . ':' . $name] ?? $lists);
+$GLOBALS['feed_builds'] = ['standard:Control Warrior' => [[[4, 2], [2, 1]]]];
+$bare['formats']['standard']['items']['control']['en'] = 'Control Warrior';
+check('BE_004' === (HS_Archetypes_Assets::signatures($bare)['standard:control'] ?? null), 'An archetype without catalogue builds takes art from the decks of the feed');
+unset($GLOBALS['feed_builds']);
 HS_Archetypes_Data::save_cards($original_cards);
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
 // Only C'Thun Druid has matching mulligan statistics. The rest depend on the card import.
@@ -614,6 +631,31 @@ $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$signature] = ['a
 $art_urls = HS_Archetypes_Assets::art('standard', 'c-thun-druid');
 check('https://fixture.invalid/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
 check(isset($options[HS_Archetypes_Assets::ART_OPTION]['sig']['wild:boarlock']) && null === HS_Archetypes_Assets::art('wild', 'boarlock') && null === HS_Archetypes_Assets::art('standard', 'no-such-deck'), 'An archetype without a stored file has no art');
+// Files stored before the tiles get the middle width from their own large copy, without a download; a broken one is left alone.
+$tile_before = $options[HS_Archetypes_Assets::ART_OPTION];
+check(!isset($art_urls['webp'][256]), 'No address of a width that is not on the disk');
+$others = array_slice(array_values(array_diff(array_unique($tile_before['sig']), [$signature])), 0, 2);
+foreach ($others as $id) $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$id] = ['at' => 1765700000, 'avif' => false];
+$GLOBALS['broken_art'] = $others[1] . '-512.webp';
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+$asked = count($GLOBALS['downloads']);
+$tile_run = HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
+$tiles = $options[HS_Archetypes_Assets::ART_OPTION]['files'];
+check($tiles[$signature]['tile'] && !isset($tiles[$signature]['tried']) && $tiles[$others[0]]['tile'] && !isset($tiles[$others[1]]['tile']) && time() - $tiles[$others[1]]['tried'] < 60, 'Every stored file is tried once');
+check($GLOBALS['tried_on_disk'] === true, 'An attempt is stored before the file is decoded');
+check([] === array_diff(['/archetypes/', '/archetypes/wild/'], $tile_run['paths']), 'The lists are cleared once no file is left without a tile');
+check([[$signature . '-256.webp', 256, 'image/webp'], [$signature . '-256.avif', 256, 'image/avif'], [$others[0] . '-256.webp', 256, 'image/webp']] === $GLOBALS['resized'], 'Only the formats the file has');
+check(!in_array('https://art.hearthstonejson.com/v1/512x/' . $signature . '.jpg', array_slice($GLOBALS['downloads'], $asked), true), 'No second download');
+check(str_contains(HS_Archetypes_Assets::art('standard', 'c-thun-druid')['webp'][256], $signature . '-256.webp?ver=1765700000'), 'Tiles are addressed once they exist');
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
+check(3 === count($GLOBALS['resized']), 'Neither made nor broken tiles are made again');
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tried'] = time() - DAY_IN_SECONDS - 1;
+unset($GLOBALS['broken_art']);
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
+check($options[HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tile'] === true, 'A failed file is tried again after a day');
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $tile_before;
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $page = page('/archetypes/c-thun-druid/');
 check(str_contains($page, '<picture id="hs-archetypes-art"'), 'Only the signature gets a cropped masthead frame');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');

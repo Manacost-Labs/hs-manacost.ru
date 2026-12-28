@@ -1,127 +1,88 @@
+/* The shared panel and portraits stand above; only the matrix and its phone list live here. */
 #hs-matchups {
 	--ink: #072035;
 	--sub: #42586b;
 	--paper: #fff;
 	--line: #d7dfe5;
 	--gold: #e2ac40;
-	--rule: #0b3a52;
-	--focus: #136098;
 	--cross: #ffe3a2;
 	--green: 0, 153, 94;
 	--red: 225, 70, 53;
+	margin: 16px 0 40px;
 	color: var(--ink);
-	font: 14px/1.35 Roboto, sans-serif;
+	font: 14px/1.35 Roboto, Arial, sans-serif;
 	font-variant-numeric: tabular-nums;
-	padding: 22px 0 42px;
 }
 html[data-hs-theme="dark"] #hs-matchups {
 	--ink: #f4f6fa;
 	--sub: #c3ced7;
-	--paper: #20272e;
+	--paper: #191e22;
 	--line: #38444f;
-	--focus: #8bc7ff;
 	--cross: #6a501c;
 	--green: 2, 142, 90;
 	--red: 205, 56, 49;
 }
-#hs-matchups * { box-sizing: border-box; }
-#hs-matchups :is(ul, ol, li, table) { margin: 0; padding: 0; list-style: none; }
+#hs-matchups :is(table, ol) * { box-sizing: border-box; }
+#hs-matchups :is(ol, table) { margin: 0; padding: 0; list-style: none; }
 #hs-matchups a { color: var(--ink); text-decoration: none; }
-#hs-matchups a:hover { color: var(--focus); text-decoration: underline; }
-#hs-matchups :focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-#hs-matchups .mu-filters {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 16px 22px;
-	border-bottom: 1px solid var(--line);
-	margin-bottom: 14px;
-}
-#hs-matchups nav strong { color: var(--sub); font-size: 13px; font-weight: 500; }
-#hs-matchups nav ul { display: flex; flex-wrap: wrap; gap: 0 14px; }
-#hs-matchups nav a {
-	display: flex;
-	align-items: center;
-	min-height: 42px;
-	padding: 0 2px;
-	font-weight: 700;
-}
-/* The selected link already paints its own background and underline in tools.css. */
-#hs-matchups nav[data-hs-swap-nav] .hs-swap-bar { display: none; }
-#hs-matchups [data-hs-swap-nav] li > a { transition: none; }
-#hs-matchups .mu-ranges { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
-#hs-matchups .mu-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
-#hs-matchups .mu-pages strong { font-weight: 700; }
-#hs-matchups .mu-pages :is(a, span) { display: grid; place-items: center; min-height: 44px; padding: 0 8px; }
-#hs-matchups .mu-pages a { color: var(--focus); }
-#hs-matchups .mu-pages span { color: var(--sub); }
-#hs-matchups .mu-pages [aria-current] { color: var(--ink); min-width: 100px; box-shadow: inset 0 -3px var(--gold); }
+#hs-matchups :is(table, .mu-mobile) a:hover { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+#hs-matchups :is(table, .mu-mobile, .mu-empty) :focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
 #hs-matchups .mu-empty { padding: 38px 0; text-align: center; }
-#hs-matchups .mu-scroll {
-	container-type: inline-size;
-	contain: layout paint;
-	content-visibility: auto;
-	contain-intrinsic-size: auto 76vh;
-	max-height: 76vh;
-	overflow: auto;
-	scroll-padding: 158px 0 0 210px;
-	border-top: 3px solid var(--rule);
-	background: var(--paper);
-}
+#hs-matchups .mu-empty a { text-decoration: underline; }
+
+/* The matrix is patched in one frame: the chosen link is filled at once, no bar slides under it. */
+#hs-matchups .hs-bar nav .hs-swap-bar { display: none; }
+#hs-matchups .hs-bar nav li > a { transition: none; }
+
+/* The whole window is on the page: its header follows the page scroll. */
 #hs-matchups table {
-	min-width: 940px;
 	width: 100%;
-	table-layout: fixed;
+	border: 0;
 	border-collapse: separate;
 	border-spacing: 0;
+	table-layout: fixed;
 	color: var(--ink);
 	font: inherit;
-	font-size: 13px;
 }
-#hs-matchups caption, #hs-matchups .mu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#hs-matchups .mu-axis { width: 206px; }
+#hs-matchups :is(caption, .mu-sr) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#hs-matchups .mu-axis { width: 218px; }
 #hs-matchups :is(th, td) {
-	padding: 5px 1px;
+	padding: 4px 2px;
 	border: 1px solid var(--paper);
-	text-align: center;
-	vertical-align: middle;
-	font-weight: 700;
-	line-height: 1.22;
 	background: transparent;
 	color: var(--ink);
+	font-weight: 700;
+	line-height: 1.22;
+	text-align: center;
+	vertical-align: middle;
 }
-#hs-matchups th { background: var(--paper); overflow-wrap: break-word; }
-/* Pin the whole header once. Only the corner also needs to follow horizontal scrolling. */
-#hs-matchups thead {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-}
+#hs-matchups td { font-size: 14px; }
+#hs-matchups small { display: block; margin-top: 3px; color: var(--sub); font-size: 13px; font-weight: 400; }
+/* Every portrait starts at the top of its column and every share ends at the bottom, whatever the name between them takes. */
+/* The theme hides the overflow of the page wrap, and that alone would pin the headings to it instead of the window. */
+#td-outer-wrap:has(#hs-matchups) { overflow: clip; }
+#hs-matchups thead { position: sticky; top: var(--wp-admin--admin-bar--height, 0); z-index: 2; }
 #hs-matchups thead th {
+	position: relative;
+	padding: 10px 1px 32px;
+	border-color: var(--hs-tool-heading);
+	background: var(--hs-tool-heading);
+	color: #fff;
+	font-size: 12px;
+	letter-spacing: -.02em;
 	vertical-align: top;
-	font-size: 11px;
-	letter-spacing: -.01em;
-	border-bottom: 2px solid var(--line);
-	padding: 8px 0;
+	overflow-wrap: break-word;
+	hyphens: auto;
 }
-#hs-matchups th:first-child { position: sticky; left: 0; text-align: left; padding: 7px; font-size: 14px; }
-#hs-matchups thead th:first-child { z-index: 3; }
-#hs-matchups tbody th:first-child { border-bottom-color: var(--line); padding-left: 46px; }
-/* When the table fits, row labels only need a positioning context for their crests. */
-@container (min-width: 940px) {
-	#hs-matchups tbody th:first-child { position: relative; }
-}
-/* On a small laptop the row labels give their room to the class names above the columns. */
-@container (max-width: 1019px) {
-	#hs-matchups .mu-axis { width: 170px; }
-}
-#hs-matchups thead th:not(:first-child) a { display: block; min-height: 96px; }
-#hs-matchups .hs-arch-crest { display: block; width: 32px; height: 32px; border-radius: 50%; background: var(--paper) center / cover no-repeat; }
-#hs-matchups .hs-arch-crest--none { background-color: var(--line); text-align: center; font: 700 15px/32px Roboto, sans-serif; }
-#hs-matchups .hs-arch-crest--none::before { content: attr(data-initial); }
-#hs-matchups thead .hs-arch-crest { display: block; margin: 0 auto 5px; }
-#hs-matchups tbody .hs-arch-crest { position: absolute; left: 6px; top: calc(50% - 16px); }
-#hs-matchups small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); margin-top: 3px; }
+#hs-matchups thead a { display: block; color: #fff; }
+#hs-matchups .mu-wide thead a:focus-visible { outline-color: #ffce68; }
+#hs-matchups thead .hs-arch-thumb { margin: 0 auto 8px; }
+#hs-matchups thead small { color: #d3dee6; }
+#hs-matchups thead th:not(:first-child) small { position: absolute; inset: auto 0 9px; margin: 0; }
+#hs-matchups thead th:first-child { padding: 12px; font-size: 15px; text-align: left; vertical-align: middle; }
+#hs-matchups tbody th { position: relative; padding: 6px 8px 6px 62px; border-bottom-color: var(--line); background: var(--paper); font-size: 14px; text-align: left; overflow-wrap: break-word; }
+#hs-matchups tbody .hs-arch-thumb { position: absolute; top: calc(50% - 22px); left: 6px; }
+#hs-matchups tbody tr { height: 58px; }
 #hs-matchups .mu-t0 { background-color: rgba(var(--red), .44); }
 #hs-matchups .mu-t1 { background-color: rgba(var(--red), .31); }
 #hs-matchups .mu-t2 { background-color: rgba(var(--red), .17); }
@@ -129,43 +90,37 @@ html[data-hs-theme="dark"] #hs-matchups {
 #hs-matchups .mu-t4 { background-color: rgba(var(--green), .17); }
 #hs-matchups .mu-t5 { background-color: rgba(var(--green), .31); }
 #hs-matchups .mu-t6 { background-color: rgba(var(--green), .44); }
-#hs-matchups .mu-lit, #hs-matchups tr.mu-lit th { background-color: var(--cross); }
+#hs-matchups :is(col.mu-lit, tr.mu-lit th) { background-color: var(--cross); }
+#hs-matchups thead .mu-lit { background-color: var(--hs-filter-hover); }
 #hs-matchups td:is(:hover, :focus) { outline: 3px solid var(--ink); outline-offset: -3px; }
 #hs-matchups .mu-mobile { display: none; }
+@media (max-width: 1140px) {
+	#hs-matchups .hs-bar [data-hs-swap-nav="class"] { flex: 1 0 100%; }
+	#hs-matchups .hs-bar label.hs-bar__second { margin: 0; }
+	#hs-matchups .mu-axis { width: 200px; }
+	#hs-matchups thead th { font-size: 11px; }
+}
 @media (max-width: 1023px) {
 	#hs-matchups .mu-wide { display: none; }
+	#hs-matchups .hs-bar label.hs-bar__phone { flex: 1 1 100%; }
 	#hs-matchups .mu-mobile { display: block; }
-	#hs-matchups .mu-filters { justify-content: flex-start; gap: 8px 24px; }
-	#hs-matchups summary { cursor: pointer; font-weight: 700; padding: 12px; border: 1px solid var(--line); }
-	#hs-matchups details div { max-height: 40vh; overflow-y: auto; }
-	#hs-matchups details a { display: block; padding: 12px; border-bottom: 1px solid var(--line); }
-	#hs-matchups details [aria-current] { border-left: 3px solid var(--gold); font-weight: 700; }
-	#hs-matchups .mu-own { position: sticky; top: 0; z-index: 2; background: var(--paper); font-size: 18px; font-weight: 700; padding: 16px 0 12px; border-bottom: 3px solid var(--gold); }
-	#hs-matchups .mu-own strong { display: block; margin-top: 6px; font-size: 14px; }
-	#hs-matchups .mu-mobile li a { scroll-margin-top: 165px; }
-	#hs-matchups .mu-own small { margin-left: 42px; }
+	#hs-matchups .mu-mobile a { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 56px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+	#hs-matchups .mu-own { padding: 0 0 8px; border-bottom: 3px solid var(--gold); }
+	#hs-matchups .mu-own a { --hs-thumb: 60px; font-size: 20px; line-height: 1.2; }
+	#hs-matchups .mu-own small { margin: 6px 0 0; font-size: 14px; }
 	#hs-matchups .mu-mobile li {
-		content-visibility: auto;
-		contain-intrinsic-size: auto 44px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
+		margin: 0;
 		border-bottom: 1px solid var(--line);
+		content-visibility: auto;
+		contain-intrinsic-size: auto 57px;
 	}
-	#hs-matchups .mu-mobile :is(li, .mu-own) a { display: flex; align-items: center; min-height: 44px; gap: 10px; overflow-wrap: anywhere; }
-	#hs-matchups .mu-mobile .hs-arch-crest { flex: 0 0 32px; }
-	#hs-matchups .mu-mobile li > span { flex: 0 0 72px; text-align: center; padding: 12px 0; font-weight: 700; margin-left: auto; }
+	#hs-matchups .mu-mobile li > span { flex: 0 0 76px; padding: 12px 0; color: var(--ink); font-size: 15px; font-weight: 700; text-align: center; }
 }
-
-#hs-matchups .mu-ranges { align-items: center; }
-
-@media (max-width: 1023px) {
-	#hs-matchups .mu-mobile summary {
-		min-height: 44px;
-		border-radius: 4px;
-		box-shadow: inset 3px 0 var(--gold);
-	}
-	#hs-matchups .mu-own { padding-block: 8px; }
-	#hs-matchups .mu-own strong { color: var(--sub); margin-top: 4px; }
-	#hs-matchups .mu-mobile li > span { font-size: 15px; }
+/* Tablets show the phone list, so they get its choice of archetype instead of the search and the windows. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	#hs-matchups .hs-bar label.hs-bar__phone { display: block; }
+	#hs-matchups .hs-bar label.hs-bar__wide { display: none; }
 }

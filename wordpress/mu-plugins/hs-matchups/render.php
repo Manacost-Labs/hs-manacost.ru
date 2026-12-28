@@ -23,11 +23,17 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 		$title = 'wild' === $format ? 'Матчапы Вольного формата' : 'Матчапы Стандарта';
 		$facts = $view ? array( HS_Section_Masthead::updated( (int) $view['fetched'] ) ) : array();
 		$head  = self::masthead( $title, HS_Matchups_Seo::trail( $format ), self::list_art( $format ), '', '', $facts );
-		$html  = self::controls( $format, $args );
 		if ( $view ) {
-			$html .= self::matrix( $format, $args, $view ) . self::mobile( $format, $args, $view );
-		} else {
+			$args['row_group'] = self::window( $args['row_group'], count( $view['own'] ), HS_Matchups_Data::ROWS );
+			$args['group']     = self::window( $args['group'], count( $view['items'] ), HS_Matchups_Data::COLUMNS );
+		}
+		$html = self::controls( $format, $args, $view );
+		if ( ! $view ) {
 			$html .= '<div class="mu-empty">Нет данных для этой выборки</div>';
+		} elseif ( ! $view['own'] ) {
+			$html .= '<div class="mu-empty" role="status">Архетип не найден. <a data-hs-soft href="' . esc_url( HS_Matchups_Page::url( $format, array( 'rank' => $args['rank'] ) ) ) . '">Показать все</a></div>';
+		} else {
+			$html .= self::matrix( $format, $args, $view ) . self::mobile( $format, $view );
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main id="hs-matchups">' . $html . '</main>'
@@ -36,53 +42,106 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Render linked choices. A different format resets the rank and the selected deck.
+	 * A window number inside the list.
 	 *
-	 * @param string               $format Format.
-	 * @param array<string,string> $args Filters.
+	 * @param string $page  Requested number.
+	 * @param int    $count Items.
+	 * @param int    $size  Items in one window.
 	 */
-	private static function controls( string $format, array $args ): string {
-		$links = array();
-		foreach ( array( 'standard', 'wild' ) as $target ) {
-			$next = $args;
-			if ( $target !== $format ) {
-				$next['group']     = '1';
-				$next['row_group'] = '1';
-				$next['rank']      = 'legend';
-				$next['deck']      = '';
-			}
-			$links[ $target ] = HS_Matchups_Page::url( $target, $next );
-		}
-		$ranks   = 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS;
-		$options = array();
-		foreach ( $ranks as $value => $label ) {
-			$next = $args;
-			if ( (string) $value !== $args['rank'] ) {
-				$next['group']     = '1';
-				$next['row_group'] = '1';
-				$next['rank']      = (string) $value;
-			}
-			$options[ $value ] = array( $label, HS_Matchups_Page::url( $format, $next ) );
-		}
-		return '<div class="mu-filters" data-hs-swap-scale>'
-			. HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $links, $format, false, 'true' ) )
-			. HS_Tool_Controls::filter( 'rank', 'Ранг матчапов', $options, $args['rank'], 'true' ) . '</div>';
+	private static function window( string $page, int $count, int $size ): string {
+		return (string) max( 1, min( (int) $page, (int) ceil( $count / $size ) ) );
 	}
 
 	/**
-	 * Linked archetype with its class crest.
+	 * The filter panel. A different format resets the rank and the chosen archetype. The search and the windows belong
+	 * to the desktop matrix; phones pick their archetype from a list instead.
+	 *
+	 * @param string               $format Format.
+	 * @param array<string,string> $args Filters.
+	 * @param array<string,mixed>  $view Projection or an empty array.
+	 */
+	private static function controls( string $format, array $args, array $view ): string {
+		$start = array(
+			'deck'      => '',
+			'group'     => '1',
+			'row_group' => '1',
+		);
+		$modes = array();
+		foreach ( array( 'standard', 'wild' ) as $mode ) {
+			$modes[ $mode ] = HS_Matchups_Page::url( $mode, $mode === $format ? $args : array( 'rank' => 'legend' ) + $start + $args );
+		}
+		$ranks = array();
+		foreach ( 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS as $value => $label ) {
+			$ranks[ $value ] = array( $label, HS_Matchups_Page::url( $format, (string) $value === $args['rank'] ? $args : array( 'rank' => (string) $value ) + $start + $args ) );
+		}
+		$classes = array();
+		foreach ( array( '' => 'Все' ) + HS_Archetypes_Data::CLASSES as $value => $label ) {
+			$next = array(
+				'class'     => (string) $value,
+				'deck'      => '',
+				'row_group' => '1',
+			);
+
+			$classes[ $value ] = array( $label, HS_Matchups_Page::url( $format, $next + $args ), '' === $value ? '' : self::crest_url( $value ) );
+		}
+		return HS_Tool_Controls::bar(
+			HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $modes, $format, false, 'true' ) )
+				. HS_Tool_Controls::filter( 'rank', 'Ранг матчапов', $ranks, $args['rank'], 'true' ),
+			HS_Matchups_Page::path( $format ),
+			$view ? self::fields( $args, $view ) : '',
+			HS_Tool_Controls::crests( $classes, $args['class'], 'page' )
+		);
+	}
+
+	/**
+	 * Search, both windows of the matrix and the phone list.
+	 *
+	 * @param array<string,string> $args Filters.
+	 * @param array<string,mixed>  $view Projection.
+	 */
+	private static function fields( array $args, array $view ): string {
+		$wide = static fn( string $field, string $row = '' ): string => str_replace( 'class="', 'class="hs-bar__wide ' . $row, $field );
+		// A search from the address narrows the phone list too, so the phone shows it and can clear it.
+		$field = HS_Card_Library_Render::search_field( $args['q'], 'Найти свой архетип' );
+		$html  = '' === $args['q'] ? $wide( $field ) : $field;
+		foreach ( array(
+			'row_group' => array( 'Ваш архетип', count( $view['own'] ), HS_Matchups_Data::ROWS ),
+			'group'     => array( 'Соперники', count( $view['items'] ), HS_Matchups_Data::COLUMNS ),
+		) as $key => list( $label, $count, $size ) ) {
+			$options = array();
+			for ( $page = 1; ( $page - 1 ) * $size < $count; ++$page ) {
+				$options[ 1 === $page ? '' : (string) $page ] = $label . ' ' . ( ( $page - 1 ) * $size + 1 ) . '–' . min( $count, $page * $size ) . ' из ' . $count;
+			}
+			if ( count( $options ) > 1 ) {
+				$html .= $wide( HS_Card_Library_Render::select( $key, $label, $options, '1' === $args[ $key ] ? '' : $args[ $key ] ), 'hs-bar__second ' );
+			}
+		}
+		$decks = array();
+		foreach ( $view['own'] as $slug => $item ) {
+			$decks[ array() === $decks ? '' : $slug ] = $item['name'];
+		}
+		if ( $decks ) {
+			$html .= str_replace( 'class="', 'class="hs-bar__phone ', HS_Card_Library_Render::select( 'deck', 'Ваш архетип', $decks, isset( $decks[ $view['selected'] ] ) ? $view['selected'] : '' ) );
+		}
+		return $html . HS_Card_Library_Render::hidden(
+			array(
+				'rank'  => 'legend' === $args['rank'] ? '' : $args['rank'],
+				'class' => $args['class'],
+			)
+		);
+	}
+
+	/**
+	 * Linked archetype with its portrait.
 	 *
 	 * @param string              $format Format.
 	 * @param array<string,mixed> $item Catalogue item.
+	 * @param bool                $column Heading of a narrow column: above the fold, the longest class name may be hyphenated.
 	 */
-	private static function link( string $format, array $item ): string {
-		// Keep WP Rocket from rewriting the backgrounds compared during a soft swap.
-		$class = $item['class'] ?? '';
-		$crest = is_string( $class ) && isset( HS_Archetypes_Data::CLASSES[ $class ] )
-			? '<span class="hs-arch-crest" aria-hidden="true" data-no-lazy="1" style="background-image:url(&quot;' . esc_attr( self::crest_url( $class ) ) . '&quot;)"></span>'
-			: '<span class="hs-arch-crest hs-arch-crest--none" data-initial="' . esc_attr( mb_substr( trim( $item['name'] ), 0, 1 ) ) . '" aria-hidden="true" data-no-lazy="1"></span>';
+	private static function link( string $format, array $item, bool $column = false ): string {
+		$class = isset( HS_Archetypes_Data::CLASSES[ $item['class'] ?? '' ] ) ? $item['class'] : '';
 		return '<a href="' . esc_url( HS_Archetypes_Page::detail_path( $format, $item['slug'] ) ) . '">'
-			. $crest . esc_html( $item['name'] ) . '</a>';
+			. self::thumb( $format, $item['slug'], $class, $column ) . esc_html( $column ? str_replace( 'Чернокнижник', "Черно\u{AD}книжник", $item['name'] ) : $item['name'] ) . '</a>';
 	}
 
 	/**
@@ -99,45 +158,6 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Independent server links on both axes keep every pair reachable without a large DOM.
-	 *
-	 * @param string               $format Format.
-	 * @param array<string,string> $args Filters.
-	 * @param int                  $count Number of archetypes.
-	 */
-	private static function ranges( string $format, array $args, int $count ): string {
-		$html = '';
-		foreach ( array(
-			'row_group' => array( 'Ваш архетип · строки', HS_Matchups_Data::ROWS ),
-			'group'     => array( 'Соперник · столбцы', HS_Matchups_Data::COLUMNS ),
-		) as $key => list( $label, $size ) ) {
-			if ( $count <= $size ) {
-				continue;
-			}
-			$page  = (int) $args[ $key ];
-			$end   = $page * $size;
-			$range = ( $end - $size + 1 ) . '–' . min( $count, $end ) . ' из ' . $count;
-			$html .= '<nav class="mu-pages" aria-label="' . esc_attr( $label ) . '" data-hs-swap-nav="' . esc_attr( $key ) . '"><strong>' . esc_html( $label ) . '</strong>';
-			foreach ( array(
-				-1 => 'Назад',
-				0  => $range,
-				1  => 'Далее',
-			) as $step => $text ) {
-				if ( $page + $step < 1 || ( 1 === $step && $end >= $count ) ) {
-					$html .= '<span aria-disabled="true">' . esc_html( $text ) . '</span>';
-					continue;
-				}
-				$next         = $args;
-				$next[ $key ] = (string) ( $page + $step );
-				$state        = 0 === $step ? ' aria-current="page"' : ' aria-label="' . esc_attr( $text . ' · ' . $label ) . '"';
-				$html        .= '<a href="' . esc_url( HS_Matchups_Page::url( $format, $next ) ) . '"' . $state . '>' . esc_html( $text ) . '</a>';
-			}
-			$html .= '</nav>';
-		}
-		return '<div class="mu-ranges" data-hs-swap-scale>' . $html . '</div>';
-	}
-
-	/**
 	 * Render one rectangular window of the matrix.
 	 *
 	 * @param string               $format Format.
@@ -145,17 +165,13 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed>  $view Projection.
 	 */
 	private static function matrix( string $format, array $args, array $view ): string {
-		$count             = count( $view['items'] );
-		$args['row_group'] = (string) min( (int) $args['row_group'], (int) ceil( $count / HS_Matchups_Data::ROWS ) );
-		$args['group']     = (string) min( (int) $args['group'], (int) ceil( $count / HS_Matchups_Data::COLUMNS ) );
-		$rows              = array_slice( $view['items'], ( (int) $args['row_group'] - 1 ) * HS_Matchups_Data::ROWS, HS_Matchups_Data::ROWS, true );
-		$columns           = array_slice( $view['items'], ( (int) $args['group'] - 1 ) * HS_Matchups_Data::COLUMNS, HS_Matchups_Data::COLUMNS, true );
-		$html              = '<div class="mu-wide">' . self::ranges( $format, $args, $count );
-		$html             .= '<div class="mu-scroll" role="region" aria-label="Матрица матчапов" tabindex="0"><table><caption>Винрейт архетипа в строке против соперника в столбце</caption>'
+		$rows    = array_slice( $view['own'], ( (int) $args['row_group'] - 1 ) * HS_Matchups_Data::ROWS, HS_Matchups_Data::ROWS, true );
+		$columns = array_slice( $view['items'], ( (int) $args['group'] - 1 ) * HS_Matchups_Data::COLUMNS, HS_Matchups_Data::COLUMNS, true );
+		$html    = '<div class="mu-wide"><table><caption>Винрейт архетипа в строке против соперника в столбце. Прочерк означает отсутствие данных</caption>'
 			. '<colgroup><col class="mu-axis">' . str_repeat( '<col>', count( $columns ) ) . '</colgroup>'
-			. '<thead><tr><th scope="col">Ваш архетип<small>Популярность · винрейт</small><small>Прочерк означает отсутствие данных</small></th>';
+			. '<thead><tr><th scope="col">Ваш архетип<small>популярность · винрейт</small></th>';
 		foreach ( $columns as $slug => $item ) {
-			$html .= '<th scope="col">' . self::link( $format, $item ) . '<small><span class="mu-sr">Популярность </span>' . esc_html( self::pct( $view['pop'][ $slug ] ) ) . '</small></th>';
+			$html .= '<th scope="col">' . self::link( $format, $item, true ) . '<small><span class="mu-sr">Популярность </span>' . esc_html( self::pct( $view['pop'][ $slug ] ) ) . '</small></th>';
 		}
 		$html .= '</tr></thead><tbody>';
 		$first = true;
@@ -167,26 +183,19 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			}
 			$html .= '</tr>';
 		}
-		return $html . '</tbody></table></div></div>';
+		return $html . '</tbody></table></div>';
 	}
 
 	/**
 	 * All known opponents in descending winrate order, independent of the desktop window.
 	 *
-	 * @param string               $format Format.
-	 * @param array<string,string> $args Filters.
-	 * @param array<string,mixed>  $view Projection.
+	 * @param string              $format Format.
+	 * @param array<string,mixed> $view Projection.
 	 */
-	private static function mobile( string $format, array $args, array $view ): string {
+	private static function mobile( string $format, array $view ): string {
 		$selected = $view['selected'];
-		$item     = $view['items'][ $selected ];
-		$html     = '<div class="mu-mobile"><details><summary>Выбрать архетип</summary><div>';
-		foreach ( $view['items'] as $slug => $choice ) {
-			$args['deck'] = $slug;
-			$html        .= '<a data-hs-soft href="' . esc_url( HS_Matchups_Page::url( $format, $args ) ) . '"' . ( $slug === $selected ? ' aria-current="true"' : '' ) . '>' . esc_html( $choice['name'] ) . '</a>';
-		}
-		$html .= '</div></details><div class="mu-own">' . self::link( $format, $item ) . '<small>' . esc_html( 'Популярность ' . self::pct( $view['pop'][ $selected ] ) . ' · Винрейт ' . self::pct( $view['totals'][ $selected ] ) ) . '</small><strong>Ваш винрейт против соперника</strong></div>';
-		$rates = $view['rows'][ $selected ];
+		$html     = '<div class="mu-mobile"><div class="mu-own">' . self::link( $format, $view['items'][ $selected ], true ) . '<small>' . esc_html( 'Популярность ' . self::pct( $view['pop'][ $selected ] ) . ' · Винрейт ' . self::pct( $view['totals'][ $selected ] ) ) . '</small></div>';
+		$rates    = $view['rows'][ $selected ];
 		arsort( $rates, SORT_NUMERIC );
 		if ( ! $rates ) {
 			return $html . '<div class="mu-empty">Нет матчапов</div></div>';

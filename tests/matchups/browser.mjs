@@ -30,8 +30,25 @@ const snapshot = async name => {
     await page.screenshot({path: out + name + '.png'});
 };
 async function swap(selector) {
-    // Select the first alternative in the pager, as with querySelector.
     await page.locator(selector).first().evaluate(clickForSwap, 6000);
+    assert.equal(await page.evaluate(() => window.marker), 1);
+}
+const list = name => page.locator('#hs-matchups .hs-bar select[name="' + name + '"]');
+// A list of the panel leads where a link with its choice would. Marks match the ones of a clicked link.
+async function choose(name, value) {
+    await list(name).evaluate((select, value) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Missing hs-soft-nav:end after a choice')), 6000);
+        new PerformanceObserver((entries, observer) => {
+            if (!entries.getEntriesByName('hs-soft-nav:end').length) return;
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve();
+        }).observe({ type: 'mark' });
+        performance.mark('swap:start');
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }), value);
+    assert.equal(new URL(page.url()).searchParams.get(name) ?? '', value);
     assert.equal(await page.evaluate(() => window.marker), 1);
 }
 async function observeFrames() {
@@ -65,7 +82,7 @@ async function readFrames(prefix) {
 }
 
 async function hoverSweep(control = false) {
-    await page.locator('.mu-scroll').evaluate(box => box.scrollIntoView({block: 'center'}));
+    await page.locator('.mu-wide').evaluate(box => box.scrollIntoView({block: 'start'}));
     await page.mouse.move(0, 0);
     await painted();
     const points = await rows.evaluateAll(trs => Array.from({length: 10}, (_, i) => {
@@ -125,12 +142,14 @@ async function performanceGate() {
         await painted();
         const results = [];
         for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
-            if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
+            if (key === 'group') await choose(key, await list(key).inputValue() === '2' ? '' : '2');
+            else if (key === 'row_group') await choose(key, '2');
+            else if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
             const frames = key === 'hover' ? await hoverSweep() : await readFrames('hs-soft-nav');
             const count = await rows.count();
             assert.equal(count, 20);
             if (key === 'row_group') {
-                assert.match(page.url(), /group=2&row_group=2/);
+                assert.equal(await list('group').inputValue() + await list('row_group').inputValue(), '22');
                 assert.equal(await rows.first().locator('a').textContent(), 'Контроль Воин 2');
                 assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
             }
@@ -155,7 +174,7 @@ async function checkContrast() {
             const v = channel / 255;
             return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         }, 0);
-        const paper = numbers(getComputedStyle(document.querySelector('.mu-scroll')).backgroundColor);
+        const paper = numbers(getComputedStyle(document.querySelector('#hs-matchups tbody th')).backgroundColor);
         return Math.min(...Array.from({ length: 7 }, (_, i) => {
             const style = getComputedStyle(document.querySelector('td.mu-t' + i));
             const bg = numbers(style.backgroundColor);
@@ -175,47 +194,50 @@ async function checkServerView() {
     const [live, server] = await page.evaluate(html => {
         const view = root => Array.from(root.querySelectorAll('h1, #hs-matchups :is(a, small, td, li > span:not(.hs-swap-bar))'),
             el => [el.textContent, el.getAttribute('class'), el.getAttribute('href'), el.getAttribute('aria-current'),
-                el.querySelector('.hs-arch-crest')?.style.backgroundImage]);
+                el.querySelector('.hs-arch-thumb img')?.getAttribute('src')]);
         return [view(document), view(new DOMParser().parseFromString(html, 'text/html'))];
     }, await response.text());
-    assert.deepEqual(live, server);
+    live.forEach((part, i) => assert.deepEqual(part, server[i], 'Part ' + i + ' at ' + page.url()));
+    assert.equal(live.length, server.length);
 }
 
 async function checkInterruptedSwaps() {
-    const groups = page.locator(nav('group') + ' a');
+    const hrefs = await page.locator(nav('class') + ' a').evaluateAll(links => links.map(link => link.href));
+    const [druid, hunter] = ['druid', 'hunter'].map(value => hrefs.find(href => href.includes('class=' + value)));
+    const link = target => page.locator(nav('class') + ' a[href="' + target + '"]');
     const initial = await page.evaluate(() => history.length);
     // Hold each response until the second click. No dependency on host speed or the prefetch timer.
     const first = Promise.withResolvers();
-    await page.route(url + '?group=2', async route => { await first.promise; await route.continue(); }, {times: 1});
-    await groups.nth(1).dblclick();
+    await page.route(druid, async route => { await first.promise; await route.continue(); }, {times: 1});
+    await link(druid).dblclick();
     first.resolve();
-    await page.waitForURL(url + '?group=2');
+    await page.waitForURL(druid);
     await checkServerView();
     assert.equal(await page.evaluate(() => history.length), initial + 1);
 
     const pending = Promise.withResolvers();
-    const target = url + '?group=3';
-    await page.route(target, async route => { await pending.promise; await route.continue(); }, {times: 1});
-    const aborted = page.waitForEvent('requestfailed', request => request.url() === target);
+    await page.route(hunter, async route => { await pending.promise; await route.continue(); }, {times: 1});
+    const aborted = page.waitForEvent('requestfailed', request => request.url() === hunter);
     // Native focus would prefetch before the click. Start this request directly from the click handler.
-    await groups.nth(2).evaluate(link => link.click());
+    await link(hunter).evaluate(target => target.click());
     await page.waitForSelector('[data-hs-swap="matchups"][aria-busy="true"]');
-    await groups.nth(1).click();
+    await link(druid).click();
     pending.resolve();
     await aborted;
-    assert.equal(page.url(), url + '?group=2');
+    assert.equal(page.url(), druid);
     assert.equal(await page.evaluate(() => history.length), initial + 1);
     assert.equal(await page.locator('.hs-swap[aria-busy], .hs-swap.is-loading').count(), 0);
     await checkServerView();
-    await swap(nav('group') + ' a');
+    assert.equal(hrefs[0], url);
+    await swap(nav('class') + ' a');
     await checkServerView();
 }
 
 async function checkUpdates() {
     const format = await page.locator(nav('format')).elementHandle();
-    const mage = await rows.first().locator('.hs-arch-crest').elementHandle();
+    const mage = await rows.first().locator('.hs-arch-thumb').elementHandle();
     await swap(nav('rank') + ' a:not([aria-current])');
-    for (const key of ['format', 'rank']) {
+    for (const key of ['format', 'rank', 'class']) {
         const active = page.locator(nav(key) + ' a[aria-current]');
         assert.equal(await page.locator(nav(key) + ' .hs-swap-bar:visible').count(), 0);
         assert(await active.evaluate(link => {
@@ -224,62 +246,83 @@ async function checkUpdates() {
         }), 'The selected link paints its own highlight immediately');
     }
     assert(await format.evaluate(el => el.isConnected), 'Rank keeps the format switch in place');
-    assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype crest');
+    assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype portrait');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 53,0%');
     assert.match(await page.locator(nav('format') + ' [aria-current]').getAttribute('href'), /rank=diamond/);
     const opponent = await page.locator('thead a').first().elementHandle();
     const label = await page.locator('thead .mu-sr').first().elementHandle();
-    await swap(nav('group') + ' a:not([aria-current])');
-    assert(await mage.evaluate(el => el.isConnected), 'Opponent paging keeps the row crest');
-    assert(await opponent.evaluate(el => el.isConnected), 'Keep the link when the opponent and crest change');
+    await choose('group', '2');
+    assert(await mage.evaluate(el => el.isConnected), 'Other opponents keep the portrait of the row');
+    assert(await opponent.evaluate(el => el.isConnected), 'Keep the link when the opponent and portrait change');
     assert(await label.evaluate(el => el.isConnected), 'Keep the accessible label when popularity changes');
     assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
     await checkServerView();
-    const nextColumn = nav('group') + ' a[aria-label^="Далее"]';
-    await swap(nextColumn);
-    await swap(nextColumn);
-    await swap(nav('row_group') + ' a[aria-label^="Далее"]');
-    assert.equal(await page.locator(nextColumn).count(), 0);
-    assert.equal(await page.locator(nav('group') + ' [aria-current]').textContent(), '31–34 из 34');
+    await choose('group', '4');
+    await choose('row_group', '2');
+    assert.equal(await list('group').locator('option:checked').textContent(), 'Соперники 31–34 из 34');
+    assert.equal(await list('row_group').locator('option:checked').textContent(), 'Ваш архетип 21–34 из 34');
     assert.equal(await rows.count(), 14);
     assert.equal(await rows.first().locator('td').count(), 4);
     await checkServerView();
     await swap(nav('format') + ' a:not([aria-current])');
     await checkServerView();
+    await choose('group', '2');
+    assert.equal(page.url(), url + 'wild/?group=2', 'A list keeps the format chosen before it');
+    await checkServerView();
     await swap(nav('format') + ' a:not([aria-current])');
     await checkServerView();
 }
 
-async function checkStickyMatrix() {
-    const scroll = page.locator('.mu-scroll');
-    for (const width of [1068, 940, 939, 820]) {
-        const state = await scroll.evaluate((box, width) => {
-            box.style.maxWidth = width + 'px';
-            const table = box.querySelector('table');
-            const corner = table.rows[0].cells[0];
-            const column = table.rows[0].cells[5];
-            const row = table.rows[8].cells[0];
-            const value = table.rows[8].cells[5];
-            box.scrollTo(0, 0);
-            const left = box.getBoundingClientRect().left;
-            const top = box.getBoundingClientRect().top + box.clientTop;
-            const start = value.getBoundingClientRect();
-            box.scrollTo(100, 200);
-            const end = value.getBoundingClientRect();
-            const pinned = [corner, column].every(el => el.getBoundingClientRect().top === top) &&
-                [corner, row].every(el => el.getBoundingClientRect().left === left);
-            return {
-                // DOMRect coordinates can differ by a fraction of a CSS pixel after scrolling.
-                pinned, moved: box.scrollTop === 200 && Math.abs(start.top - end.top - box.scrollTop) < 0.001 &&
-                    Math.abs(start.left - end.left - box.scrollLeft) < 0.001,
-                x: box.scrollLeft, sticky: [...table.querySelectorAll('th')].filter(el => getComputedStyle(el).position === 'sticky').length,
+// The whole window lies on the page: no inner scroll, the opponents stay in view while the page scrolls.
+async function checkHeader() {
+    for (const width of [1440, 1100, 1024]) {
+        await page.setViewportSize({width, height: 900});
+        const state = await page.evaluate(async () => {
+            const table = document.querySelector('#hs-matchups table');
+            const heads = [...table.tHead.rows[0].cells].slice(1);
+            const box = (th, part) => th.querySelector(part).getBoundingClientRect();
+            const even = values => Math.max(...values) - Math.min(...values) < 1;
+            const names = new Set(heads.map(th => th.querySelector('a').getBoundingClientRect().height));
+            const level = {
+                names: names.size > 1,
+                portraits: even(heads.map(th => box(th, '.hs-arch-thumb').top)),
+                shares: even(heads.map(th => box(th, 'small').bottom)),
+                clear: heads.every(th => box(th, 'a').bottom <= box(th, 'small').top + 1),
+                fits: heads.every(th => th.scrollWidth <= th.clientWidth + 1),
             };
-        }, width);
-        assert.equal(state.x, Math.min(100, Math.max(940 - width, 0)));
-        assert(state.pinned && state.moved, 'Row labels and column headings stay aligned at ' + width);
-        if (!state.x) assert(state.sticky <= 1, 'Avoid individual sticky cells when the full matrix fits');
+            let inner = table.parentElement;
+            while (inner !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(inner).overflowY)) inner = inner.parentElement;
+            table.rows[10].scrollIntoView({block: 'start', behavior: 'instant'});
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const top = heads[0].getBoundingClientRect().top;
+            scrollTo(0, 0);
+            return {...level, inner: inner === document.body, top};
+        });
+        assert.deepEqual(state, {names: true, portraits: true, shares: true, clear: true, fits: true, inner: true, top: 0}, 'Column headings at ' + width);
     }
-    await scroll.evaluate(box => { box.style.maxWidth = ''; box.scrollTo(0, 0); });
+    await page.setViewportSize({width: 1440, height: 900});
+}
+
+// The search and the class narrow the archetypes of the reader, never the opponents.
+async function checkOwnDeck() {
+    const opponents = await page.locator('thead a').allTextContents();
+    const search = page.locator('#hs-matchups .hs-bar input[type="search"]');
+    await choose('row_group', '2');
+    await search.fill('жрец');
+    const answered = page.waitForURL(target => target.searchParams.get('q') === 'жрец');
+    await search.press('Enter');
+    await answered;
+    assert.equal(new URL(page.url()).searchParams.get('row_group'), null, 'A search starts from its first rows');
+    await page.waitForFunction(() => [...document.querySelectorAll('#hs-matchups tbody th a')].every(a => a.textContent.includes('Жрец')));
+    assert(await rows.count() > 0);
+    assert.deepEqual(await page.locator('thead a').allTextContents(), opponents);
+    await checkServerView();
+    await swap(nav('class') + ' a[href*="class=mage"]');
+    assert.match(await page.locator('.mu-empty').textContent(), /Архетип не найден/);
+    await swap('.mu-empty a');
+    assert.equal(page.url(), url);
+    assert.equal(await rows.count(), 20);
+    assert.equal(await search.inputValue(), '');
 }
 
 async function functional() {
@@ -288,26 +331,28 @@ async function functional() {
     assert.equal(await page.locator('#hs-matchups a[href*="format="]').count(), 0);
     await checkUpdates();
     await checkInterruptedSwaps();
-    assert.equal(await page.locator('#hs-matchups img').count(), 0);
-    assert.equal(await page.locator('thead .hs-arch-crest:not(.hs-arch-crest--none)').count(), 9);
-    assert.equal(await page.locator('tbody .hs-arch-crest:not(.hs-arch-crest--none)').count(), 19);
+    await checkOwnDeck();
+    // One fixture archetype has no class: the only place where a crest without a picture is right.
+    for (const part of ['thead', 'tbody']) {
+        const portraits = page.locator(part + ' .hs-arch-thumb');
+        assert.equal(await portraits.count(), part === 'thead' ? 10 : 20);
+        assert.equal(await page.locator(part + ' .hs-arch-thumb--crest').count(), 1);
+        assert.equal(await page.locator(part + ' .hs-arch-thumb picture img').count(), part === 'thead' ? 9 : 19);
+    }
     assert.equal(await page.locator('#hs-matchups small[aria-label]').count(), 0);
     assert.equal(await page.locator('#hs-matchups thead th').nth(1).locator('small').textContent(), 'Популярность 18,0%');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 51,0%');
     assert.equal(await page.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 51,0%');
     assert.equal(await page.locator('.mu-mobile ol').getAttribute('aria-label'), 'Винрейт по матчапам, 59 соперников');
-    assert(await page.locator('thead .hs-arch-crest--none').evaluate(el =>
-        el.offsetWidth === 32 && el.offsetHeight === 32 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'));
-    assert.equal(await page.locator('tbody .hs-arch-crest--none').evaluate(el => getComputedStyle(el).position), 'absolute');
     assert.equal(await rows.first().locator('a').textContent(), 'Фрост Маг');
     assert.equal(await rows.first().locator('a').getAttribute('href'), '/archetypes/frost-mage/');
     assert(await rows.first().locator('th').evaluate(async th => {
-        const crest = th.querySelector('.hs-arch-crest');
-        const img = new Image();
-        img.src = getComputedStyle(crest).backgroundImage.slice(5, -2);
-        await img.decode();
-        return img.naturalWidth > 0 && crest.getBoundingClientRect().right <= th.querySelector('a').getBoundingClientRect().left;
-    }), 'Crest must not cover the name');
+        const portrait = th.querySelector('.hs-arch-thumb');
+        await portrait.querySelector('img').decode();
+        const range = document.createRange();
+        range.selectNode(th.querySelector('a').lastChild);
+        return portrait.querySelector('img').naturalWidth > 0 && portrait.getBoundingClientRect().right <= range.getBoundingClientRect().left;
+    }), 'The portrait must not cover the name');
     await checkContrast();
     const cell = rows.first().locator('td').nth(1);
     await cell.hover();
@@ -318,17 +363,14 @@ async function functional() {
     await page.keyboard.press('ArrowRight');
     await page.waitForSelector('#hs-matchups thead th:nth-child(4).mu-lit');
     assert(await rows.nth(1).locator('td').nth(2).evaluate(td => td === document.activeElement));
-    await checkStickyMatrix();
+    await checkHeader();
     for (const width of [1440, 1100, 1024, 1023, 768, 720, 600, 390, 350, 320]) {
         await page.setViewportSize({width, height: 900});
         assert.equal(await page.locator('.mu-wide').isVisible(), width >= 1024);
         assert.equal(await page.locator('.mu-mobile').isVisible(), width < 1024);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width);
     }
-    await page.locator('.mu-mobile summary').focus();
-    await page.keyboard.press('Enter');
-    await page.locator('.mu-mobile details a').nth(1).click();
-    await page.waitForURL(/deck=shadow-priest/);
+    await choose('deck', 'shadow-priest');
     await page.waitForSelector('.mu-own a[href="/archetypes/shadow-priest/"]');
     assert.equal(await page.locator('.mu-mobile li').count(), 59);
     await checkServerView();
@@ -350,8 +392,8 @@ async function functional() {
     await noJS.locator(nav('rank') + ' a').nth(1).click();
     assert.match(noJS.url(), /rank=diamond/);
     assert.equal(await noJS.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 53,0%');
-    await noJS.locator('.mu-mobile summary').tap();
-    await noJS.locator('.mu-mobile details a').nth(2).tap();
+    await noJS.locator('#hs-matchups select[name="deck"]').selectOption('quest-rogue');
+    await noJS.locator('#hs-matchups noscript button').tap();
     await noJS.waitForURL(target => target.searchParams.get('deck') === 'quest-rogue' &&
         target.searchParams.get('rank') === 'diamond', { waitUntil: 'domcontentloaded' });
     assert.equal(await noJS.locator('.mu-own a').textContent(), 'Квест Разбойник');

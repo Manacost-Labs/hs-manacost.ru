@@ -19,14 +19,19 @@ final class HS_Archetypes_Assets {
 	public const ART_SOURCE = 'https://art.hearthstonejson.com/v1/512x/';
 	public const ART_DIR    = 'hs-archetypes/art';
 
-	/** Square widths of the stored art: row thumbnails and the masthead. */
-	public const WIDTHS = array( 128, 512 );
+	/** Square widths of the stored art: row thumbnails, tier list tiles on dense screens and the masthead. */
+	public const WIDTHS = array( 128, self::TILE, 512 );
+	private const TILE  = 256;
 
 	private const ART_BATCH = 12;
-	private const MISS_TTL  = DAY_IN_SECONDS;
-	private const QUALITY   = 78;
-	private const MAX_ART   = 1048576;
-	private const MAX_SIDE  = 1024;
+
+	/** Files stored before the tile width get it from their own 512 px copy, this many a run. */
+	private const TILE_BATCH = 40;
+
+	private const MISS_TTL = DAY_IN_SECONDS;
+	private const QUALITY  = 78;
+	private const MAX_ART  = 1048576;
+	private const MAX_SIDE = 1024;
 
 	/** Files of art no archetype uses any more stay this long: cached feed and page HTML may still show them. */
 	private const KEEP_UNUSED = DAY_IN_SECONDS;
@@ -34,7 +39,7 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Stored art index, read once per request.
 	 *
-	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}|null
+	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}|null
 	 */
 	private static $art = null;
 
@@ -64,6 +69,9 @@ final class HS_Archetypes_Assets {
 			'avif' => array(),
 		);
 		foreach ( self::WIDTHS as $width ) {
+			if ( self::TILE === $width && empty( $file['tile'] ) ) {
+				continue;
+			}
 			$urls['webp'][ $width ] = $base . '/' . $id . '-' . $width . '.webp?ver=' . (int) $file['at'];
 			if ( ! empty( $file['avif'] ) ) {
 				$urls['avif'][ $width ] = $base . '/' . $id . '-' . $width . '.avif?ver=' . (int) $file['at'];
@@ -110,12 +118,21 @@ final class HS_Archetypes_Assets {
 			++$stored;
 		}
 		$index['sig'] = $sig;
-		$left         = array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
+		$untiled      = self::without_tile( $index['files'] );
+		$index        = self::add_tiles( $index, $deadline );
+		$waiting      = self::without_tile( $index['files'] );
+		$tiles_left   = array() !== $waiting && null !== self::dir();
+		$tiles_done   = array() !== $untiled && array() === $waiting;
+		$left         = $tiles_left || array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
 		if ( get_option( self::ART_OPTION ) !== $index ) {
 			update_option( self::ART_OPTION, $index, false );
 		}
 		self::$art = null;
-		if ( array() !== $touched ) {
+		if ( $tiles_done ) {
+			// The lists printed so far know the small width only. Once for the whole batch, not on every run.
+			$paths = array_merge( $paths, array_map( array( HS_Archetypes_Page::class, 'list_path' ), array_keys( HS_Archetypes_Data::FORMATS ) ) );
+		}
+		if ( array() !== $touched || $tiles_done ) {
 			// Feed deck cards show the archetype art in their «Об архетипе» box: their cached HTML is rebuilt.
 			do_action( 'hs_archetypes_lookup_updated' );
 		}
@@ -146,9 +163,9 @@ final class HS_Archetypes_Assets {
 	 * Drop misses of cards no archetype uses any more, and their files a day after they went out of use:
 	 * cached feed cards and pages (up to 12 hours) may still point at them. A card used again keeps its file.
 	 *
-	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>} $index Art index.
-	 * @param array<string, string>                                                                                                     $sig   Current signatures.
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>} $index Art index.
+	 * @param array<string, string>                                                                                                                               $sig   Current signatures.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function forget_unused( array $index, array $sig ): array {
 		$used = array_flip( array_values( $sig ) );
@@ -181,7 +198,8 @@ final class HS_Archetypes_Assets {
 
 	/**
 	 * Allocate once across both formats. A shared card should lose to a card specific to one build family.
-	 * An archetype left without a card repeats the art of its other format or of the card it is called after.
+	 * An archetype left without a card repeats the art of its other format, of the deck it varies or of the card
+	 * it is called after.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 * @return array<string, string> «format:slug» => card id.
@@ -246,7 +264,9 @@ final class HS_Archetypes_Assets {
 		$found = array();
 		foreach ( array_keys( $left ) as $key ) {
 			list( $format, $slug ) = explode( ':', $key, 2 );
-			$found[ $key ]         = $sig[ ( 'wild' === $format ? 'standard:' : 'wild:' ) . $slug ]
+			$other                 = 'wild' === $format ? 'standard:' : 'wild:';
+			$base                  = (string) preg_replace( '/^(?:(?:std|xl|hl|lc)-)+/', '', $slug );
+			$found[ $key ]         = $sig[ $other . $slug ] ?? $sig[ $format . ':' . $base ] ?? $sig[ $other . $base ]
 				?? self::named_card( (string) ( $snapshot['formats'][ $format ]['items'][ $slug ]['name'] ?? '' ), $cards );
 		}
 		return array_filter( $found );
@@ -320,7 +340,7 @@ final class HS_Archetypes_Assets {
 				);
 			}
 		}
-		$decks = $item['decks'] ?? array();
+		$decks = self::builds( $format, $item );
 		$count = array();
 		foreach ( $decks as $deck ) {
 			foreach ( $deck['cards'] ?? array() as $entry ) {
@@ -341,6 +361,36 @@ final class HS_Archetypes_Assets {
 			);
 		}
 		return $list;
+	}
+
+	/**
+	 * Builds of an archetype: the ones of the catalogue, or those of our own deck feed when it has none.
+	 *
+	 * @param string               $format Public format value.
+	 * @param array<string, mixed> $item   Catalog row.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function builds( string $format, array $item ): array {
+		$name = (string) ( $item['en'] ?? '' );
+		if ( ! empty( $item['decks'] ) || '' === $name ) {
+			return $item['decks'] ?? array();
+		}
+		/**
+		 * Card lists of published decks the detector recognised as this archetype.
+		 *
+		 * @param array  $lists  Lists of [dbf id, copies] pairs.
+		 * @param string $format Public format value.
+		 * @param string $name   English archetype name.
+		 */
+		$lists  = apply_filters( 'hs_morph_archetype_cards', array(), $format, $name );
+		$builds = array();
+		foreach ( (array) $lists as $list ) {
+			$cards = array_values( array_filter( (array) $list, static fn( $entry ): bool => is_array( $entry ) && isset( $entry[0] ) ) );
+			if ( array() !== $cards ) {
+				$builds[] = array( 'cards' => $cards );
+			}
+		}
+		return $builds;
 	}
 
 	/**
@@ -382,10 +432,72 @@ final class HS_Archetypes_Assets {
 	// --- Art files --------------------------------------------------------------------
 
 	/**
+	 * Ids of files in use that still lack the tile width. A failed attempt counts again after a day.
+	 *
+	 * @param array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}> $files Stored files.
+	 * @return list<string>
+	 */
+	private static function without_tile( array $files ): array {
+		return array_map( 'strval', array_keys( array_filter( $files, static fn( array $file ): bool => empty( $file['tile'] ) && ! isset( $file['gone'] ) && time() - ( $file['tried'] ?? 0 ) >= self::MISS_TTL ) ) );
+	}
+
+	/**
+	 * Give older files the tile width from their own large copy, without downloading them again.
+	 *
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>} $index    Art index.
+	 * @param int                                                                                                                                                 $deadline Unix time to stop at.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
+	 */
+	private static function add_tiles( array $index, int $deadline ): array {
+		$dir   = self::dir();
+		$batch = null === $dir || time() >= $deadline ? array() : array_slice( self::without_tile( $index['files'] ), 0, self::TILE_BATCH );
+		if ( array() === $batch ) {
+			return $index;
+		}
+		// The batch is recorded before the first file is decoded: one that kills the run does not stop every later run.
+		$files = $index['files'];
+		foreach ( $batch as $id ) {
+			$index['files'][ $id ] = array( 'tried' => time() ) + $files[ $id ];
+		}
+		update_option( self::ART_OPTION, $index, false );
+		foreach ( $batch as $id ) {
+			$file = $files[ $id ];
+			if ( time() >= $deadline ) {
+				$index['files'][ $id ] = $file;
+			} elseif ( self::make_tile( $dir . '/' . $id, $file['avif'] ) ) {
+				unset( $file['tried'] );
+				$file['tile']          = true;
+				$index['files'][ $id ] = $file;
+			}
+		}
+		return $index;
+	}
+
+	/**
+	 * The tile width of one stored file in the formats it has.
+	 *
+	 * @param string $base File without its width.
+	 * @param bool   $avif Whether the file has AVIF copies.
+	 */
+	private static function make_tile( string $base, bool $avif ): bool {
+		foreach ( $avif ? array( 'webp', 'avif' ) : array( 'webp' ) as $type ) {
+			$editor = wp_get_image_editor( $base . '-512.webp' );
+			if ( is_wp_error( $editor ) ) {
+				return false;
+			}
+			$editor->set_quality( self::QUALITY );
+			if ( is_wp_error( $editor->resize( self::TILE, self::TILE, true ) ) || is_wp_error( $editor->save( $base . '-' . self::TILE . '.' . $type, 'image/' . $type ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Download one card art and store it at every width as webp, plus avif when the editor writes it.
 	 *
 	 * @param string $id Card id.
-	 * @return array{at: int, avif: bool}|null
+	 * @return array{at: int, tile: bool, avif: bool}|null
 	 */
 	private static function download( string $id ): ?array {
 		$dir = self::dir();
@@ -443,6 +555,7 @@ final class HS_Archetypes_Assets {
 		}
 		return array(
 			'at'   => time(),
+			'tile' => true,
 			'avif' => count( $done['image/avif'] ?? array() ) === count( self::WIDTHS ),
 		);
 	}
@@ -450,7 +563,7 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Stored art: signature per archetype, files per card, failed downloads.
 	 *
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function art_index(): array {
 		if ( null === self::$art ) {
