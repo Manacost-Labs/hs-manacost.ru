@@ -54,6 +54,7 @@
 	}
 	if (d.prerendering) {
 		// Chrome loads a page while its link is only hovered; the choice counts when the reader really comes.
+		mark();
 		d.addEventListener('prerenderingchange', start, { once: true });
 	} else {
 		start();

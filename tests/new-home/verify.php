@@ -200,6 +200,17 @@ check( 4 === $xp->query( './a[@class="hsh-event"]', $events )->length && 0 === $
 $paths = json_decode( $xp->query( '//button[@data-hsh-random]' )->item( 0 )->getAttribute( 'data-hsh-random' ), true );
 check( $paths && array_filter( $paths, static fn( $path ) => str_starts_with( $path, '/p' ) ) === $paths, 'Random articles are paths of this site' );
 
+// A quiet time: old articles leave their sections instead of standing there as new.
+foreach ( array( 28 => array( 'picks', 'missed' ), 60 => array( 'picks', 'bg', 'vip', 'std', 'news', 'missed' ), 80 => array( 'picks', 'bg', 'vip', 'std', 'news', 'missed', 'wild' ) ) as $days => $empty ) {
+	$GLOBALS['today'] = gmdate( 'Y-m-d', strtotime( '2026-12-26' ) + $days * DAY_IN_SECONDS );
+	$sections         = HS_New_Home_Posts::sections();
+	$gone             = array_keys( array_filter( array_diff_key( $sections, array( 'pool' => 1 ) ), static fn( $items ) => ! $items ) );
+	sort( $empty );
+	sort( $gone );
+	check( $empty === $gone, "Empty sections $days days after the last article: " . implode( ',', $gone ) );
+}
+$GLOBALS['today'] = '2026-12-27';
+
 // A deck whose class the site does not know still becomes the deck of the day, without art.
 $known            = $GLOBALS['decks'];
 $GLOBALS['decks'] = array( 909 => array( 'class' => 'Неизвестный' ) + $deck( 'Без класса', 60.0, 200, 0 ) );

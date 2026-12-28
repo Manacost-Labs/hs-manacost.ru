@@ -213,6 +213,9 @@
 					}
 				} );
 				more = null;
+			} else if ( more && old ) {
+				// The known list is of no use: until this read ends, nothing may pass for a whole one.
+				know( null );
 			}
 			paint();
 			if ( more && left ) {
@@ -470,6 +473,13 @@
 			gone( image );
 		}
 	} );
+
+	// Without a search for words the whole address after # would be taken for an anchor.
+	if ( ! ( 'fragmentDirective' in d ) ) {
+		all( '.hsh-event' ).forEach( function ( link ) {
+			link.href = link.href.replace( /:~:.*$/, '' );
+		} );
+	}
 
 	fresh();
 	related();

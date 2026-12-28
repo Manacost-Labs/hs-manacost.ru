@@ -1516,7 +1516,6 @@ html:has(.hsh-dialog[open]) {
 	}
 }
 
-/* Tablets. */
 /* Three narrow columns: the title takes most of the deck card, so the dark part goes under all of it. */
 @media (min-width: 1019px) and (max-width: 1199px) {
 	.hs-home .hsh-daily {
@@ -1528,6 +1527,7 @@ html:has(.hsh-dialog[open]) {
 	}
 }
 
+/* Tablets. */
 @media (min-width: 768px) and (max-width: 1018px) {
 	.hs-home {
 		--hsh-gap: 20px;

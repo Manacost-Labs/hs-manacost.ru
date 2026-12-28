@@ -146,12 +146,14 @@ try {
 		await context.addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
 		const page = await context.newPage();
 		page.on('pageerror', error => errors.push(`account: ${error.message}`));
-		let saved = 0, reads = 0, ended = 99;
+		let saved = 0, reads = 0, ended = 99, broken = 99;
 		await context.route('**/reader-api/v1/favorites**', route => {
 			const url = new URL(route.request().url());
+			if (url.pathname !== '/reader-api/v1/favorites' && broken < 99) return route.fulfill({ json: { saved: false, csrfToken: 'fixture' } });
 			if (url.pathname !== '/reader-api/v1/favorites') return route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
 			const number = Number(url.searchParams.get('cursor') || 1);
 			reads++;
+			if (number >= broken) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
 			if (number >= ended) return route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
 			return route.fulfill({ json: number < 8 ? { items: [{ postId: number === 1 && ended < 99 ? saved : 9000000 + number, createdAt: 1000 - number }], nextCursor: String(number + 1) } : { items: [{ postId: saved, createdAt: 1 }], nextCursor: null } });
 		});
@@ -172,10 +174,21 @@ try {
 		await pressed.waitFor();
 		await page.waitForLoadState('networkidle');
 		assert.equal(reads, 1, 'Then the newest page alone');
+		// Twenty newer bookmarks pushed the known ones off the first page and the next page fails: the part read so far
+		// must not pass for the whole list.
+		broken = 2;
+		await page.evaluate(() => sessionStorage.setItem('hs-home-account', '{"1":5}'));
+		await page.reload();
+		await page.waitForLoadState('networkidle');
+		await page.locator('.hsh-front [data-hsh-save]').nth(1).click();
+		await page.locator('[data-hsh-toast]', { hasText: 'Добавлено в закладки' }).waitFor();
+		assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-home-account')), 'null', 'A half-read list is not kept');
+		broken = 99;
+		await page.reload();
 		await pressed.click();
 		await page.locator('[data-hsh-toast]', { hasText: 'Вход закончился' }).waitFor();
 		assert.equal(await card.locator('[data-hsh-save]').getAttribute('aria-pressed'), 'false');
-		assert.equal(await stored(page, 'hs-bookmarks'), null, 'Removing does not leave a bookmark in the browser');
+		assert.equal(await stored(page, 'hs-bookmarks'), '[]', 'Removing does not leave a bookmark in the browser');
 		// The sign-in ends in the middle of the list: nothing of the account stays marked, the window of this browser opens.
 		ended = 2;
 		reads = 0;

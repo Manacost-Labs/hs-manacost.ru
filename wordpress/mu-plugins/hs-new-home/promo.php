@@ -23,7 +23,7 @@ final class HS_New_Home_Promo {
 	/**
 	 * `bar` is the short name in «Прямо сейчас»; without it the event shows only in the list, where `text` is a few words.
 	 * The link opens the article at `part`, the id of an anchor in it, and at `find`, words of the heading below that
-	 * anchor: a browser that cannot look for words stays at the anchor.
+	 * anchor. For a browser that cannot look for words home.js leaves the anchor alone.
 	 */
 	private const EVENTS = array(
 		array(
