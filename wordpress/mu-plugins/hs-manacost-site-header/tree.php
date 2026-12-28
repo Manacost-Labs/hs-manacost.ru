@@ -561,22 +561,19 @@ return array(
 			),
 		),
 	),
-	// Desktop second row (left) and its right-hand link.
+	// Desktop second row: plain words, the pictures belong to the first row and the dropdowns.
 	'secondary' => array(
 		array(
 			'label' => 'Все публикации',
 			'url'   => '/lenta-sajta-hearthstone/',
-			'icon'  => 'feed',
 		),
 		array(
 			'label' => 'Потасовки',
 			'url'   => '/category/pot/',
-			'icon'  => 'mug',
 		),
 		array(
 			'label' => 'Как начать играть',
 			'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
-			'icon'  => 'sprout',
 		),
 		...(
 			class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
@@ -584,7 +581,6 @@ return array(
 				array(
 					'label' => 'Архетипы',
 					'url'   => '/archetypes/',
-					'icon'  => 'category',
 				),
 			)
 			: array()
@@ -596,12 +592,12 @@ return array(
 				array(
 					'label' => 'Библиотека карт',
 					'url'   => '/library/',
-					'icon'  => 'book',
 				),
 			)
 		),
 		...$hs_header_patches,
 	),
+	// Phone panel; desktop has the strip right under the header.
 	'telegram'  => array(
 		'label' => 'Telegram',
 		'url'   => 'https://t.me/manacost_ru',

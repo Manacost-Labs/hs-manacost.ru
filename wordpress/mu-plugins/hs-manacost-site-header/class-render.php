@@ -312,9 +312,9 @@ final class HS_Manacost_Site_Header_Render {
 	private static function second_row( array $tree, string $here ): string {
 		$html = '<div class="hs-hdr__row2"><ul class="hs-hdr__secondary">';
 		foreach ( (array) ( $tree['secondary'] ?? array() ) as $item ) {
-			$html .= '<li>' . self::link( 'hs-hdr__link', (string) $item['url'], self::icon( (string) ( $item['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( (string) $item['label'] ) . '</span>', $here ) . '</li>';
+			$html .= '<li>' . self::link( 'hs-hdr__link', (string) $item['url'], '<span class="hs-hdr__text">' . esc_html( (string) $item['label'] ) . '</span>', $here ) . '</li>';
 		}
-		return $html . '</ul>' . self::home_switch() . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__tg' ) . '</div>';
+		return $html . '</ul>' . self::home_switch() . '</div>';
 	}
 
 	/** «Главная: Новая | Старая» while the hs-new-home module offers both. */

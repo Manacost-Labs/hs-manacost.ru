@@ -408,34 +408,18 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	.hs-hdr .hs-hdr__secondary {
 		display: flex;
 		gap: 26px;
+		white-space: nowrap;
 	}
 
-	.hs-hdr .hs-hdr__secondary a,
-	.hs-hdr .hs-hdr__tg {
+	.hs-hdr .hs-hdr__secondary a {
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
 		block-size: 40px;
 		color: var(--hh-muted);
 	}
 
 	.hs-hdr .hs-hdr__secondary a:hover,
 	.hs-hdr .hs-hdr__secondary a[aria-current] {
-		color: var(--hh-text);
-	}
-
-	.hs-hdr .hs-hdr__secondary .hs-hdr__i,
-	.hs-hdr .hs-hdr__tg .hs-hdr__i {
-		inline-size: 20px;
-		block-size: 20px;
-	}
-
-	.hs-hdr .hs-hdr__tg {
-		margin-inline-start: auto;
-		color: var(--hh-ico);
-	}
-
-	.hs-hdr .hs-hdr__tg:hover {
 		color: var(--hh-text);
 	}
 
@@ -593,29 +577,8 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	}
 }
 
-.hs-hdr .hs-hdr__switch + .hs-hdr__tg {
-	margin-inline-start: 0;
-}
-
-/* The row with the switch: links stay on one line down to the narrowest desktop. */
-.hs-hdr .hs-hdr__row2:has(.hs-hdr__switch) .hs-hdr__secondary {
-	gap: 18px;
-	white-space: nowrap;
-}
-
-@media (max-width: 1199px) {
-	.hs-hdr .hs-hdr__row2:has(.hs-hdr__switch) .hs-hdr__secondary {
-		gap: 14px;
-	}
-
-	/* Telegram has its own line right under the header. */
-	.hs-hdr .hs-hdr__switch + .hs-hdr__tg {
-		display: none;
-	}
-}
-
-/* No room for the word beside Telegram: the house says it, the full name is in the hint of each half. */
-.hs-hdr .hs-hdr__row2 .hs-hdr__switch-name > span:last-child {
+/* The second row is words only; the house stays in the phone panel, where every line has a picture. */
+.hs-hdr .hs-hdr__row2 .hs-hdr__switch-name .hs-hdr__i {
 	display: none;
 }
 

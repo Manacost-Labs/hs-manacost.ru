@@ -2,7 +2,7 @@
 
 `wordpress/mu-plugins/hs-manacost-site-header.php` draws the new header from one navigation tree
 (`hs-manacost-site-header/tree.php`): on desktop the logo button, five sections with dropdowns, VIP, theme, search
-and cabinet plus a second row; on phones and tablets «Меню», logo, VIP, search, four quick links and a panel with
+and cabinet plus a second row of plain words; on phones and tablets «Меню», logo, VIP, search, four quick links and a panel with
 one level per section. The brief is Trello card T0Xc6682; the tracker button is left out until its release.
 
 ## How it is wired
@@ -38,9 +38,11 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
 - «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the
   phone panel, as in the old menu. The desktop second row ends with «Библиотека карт» and «Патчи»
   (`/patches/`); phones have no second row and reach «Патчи» from «Новости».
-- The two-half switch «Новая | Старая» stands before Telegram in the second row and above «Кабинет» in the phone panel
+- The two-half switch «Главная: Новая | Старая» ends the second row and stands above «Кабинет» in the phone panel
   while [hs-new-home](new-home.md) is on; its script marks `<html>` and the stylesheet puts the gold mark under the
-  current half. Up to 1199px the row's Telegram link gives way to it: the Telegram strip is right below.
+  current half.
+- The second row has no pictures and no Telegram link, by the owner's request (28 December 2026: overloaded): the
+  Telegram strip is right below it and the top strip has the icon.
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
 - The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and

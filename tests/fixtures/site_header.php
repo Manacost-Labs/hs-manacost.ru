@@ -239,7 +239,8 @@ foreach ( $xp->query( '//ul[@class="hs-hdr__quick"]/li/a' ) as $a ) {
 }
 check( array( 'Колоды', 'Сборки БГ', 'Герои БГ', 'Новости' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
 check( 2 === $xp->query( '//a[contains(@href,"/account/") or contains(@href,"/p9/")]' )->length, 'Cabinet on the desktop bar and in the phone panel' );
-check( 2 === $xp->query( '//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram in the second row and in the panel' );
+check( 1 === $xp->query( '//a[@href="https://t.me/manacost_ru"]' )->length && 1 === $xp->query( '//div[@data-hs-level="root"]//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram only in the phone panel: desktop has the strip under the header' );
+check( 6 === $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' )->length && 0 === $xp->query( '//ul[@class="hs-hdr__secondary"]//*[contains(@class,"hs-hdr__i")]' )->length, 'The second row is six plain words' );
 check( ! str_contains( $html, 'Трекер' ), 'No tracker button before its release' );
 
 // Icons: one mask class per name, each with a rule in the stylesheet; no inline SVG in the page.
@@ -256,9 +257,9 @@ foreach ( HS_Manacost_Site_Header_Render::ICONS as $name ) {
 // Picture tiles and class crests use their own artwork. Ignore trailing navigation arrows.
 preg_match_all( '/\.hs-hdr__i--([a-z]+) \{ --hh-i: url\("([^"]+)"\)/', $css, $rules );
 $masks = array_combine( $rules[1], $rules[2] );
-foreach ( $xp->query( '//div[@class="hs-hdr__dd" or @data-hs-level] | //ul[@class="hs-hdr__secondary"]' ) as $menu ) {
+foreach ( $xp->query( '//div[@class="hs-hdr__dd" or @data-hs-level]' ) as $menu ) {
 	$seen = array();
-	foreach ( $xp->query( './/ul[@class="hs-hdr__list" or @class="hs-hdr__plist"]/li/* | self::ul/li/a', $menu ) as $link ) {
+	foreach ( $xp->query( './/ul[@class="hs-hdr__list" or @class="hs-hdr__plist"]/li/*', $menu ) as $link ) {
 		$label = trim( $link->textContent );
 		$icon  = $link->firstElementChild;
 		check( $icon && preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $match ), 'Missing icon for ' . $label );
@@ -327,7 +328,7 @@ if ( ! class_exists( 'HS_New_Home_Switch' ) ) {
 $both = new DOMDocument();
 $both->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
 $bx   = new DOMXPath( $both );
-foreach ( array( '//div[contains(@class,"hs-hdr__row2")]/div[@class="hs-hdr__switch"][following-sibling::a[contains(@class,"hs-hdr__tg")]]', '//div[@data-hs-level="root"]/div[@class="hs-hdr__switch"][following-sibling::div[@class="hs-hdr__pfoot"]]' ) as $place ) {
+foreach ( array( '//div[contains(@class,"hs-hdr__row2")]/div[@class="hs-hdr__switch"][not(following-sibling::*)]', '//div[@data-hs-level="root"]/div[@class="hs-hdr__switch"][following-sibling::div[@class="hs-hdr__pfoot"]]' ) as $place ) {
 	check( 1 === $bx->query( $place . '//*[contains(@class,"hs-hdr__i--home")]' )->length, 'The home page switch stands in ' . $place );
 }
 
