@@ -75,25 +75,47 @@ final class HS_New_Home_Posts {
 	}
 
 	/**
-	 * Rank open articles first, alternating modes within each access level.
+	 * Latest released patch per format. A Battlegrounds hotfix does not age constructed guides.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function patch_dates(): array {
+		$dates = array();
+		$today = current_datetime()->format( 'Y-m-d' );
+		foreach ( class_exists( HS_Patch_Archive::class ) ? HS_Patch_Archive::catalog() : array() as $patch ) {
+			if ( $patch['date'] > $today ) {
+				continue;
+			}
+			foreach ( $patch['modes'] as $mode ) {
+				$dates[ $mode ] = max( $dates[ $mode ] ?? '', $patch['date'] );
+			}
+		}
+		return $dates;
+	}
+
+	/**
+	 * Prefer current guides, alternating modes within each access level.
 	 * The browser keeps this order when replacing articles already read.
 	 *
 	 * @return list<array<string, mixed>>
 	 */
 	private static function missed(): array {
 		$items = self::take( 12, array(), array_merge( HS_New_Home_Labels::NEWS, array( 'pot' ) ), self::newer( 45 ) );
+		$dates = self::patch_dates();
 		$views = array();
-		foreach ( $items as $item ) {
-			$views[ $item['id'] ] = (int) get_post_meta( $item['id'], self::WEEKLY_VIEWS, true );
+		foreach ( $items as $index => $item ) {
+			$mode                              = in_array( $item['mode'], array( 'std', 'wild' ), true ) ? 'hs' : $item['mode'];
+			$items[ $index ]['previous_patch'] = $item['date'] < ( $dates[ $mode ] ?? '' );
+			$views[ $item['id'] ]              = (int) get_post_meta( $item['id'], self::WEEKLY_VIEWS, true );
 		}
 		// Stable sorts keep the newest first for equal or missing counters.
 		usort( $items, static fn( $a, $b ) => $views[ $b['id'] ] <=> $views[ $a['id'] ] );
 		$counts = array();
 		$ranks  = array();
 		foreach ( $items as $item ) {
-			$group                = $item['mode'] . (int) $item['vip'];
+			$group                = $item['mode'] . (int) $item['vip'] . (int) $item['previous_patch'];
 			$counts[ $group ]     = ( $counts[ $group ] ?? 0 ) + 1;
-			$ranks[ $item['id'] ] = array( $item['vip'], $counts[ $group ] );
+			$ranks[ $item['id'] ] = array( $item['previous_patch'], $item['vip'], $counts[ $group ] );
 		}
 		usort( $items, static fn( $a, $b ) => $ranks[ $a['id'] ] <=> $ranks[ $b['id'] ] );
 		return $items;

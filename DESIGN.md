@@ -350,7 +350,7 @@ page (`hs_reader_profile_hero()`):
 
 Without a choice the cover shows the favorite class, and without a class the
 general hero art. Settings hold the text form, the avatar, the covers and the
-frames as separate groups. A cover or a frame saves on click and shows in the
+frames and the reading history as separate groups. A cover or a frame saves on click and shows in the
 header at once. Nothing links to a “public profile”: the address is the profile.
 
 The HTML does not know who is looking, so until the service answers only the

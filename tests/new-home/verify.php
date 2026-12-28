@@ -87,6 +87,9 @@ final class HS_Archetypes_Page {
 	public static function detail_path( $mode, $slug ) { return "/archetypes/$slug/"; }
 	public static function purge( $paths ) { $GLOBALS['purged'] = $paths; }
 }
+final class HS_Patch_Archive {
+	public static function catalog() { return $GLOBALS['patches'] ?? array(); }
+}
 final class HS_Archetypes_Data {
 	public static function slice( $mode, $rank, $period ) { return array( 'fetched' => time() - $GLOBALS['age'] ); }
 	public static function rows( $mode, $rank, $period ) {
@@ -295,6 +298,17 @@ check( 473 === $visible[0]['id'], 'Weekly reader demand brings the more popular 
 check( 'std' === $visible[1]['mode'], 'A different mode before another BG guide' );
 check( ! in_array( true, array_column( $visible, 'vip' ), true ), 'Four open guides available even without view counters' );
 check( 8 === count( $sections['picks'] ), 'Weekly picks still have a second page' );
+$GLOBALS['patches'] = array(
+	'38.2' => array( 'date' => '2026-12-21', 'modes' => array( 'bg' ) ),
+	'38.1' => array( 'date' => '2026-12-15', 'modes' => array( 'hs' ) ),
+	'38.3' => array( 'date' => '2026-12-30', 'modes' => array( 'hs' ) ),
+);
+$GLOBALS['posts'][475]->post_date = '2026-12-21';
+$ranked = HS_New_Home_Posts::sections()['missed'];
+check( 475 === $ranked[0]['id'], 'A current BG guide beats a popular guide from before the balance change' );
+check( 'std' === $ranked[1]['mode'] && empty( $ranked[1]['previous_patch'] ), 'A BG patch and future releases do not age Standard guides' );
+check( ! empty( array_column( $ranked, 'previous_patch', 'id' )[473] ), 'A previous patch is a fallback even after personalization' );
+$GLOBALS['patches'] = array();
 unset( $GLOBALS['posts'][487]->meta, $GLOBALS['posts'][488]->meta, $GLOBALS['posts'][489]->meta );
 $sections = HS_New_Home_Posts::sections();
 check( in_array( 490, array_column( $sections['missed'], 'id' ), true ), 'A popular article in an incomplete weekly batch remains available' );

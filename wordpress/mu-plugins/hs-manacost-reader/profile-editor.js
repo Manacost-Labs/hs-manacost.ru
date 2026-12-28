@@ -91,6 +91,9 @@
 		const overview = root.querySelector( '[data-reader-profile-overview]' );
 		const hero = root.querySelector( '[data-profile-hero]' );
 		const lookPanel = root.querySelector( '[data-reader-look]' );
+		const pause = form.querySelector( '[data-reading-paused]' );
+		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
+		const notice = form.querySelector( '[data-reading-status]' );
 		const lookButtons = [ 'cover', 'frame' ].flatMap( kind => [ ...root.querySelectorAll( `[data-reader-${ kind }]` ) ].map( node => ( { node, kind, key: node.getAttribute( `data-reader-${ kind }` ) || null } ) ) );
 		const defaultCover = root.querySelector( '[data-reader-default-cover]' );
 		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
@@ -251,6 +254,7 @@
 			const profile = validProfile( rawProfile, options.avatarEndpoint );
 			if ( typeof nextCsrfToken !== 'string' || ! nextCsrfToken ) throw new Error( 'invalid_profile' );
 			csrfToken = nextCsrfToken;
+			if ( pause ) pause.checked = paused();
 			form.hidden = false;
 			overview.hidden = false;
 			if ( serverProfile?.id === profile.id && profile.version < knownVersion ) {
@@ -298,6 +302,7 @@
 			serverProfile = null;
 			socialFieldsAvailable = false;
 			csrfToken = '';
+			if ( notice ) notice.textContent = '';
 			knownVersion = 0;
 			dirty = false;
 			fill( { displayName: '', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null } );
@@ -529,6 +534,22 @@
 				repeat: deleteAvatar,
 			} );
 		}
+
+		pause?.addEventListener( 'change', () => {
+			document.cookie = 'hs_reading_paused=1; Path=/; Secure; SameSite=Lax; Max-Age=' + ( pause.checked ? 31536000 : 0 );
+			notice.textContent = paused() === pause.checked ? '' : 'Не удалось сохранить настройку.';
+			pause.checked = paused();
+		} );
+		form.querySelector( '[data-reading-clear]' )?.addEventListener( 'click', async ( { currentTarget: button } ) => {
+			const token = csrfToken;
+			if ( ! token || ! confirm( 'Очистить историю чтения на всех устройствах?' ) ) return;
+			button.disabled = true;
+			const result = await fetch( '/reader-api/v1/reading-history', {
+				method: 'DELETE', headers: { 'X-Reader-CSRF': token }, signal: AbortSignal.timeout( 5000 ),
+			} ).catch( () => null );
+			button.disabled = false;
+			if ( token === csrfToken ) notice.textContent = result?.ok ? 'История чтения очищена.' : 'Не удалось очистить историю.';
+		} );
 
 		form.addEventListener( 'submit', ( event ) => { event.preventDefault(); saveProfile(); } );
 		form.addEventListener( 'input', ( event ) => {

@@ -1,3 +1,4 @@
+import { readControlInput } from './community-controls-http.js';
 import { ReaderCommentError, fail } from './community-errors.js';
 import { verifiedReader, verifiedWriter } from './profile-http.js';
 import { requireSameSession } from './community-session.js';
@@ -22,7 +23,7 @@ async function noBody(request) {
 /** Private favorites API. Article identity comes exclusively from signed WordPress metadata. */
 export function createFavoriteRoutes({ community, store, profiles, identity, validWrite, json, csrf }) {
   if (!community?.favorites || !community.favoriteEditorial) return async () => null;
-  const { favorites, favoriteEditorial } = community;
+  const { favorites, favoriteEditorial, history } = community;
   async function reader(id, signal, writer = false) {
     const verified = writer ? await verifiedWriter(store, identity, id, signal) : await verifiedReader(store, identity, id, signal);
     if (!verified) fail(401, 'not_authenticated');
@@ -30,11 +31,35 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     const profile = profiles.getOrCreate(verified.session.userId, writer ? undefined : verified.profile.displayName);
     return { session: verified.session, profile };
   }
+  async function readingHistory(request, url, id, signal) {
+    const { method } = request;
+    if (!['GET', 'PUT', 'DELETE'].includes(method)) return null;
+    if (!store.getSession(id)) fail(401, 'not_authenticated');
+    if (method !== 'GET' && !validWrite(request, id)) fail(403, 'invalid_request');
+    if (url.search || method === 'DELETE' && !await noBody(request)) fail(400, 'invalid_input');
+    const postId = method === 'PUT' ? (await readControlInput(request, 'postId')).postId : null;
+    if (method === 'PUT' && (!Number.isSafeInteger(postId) || postId < 1)) fail(400, 'invalid_input');
+    const verified = await verifiedWriter(store, identity, id, signal);
+    if (!verified) fail(401, 'not_authenticated');
+    const { session } = verified;
+    const articles = method === 'PUT' ? await favoriteEditorial.get([postId], signal) : null;
+    requireSameSession(store, id, session, signal);
+    const profile = profiles.row(session.userId);
+    if (method === 'GET') return json(200, { postIds: profile ? history.list(profile.id) : [], favoriteClass: profile?.favorite_class ?? null, csrfToken: csrf(id) });
+    if (method === 'DELETE') {
+      if (profile) history.clear(profile.id);
+    } else {
+      if (articles.get(postId)?.allowed !== true) fail(404, 'not_found');
+      history.record(profile?.id ?? profiles.getOrCreate(session.userId).id, postId);
+    }
+    return json(200, { ok: true });
+  }
   return async (request, url, id, signal) => {
     const match = url.pathname.match(favoriteRoute);
     const list = url.pathname === listRoute;
-    if (!match && !list) return null;
     try {
+      if (history && url.pathname === '/reader-api/v1/reading-history') return await readingHistory(request, url, id, signal);
+      if (!match && !list) return null;
       if (list) {
         if (request.method !== 'GET' || [...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1) return null;
         if (!store.getSession(id)) fail(401, 'not_authenticated');

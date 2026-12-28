@@ -97,7 +97,7 @@ function start() {
   const timer = setInterval(async () => {
     if (draining) return;
     draining = true;
-    try { store.cleanup(); community?.comments.cleanup(); await drainRevocations(store, identity); } catch { /* Retry on the next tick; never log tokens. */ }
+    try { store.cleanup(); community?.comments.cleanup(); community?.history.cleanup(); await drainRevocations(store, identity); } catch { /* Retry on the next tick; never log tokens. */ }
     finally { draining = false; }
   }, 15_000);
   timer.unref();

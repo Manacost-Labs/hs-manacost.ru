@@ -240,7 +240,8 @@ echo json_encode($GLOBALS['assets']);'''
         # 2.5 KB for the cabinet in the site's own look with a quiet sign-in
         # placeholder (owner request, 2026-12-14). The one-page profile (covers,
         # frames and settings tab, 2026-12-28) replaced more code than it added.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 197_000)
+        # The private reading history of the same day took about 2.5 KB.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 198_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)

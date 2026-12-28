@@ -160,6 +160,11 @@ function hs_manacost_reader_settings_form(): string {
 		. '<p id="mc-reader-social-help" class="mc-reader__field--wide mc-ui-help" data-reader-social-help></p></div>'
 		. '<div class="mc-reader__form-actions"><button class="mc-profile__button" data-reader-save-profile type="submit">' . hs_manacost_reader_account_icon( 'check' ) . '<span>Сохранить изменения</span></button>'
 		. '<a class="mc-reader__hearthpulse" data-reader-hearthpulse target="_blank" rel="noopener" hidden>Профиль HearthPulse</a></div></section>'
+		. '<section class="mc-reader__setting" aria-labelledby="mc-reader-history-title"><h2 class="mc-profile__heading" id="mc-reader-history-title">История чтения</h2>'
+		. '<p class="mc-reader__help mc-ui-help">Для рекомендаций на главной сохраняем до 100 прочитанных статей за 45 дней. История видна только вам.</p>'
+		. '<label class="mc-reader__check"><input type="checkbox" data-reading-paused><span>Не сохранять историю на этом устройстве</span></label>'
+		. '<button type="button" class="mc-reader__text-button mc-ui-button mc-ui-button--text" data-reading-clear>' . hs_manacost_reader_account_icon( 'trash' ) . '<span>Очистить историю чтения</span></button>'
+		. '<p class="mc-ui-help" data-reading-status role="status"></p></section>'
 		. '<div class="mc-reader__editor-bar"><p class="mc-reader__editor-status" data-reader-editor-status role="status" aria-live="polite"></p>'
 		. '<button class="mc-ui-button mc-ui-button--secondary" data-reader-retry-profile type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Повторить</span></button>'
 		. '<button class="mc-ui-button mc-ui-button--secondary" data-reader-reload-version type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Обновить версию</span></button></div></form>';

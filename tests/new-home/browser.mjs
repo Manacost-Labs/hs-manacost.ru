@@ -163,12 +163,51 @@ try {
 		await page.context().close();
 	}
 
+	// The same cached HTML follows the reader, including reads on another device.
+	{
+		const page = await open(390);
+		const rows = page.locator('[data-hsh-missed] article');
+		const visible = () => rows.evaluateAll(cards => cards.filter(c => !c.hidden).map(c => Number(c.dataset.id)));
+		const ids = await rows.evaluateAll(cards => cards.map(c => Number(c.dataset.id)));
+		const first = await visible();
+		await page.evaluate(list => localStorage.setItem('hs-home-opened', JSON.stringify(list)), ids);
+		await page.reload();
+		assert.equal(await page.getByText('Вы могли пропустить', { exact: true }).isVisible(), false, 'No recycled reads');
+		await page.evaluate(() => localStorage.clear());
+		await page.clock.install({ time: new Date('2026-12-28T01:00Z') });
+		await page.reload();
+		const before = await visible();
+		await page.clock.fastForward(6 * 3600000);
+		await page.reload();
+		assert.notDeepEqual(await visible(), before, 'Next six-hour selection on the same HTML');
+		const want = await rows.evaluateAll(cards => cards.find(c => !c.querySelector('.hsh-vip') && c.dataset.tags.startsWith('wild ')).dataset.tags);
+		await page.evaluate(tags => localStorage.setItem('hs-home-tastes', JSON.stringify(tags.split(' '))), want);
+		await page.reload();
+		assert.match(await rows.first().getAttribute('data-tags'), /^wild /, 'Recent interests move Wild up');
+		await page.context().addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
+		await page.route('**/reader-api/v1/favorites**', route => route.fulfill({ json: { items: [] } }));
+		let history = [];
+		await page.route('**/reader-api/v1/reading-history', route => route.fulfill({ json: { postIds: history, favoriteClass: "mage" } }));
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.match(await rows.first().getAttribute('data-tags'), /mage-hearthstone/, 'Profile class even before first read');
+		history = first;
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.equal((await visible()).length, 4);
+		assert.ok((await visible()).every(id => !first.includes(id)), 'Replace account reads first');
+		assert.equal(await stored(page, 'hs-home-opened'), null, 'Account data stays out of local storage');
+		history = ids;
+		await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+		await page.locator('.hsh-shelf--missed').waitFor({ state: 'hidden', timeout: 3000 });
+		await page.context().close();
+	}
+
 	// A signed-in reader: a bookmark far down the account's list is shown, and an ended sign-in is told.
 	{
 		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 		await context.addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
 		const page = await context.newPage();
 		page.on('pageerror', error => errors.push(`account: ${error.message}`));
+		await context.route('**/reader-api/v1/reading-history', route => route.fulfill({ status: 503, json: {} }));
 		let saved = 0, reads = 0, ended = 99, broken = 99;
 		await context.route('**/reader-api/v1/favorites**', route => {
 			const url = new URL(route.request().url());

@@ -60,6 +60,10 @@
 .mc-reader .mc-reader__upload:has(input:disabled){opacity:.65;cursor:not-allowed;}
 .mc-reader .mc-reader__upload input:disabled{cursor:not-allowed;}
 .mc-reader .mc-reader__text-button{margin-top:4px;}
+.mc-reader .mc-reader__setting>.mc-ui-help{margin:14px 0 0;}
+.mc-reader .mc-reader__setting>.mc-reader__text-button{padding-left:0;}
+.mc-reader .mc-reader__check{display:flex;width:fit-content;align-items:center;gap:10px;min-height:44px;color:var(--mc-r-ink);font:400 15px/22px var(--mc-ui-body);cursor:pointer;}
+.mc-reader .mc-reader__check input{flex:none;width:18px;height:18px;margin:0;accent-color:#0b3a52;}
 .mc-reader .mc-reader__presets{min-width:0;margin:0;padding:0;border:0;}
 .mc-reader .mc-reader__presets legend{padding:0;}
 .mc-reader .mc-reader__preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;}
