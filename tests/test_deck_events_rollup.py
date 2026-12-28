@@ -337,7 +337,7 @@ class FakeWpdb {
         } elseif (preg_match("/event_type = '([^']+)'/", $sql, $m)) {
             $types = array($m[1]);
         }
-        if (preg_match("/tt\.term_id = (\d+)/", $sql, $m)) {
+        if (preg_match("/tt\.term_id (?:= |IN \()(\d+)/", $sql, $m)) {
             $term_id = (int) $m[1];
         }
         $post_gt_zero = strpos($sql, 'post_id > 0') !== false;
@@ -392,7 +392,7 @@ class FakeWpdb {
             foreach ($filtered as $r) {
                 $day = $is_daily ? $r['event_day'] : substr($r['event_time'], 0, 10);
                 if (!isset($buckets[$day])) {
-                    $buckets[$day] = array('event_day' => $day, 'events' => 0);
+                    $buckets[$day] = array('term_id' => $term_id, 'event_day' => $day, 'events' => 0);
                 }
                 $buckets[$day]['events'] += $is_daily ? (int) $r['events'] : 1;
             }
@@ -415,7 +415,21 @@ class FakeWpdb {
 $wpdb = new FakeWpdb();
 $GLOBALS['wpdb'] = $wpdb;
 
-require_once $argv[1];
+if ($scenario === 'trends_previous') {
+    class Unified_HS_Deck_Events {
+        public static function daily_counts_for_archetype($id, $from, $to) {
+            return [['event_day' => $from, 'events' => $id]];
+        }
+    }
+} elseif ($scenario === 'trends_legacy') {
+    class Unified_HS_Deck_Copy_Events {
+        public static function daily_counts_for_archetype($id, $from, $to) {
+            return [['event_day' => $from, 'copies' => $id]];
+        }
+    }
+} else {
+    require_once $argv[1];
+}
 
 function seed_sample_rows(FakeWpdb $wpdb) {
     // now = 2026-12-06; retain 30d => cutoff_day = 2026-11-06
@@ -443,7 +457,65 @@ function seed_sample_rows(FakeWpdb $wpdb) {
 
 $out = array();
 
-if ($scenario === 'invariance') {
+if (str_starts_with($scenario, 'trends')) {
+    require_once dirname($argv[1]) . '/class-admin-dashboard.php';
+    function esc_html($s) { return htmlspecialchars($s); }
+    function esc_attr($s) { return htmlspecialchars($s); }
+    function number_format_i18n($n, $decimals = 0) { return number_format($n, $decimals); }
+    function get_term($id, $taxonomy) { return $id === 99 ? false : (object) ['name' => "Term $id"]; }
+    function is_wp_error($item) { return false; }
+
+    // Execute the actual joins, date bounds and grouping, including a deck with two archetypes.
+    $wpdb = new class extends FakeWpdb {
+        public $posts = 'posts', $postmeta = 'postmeta', $reads = 0, $db;
+        public function get_var($sql) {
+            if (str_starts_with($sql, 'SHOW')) return parent::get_var($sql);
+            ++$this->reads;
+            return $this->db->querySingle($sql);
+        }
+        public function get_results($sql, $output = ARRAY_A) {
+            ++$this->reads;
+            $result = $this->db->query($sql);
+            $rows = [];
+            while ($row = $result->fetchArray(SQLITE3_ASSOC)) $rows[] = $row;
+            return $rows;
+        }
+    };
+    $wpdb->has_raw_table = $scenario !== 'trends_daily';
+    $wpdb->has_daily_table = $scenario !== 'trends_raw';
+    $wpdb->db = new SQLite3(':memory:');
+    $wpdb->db->enableExceptions(true);
+    $wpdb->db->exec("
+        CREATE TABLE posts (ID INTEGER, post_status TEXT, post_type TEXT);
+        CREATE TABLE postmeta (post_id INTEGER, meta_key TEXT, meta_value TEXT);
+        CREATE TABLE wp_ksoo_term_relationships (object_id INTEGER, term_taxonomy_id INTEGER);
+        CREATE TABLE wp_ksoo_term_taxonomy (term_taxonomy_id INTEGER, term_id INTEGER, taxonomy TEXT);
+        CREATE TABLE wp_ksoo_manacost_deck_events (post_id INTEGER, event_time TEXT, event_type TEXT);
+        CREATE TABLE wp_ksoo_manacost_deck_events_daily (post_id INTEGER, event_day TEXT, event_type TEXT, events INTEGER);
+        INSERT INTO posts VALUES (1,'publish','hs_deck'),(2,'draft','hs_deck'),(3,'trash','hs_deck'),(4,'publish','page');
+        INSERT INTO postmeta VALUES (1,'_deck_copies','17'),(2,'_deck_copies','9'),(3,'_deck_copies','45'),
+                                    (4,'_deck_copies','20'),(1,'_deck_games','4');
+        INSERT INTO wp_ksoo_term_relationships VALUES (1,100),(1,101),(2,101),(3,101),(4,100),(2,102);
+        INSERT INTO wp_ksoo_term_taxonomy VALUES (100,7,'deck_archetype'),(101,8,'deck_archetype'),(102,7,'deck_class');
+        INSERT INTO wp_ksoo_manacost_deck_events VALUES
+            (1,'2026-11-05 00:00:00','deck_copy'),(2,'2026-11-07 23:59:59','deck_copy'),
+            (2,'2026-11-08 00:00:00','deck_copy'),(1,'2026-11-06 22:00:00','deck_view');
+        INSERT INTO wp_ksoo_manacost_deck_events_daily VALUES
+            (1,'2026-11-05','deck_copy',5),(2,'2026-11-05','deck_copy',2),
+            (1,'2026-11-04','deck_copy',3),(1,'2026-11-06','like',2);
+    ");
+    $panel = new ReflectionMethod(Unified_HS_Admin_Dashboard::class, 'render_stats_rank_panel');
+    $items = [];
+    foreach (array_merge(range(7, 18), [0, 99]) as $id) {
+        $items[] = ['term_id' => $id, 'label' => 'Label', 'score' => 1, 'copies' => 3, 'decks' => 1, 'games' => 0];
+    }
+    ob_start();
+    $panel->invoke(Unified_HS_Admin_Dashboard::get_instance(), 'Top', $items, 'Empty', $scenario !== 'trends_off',
+        ['from' => '2026-11-05', 'to' => '2026-11-07']);
+    preg_match_all('/data-trend="([^"]+)"/', ob_get_clean(), $matches);
+    $out = ['reads' => $wpdb->reads, 'trends' => array_map(
+        fn($data) => json_decode(html_entity_decode($data), true, 512, JSON_THROW_ON_ERROR), $matches[1])];
+} elseif ($scenario === 'invariance') {
     seed_sample_rows($wpdb);
     $before = array(
         'counts_all' => Unified_HS_Deck_Events::counts_by_post('2026-10-01', '2026-12-06'),
@@ -725,6 +797,32 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, f"stderr={completed.stderr}\nstdout={completed.stdout}")
         return json.loads(completed.stdout)
 
+    def test_trend_panel_batches_all_twelve_archetypes_without_mixing_decks_or_days(self) -> None:
+        for scenario, first, second, last, reads in (
+            ("trends", 6, 8, 1, 3), ("trends_raw", 1, 1, 1, 2), ("trends_daily", 5, 7, 0, 2),
+        ):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                expected = []
+                for term_id in range(7, 19):
+                    start = {7: first, 8: second}.get(term_id, 0)
+                    end = last if term_id == 8 else 0
+                    expected.append({
+                        "termId": term_id, "title": f"Term {term_id}", "from": "2026-11-05", "to": "2026-11-07",
+                        "total": start + end, "currentTotal": {7: 17, 8: 26}.get(term_id, 0),
+                        "days": [{"day": "2026-11-05", "copies": start}, {"day": "2026-11-06", "copies": 0},
+                                 {"day": "2026-11-07", "copies": end}],
+                    })
+                self.assertEqual(result["trends"], expected + [[]])
+                self.assertLessEqual(result["reads"], reads)
+        self.assertEqual(self.run_scenario("trends_off"), {"reads": 0, "trends": []})
+
+    def test_trends_support_an_in_flight_request_with_the_previous_events_class(self) -> None:
+        for scenario in ("trends_previous", "trends_legacy"):
+            with self.subTest(scenario=scenario):
+                rows = self.run_scenario(scenario)["trends"]
+                self.assertEqual([(row["total"], row["currentTotal"]) for row in rows[:2]], [(7, 17), (8, 26)])
+
     def test_rollup_preserves_exact_metrics_across_all_read_methods(self) -> None:
         result = self.run_scenario("invariance")
         self.assertEqual(result["res1"]["days_rolled"], 2)
@@ -734,6 +832,10 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertEqual(result["res2"]["days_rolled"], 0)
         self.assertEqual(result["res2"]["rows_deleted"], 0)
         self.assertEqual(result["before"], result["after"])
+        self.assertEqual(result["before"]["archetype"], [
+            {"event_day": "2026-10-22", "events": 1}, {"event_day": "2026-11-05", "events": 2},
+            {"event_day": "2026-11-06", "events": 1},
+        ])
         self.assertEqual(result["raw_remaining_dates"], ["2026-11-06", "2026-11-30", "2026-12-06"])
         self.assertEqual(result["res3"]["days_rolled"], 1)
         self.assertEqual(result["after_late_101_views"], 3)

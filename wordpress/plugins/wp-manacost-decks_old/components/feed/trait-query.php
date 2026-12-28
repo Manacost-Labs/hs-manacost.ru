@@ -209,6 +209,9 @@ trait HS_Decks_Feed_Query {
         return $args;
     }
 
+    /** One request, from the public route's count to the matching shortcode. */
+    private ?array $route_scan = null;
+
     /** The route counts exactly the same selection as the visible feed. */
     private function public_feed_pages(string $slug, int $per_page): int {
         $key = sprintf('hs_decks_public_pages_v2_%s_%d_%d', $slug ?: 'all', $per_page, self::get_decks_cache_version());
@@ -219,21 +222,21 @@ trait HS_Decks_Feed_Query {
         }
         $filters = HS_Decks_Feed_Filters::read(array(), array('hs_class' => $slug));
         $args = $this->build_deck_feed_query_args($filters, $per_page);
-        $pages = $this->get_filtered_feed_page_data($args, $per_page)['pages'];
+        $pages = $this->get_filtered_feed_page_data($args, $per_page, false, $ttl > 0)['pages'];
         if ($ttl > 0) {
             self::cache_mode_result($key, $pages, $ttl);
         }
         return $pages;
     }
 
-    private static function visible_feed_ids(WP_Query $query): array {
+    private static function visible_feed_ids(WP_Query $query): ?array {
         $posts = (array) $query->posts;
         $ids = array();
         foreach ($posts as $post) {
             // Hydration may fail after the ID query or fall back to the global post.
             if (empty($post->ID) || $post->post_type !== 'hs_deck' || $post->post_status !== 'publish' || $post->post_password !== '') {
                 self::$mode_query_failed = true;
-                return array();
+                return null;
             }
             $ids[] = $post->ID;
         }
@@ -242,13 +245,77 @@ trait HS_Decks_Feed_Query {
         // need terms independently of filtering. feed_ids primes the metadata.
         update_post_caches($posts, 'hs_deck', true, false);
         if (!self::mode_query_succeeded()) {
-            return array();
+            return null;
         }
         $visible = Unified_HS_Deck_Visibility::feed_ids($ids);
-        return self::mode_query_succeeded() ? $visible : array();
+        return self::mode_query_succeeded() ? $visible : null;
     }
 
-    private function get_filtered_feed_page_data(array $query_args, $per_page, bool $one_archetype = false) {
+    /**
+     * Read disjoint windows in the same stable order. Smaller feeds need an
+     * exact filtered total. For larger ones only the requested prefix matters.
+     */
+    private function scan_feed(array $args, int $cap, int $limit, int $target, bool $single, bool $route): ?array {
+        $args['paged'] = 1;
+        unset($args['offset']);
+        $scan = $this->route_scan;
+        $this->route_scan = null;
+        $key = null;
+        if ($route || $scan !== null) {
+            $key = array($args, $cap, $single, self::get_decks_cache_version(), home_url());
+            if ($scan !== null && ($scan['key'] !== $key || is_user_logged_in())) {
+                $scan = null;
+            }
+        }
+
+        if ($scan === null) {
+            $scan = array('ids' => array(), 'state' => array(), 'read' => 0, 'found' => null);
+            // Beyond the cap the mixed feed only needs the count before the SQL page.
+            $first = $target === 0 ? 1 : min($limit, max(60, $target + $args['posts_per_page']));
+            if (!$this->append_feed_window($scan, $args, $first, $single)) {
+                return null;
+            }
+        }
+        $exhaustive = $scan['found'] <= $cap;
+        $end = $exhaustive ? $scan['found'] : $limit;
+        if ($scan['read'] < $end && ($exhaustive || (!$route && count($scan['ids']) < $target))) {
+            $args['no_found_rows'] = !$exhaustive;
+            if (!$this->append_feed_window($scan, $args, $end - $scan['read'], $single)) {
+                return null;
+            }
+        }
+        if ($route && self::can_cache_mode_results()) {
+            $this->route_scan = $scan + array('key' => $key);
+        }
+        return $scan;
+    }
+
+    private function append_feed_window(array &$scan, array $args, int $count, bool $single): bool {
+        $args['posts_per_page'] = $count;
+        $args['offset'] = $scan['read'];
+        $query = new WP_Query($args);
+        if (!self::mode_query_succeeded()) {
+            return false;
+        }
+        $scan['found'] ??= (int) $query->found_posts;
+        $size = count((array) $query->posts);
+        // A split query can clear the error from FOUND_ROWS() while fetching
+        // posts. Serve available rows, but never remember a truncated count.
+        $wrong_total = empty($args['no_found_rows']) && (int) $query->found_posts !== $scan['found'];
+        if ($wrong_total || $size !== min($count, $scan['found'] - $scan['read'])) {
+            self::$mode_query_failed = true;
+        }
+        $visible = self::visible_feed_ids($query);
+        if ($visible === null) {
+            return false;
+        }
+        $scan['read'] += $size;
+        $accepted = $single ? $visible : $this->filter_decks($visible, $scan['state']);
+        $scan['ids'] = array_merge($scan['ids'], $accepted);
+        return true;
+    }
+
+    private function get_filtered_feed_page_data(array $query_args, $per_page, bool $one_archetype = false, bool $route = false) {
         $current_page = isset($query_args['paged']) ? max(1, absint($query_args['paged'])) : 1;
         $per_page = max(1, absint($per_page));
         $scan_limit = (int) apply_filters('hs_decks_feed_filter_scan_limit', 600, $query_args, $per_page, $current_page);
@@ -259,42 +326,23 @@ trait HS_Decks_Feed_Query {
         // Only cache the checked feed and page count. A post-queries hit leaves
         // wpdb's previous error intact and a failed SELECT can cache an empty list.
         $query_args['cache_results'] = false;
-        $scan_args = $query_args;
-        $scan_args['posts_per_page'] = $candidate_limit;
-        $scan_args['paged'] = 1;
-        unset($scan_args['offset']);
-
+        // visible_feed_ids primes both once, including on an unsplit WP_Query.
+        $query_args['update_post_meta_cache'] = false;
+        $query_args['update_post_term_cache'] = false;
         $unavailable = array('post_ids' => array(), 'total' => 0, 'pages' => 1);
-        $scan_query = new WP_Query($scan_args);
-        if (!self::mode_query_succeeded()) {
+        $offset = ($current_page - 1) * $per_page;
+        $target = $offset >= $candidate_limit ? (int) $one_archetype : min($candidate_limit, $offset + $per_page);
+        $scan = $this->scan_feed($query_args, $scan_limit, $candidate_limit, $target, $one_archetype, $route);
+        if ($scan === null) {
             return $unavailable;
         }
-        // If the whole selection fits the existing cap, count only the decks the reader can reach.
-        // Keep the bounded initial scan for larger feeds instead of loading the entire archive.
-        if ($scan_query->found_posts > $candidate_limit && $scan_query->found_posts <= $scan_limit) {
-            $candidate_limit = $scan_limit;
-            $scan_args['posts_per_page'] = $candidate_limit;
-            $scan_query = new WP_Query($scan_args);
-            if (!self::mode_query_succeeded()) {
-                return $unavailable;
-            }
-        }
-        // A split WP_Query can clear a failed FOUND_ROWS() error when fetching
-        // the posts. Keep the available rows, but never cache a truncated count.
-        if ((int) $scan_query->found_posts < count((array) $scan_query->posts)) {
-            self::$mode_query_failed = true;
-        }
-        // Diversity rules belong to a mixed feed. On a single archetype the titles can all be identical.
-        $visible_ids = self::visible_feed_ids($scan_query);
-        $filtered_ids = $one_archetype ? $visible_ids : $this->filter_decks($visible_ids);
-
-        $offset = ($current_page - 1) * $per_page;
-        $exhaustive = (int) $scan_query->found_posts <= $candidate_limit;
-        $total_items = $exhaustive ? count($filtered_ids) : (int) $scan_query->found_posts;
+        $filtered_ids = $scan['ids'];
+        $exhaustive = $scan['found'] <= $scan_limit;
+        $total_items = $exhaustive ? count($filtered_ids) : $scan['found'];
 
         $page_ids = array_slice($filtered_ids, $offset, $per_page);
         $page_end = min($total_items, $offset + $per_page);
-        if (!$exhaustive && $offset < $page_end && (!$page_ids || $page_end > $candidate_limit)) {
+        if (!$route && !$exhaustive && $offset < $page_end && (!$page_ids || $page_end > $candidate_limit)) {
             // A page can straddle the scan limit. Fetch only its unscanned tail,
             // leaving both the filtered prefix and the next SQL page in place.
             if ($offset < $candidate_limit && $page_end > $candidate_limit) {
@@ -306,7 +354,7 @@ trait HS_Decks_Feed_Query {
             if (!self::mode_query_succeeded()) {
                 return $unavailable;
             }
-            $page_ids = array_merge($page_ids, self::visible_feed_ids($query));
+            $page_ids = array_merge($page_ids, self::visible_feed_ids($query) ?? array());
         }
         $pages = max(1, (int) ceil($total_items / $per_page));
 
@@ -326,18 +374,14 @@ trait HS_Decks_Feed_Query {
      * 2. Повторы одного архетипа в скользящем окне последних карточек
      * 3. Колоды с малым числом игр (по умолчанию меньше self::FEED_MIN_GAMES)
      */
-    private function filter_decks($post_ids) {
+    private function filter_decks($post_ids, array &$state = array()) {
         // Можно отключить фильтрацию через фильтр
-        if (apply_filters('hs_decks_disable_filtering', false)) {
+        if (apply_filters('hs_decks_disable_filtering', false) || empty($post_ids)) {
             return $post_ids;
         }
 
-        if (empty($post_ids)) {
-            return array();
-        }
-
         $filtered = array();
-        $previous_deck_name = null;
+        $previous_deck_name = $state['previous'] ?? null;
         // Минимальное количество игр для показа колоды (можно изменить через фильтр)
         $min_games = $this->feed_game_threshold();
         $filter_duplicates = apply_filters('hs_decks_filter_duplicates', true);
@@ -346,21 +390,10 @@ trait HS_Decks_Feed_Query {
         $filter_archetype_window = apply_filters('hs_decks_filter_archetype_window', true)
             && $archetype_window_size > 1
             && $archetype_window_limit > 0;
-        $recent_archetypes = array();
+        $recent_archetypes = $state['recent'] ?? array();
         $archetype_lookback = max(0, $archetype_window_size - 1);
 
-        // Прогреваем мета-кэш одним запросом — get_deck_stats() ниже делает несколько
-        // get_post_meta() на пост, без префетча это N×3+ запросов к БД.
-        if ($min_games > 0) {
-            update_meta_cache('post', $post_ids);
-        }
-        if ($filter_archetype_window) {
-            update_object_term_cache($post_ids, 'hs_deck');
-        }
-
-        // Заголовки берём напрямую из объекта поста без второго get_posts():
-        // WP_Cache уже содержит их после основного WP_Query.
-        // Фильтруем по исходному порядку
+        // Both the feed and random rows already prime terms and call feed_ids for metadata.
         foreach ($post_ids as $post_id) {
             $post = get_post($post_id);
             if (!$post) {
@@ -407,6 +440,7 @@ trait HS_Decks_Feed_Query {
             }
         }
 
+        $state = array('previous' => $previous_deck_name, 'recent' => $recent_archetypes);
         return $filtered;
     }
 
