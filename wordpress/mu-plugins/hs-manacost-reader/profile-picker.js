@@ -12,7 +12,8 @@
     const samples = $$('[data-reader-nick-sample]'), defaultCover = $('[data-reader-default-cover]'), emotesFrame = $('[data-reader-emotes-frame]');
     const search = $('[data-reader-card-search]'), cardsStatus = $('[data-reader-cards-status]');
     const chosenList = $('[data-reader-cards-chosen]'), foundList = $('[data-reader-cards-found]');
-    const cards = new Map();
+    // `gone` are chosen cards that the library does not have any more: they hold no place.
+    const cards = new Map(), gone = new Set(), settled = id => cards.has(id) || gone.has(id);
     let shown = look.read(null), found = [], searchTimer = 0, searchRequest = null, searched = null, subscriber = null;
 
     function selectTab(name, focus = false) {
@@ -47,9 +48,11 @@
       searchRequest?.abort(); const request = new AbortController(); searchRequest = request; searched = text;
       const deadline = setTimeout(() => request.abort('timeout'), 7000);
       try {
-        const missing = shown.cards.filter(id => !cards.has(id));
+        const missing = shown.cards.filter(id => !settled(id));
         const [answer, own] = await Promise.all([look.findCards(text ? { q: text } : {}, request.signal), missing.length ? look.findCards({ ids: missing.join(',') }, request.signal) : []]);
-        for (const card of [...answer, ...own]) cards.set(card.id, card);
+        for (const card of [...answer, ...own]) { cards.set(card.id, card); gone.delete(card.id); }
+        // A library without a single card is being imported, and says nothing about these.
+        if (answer.length || own.length) for (const id of missing) if (!cards.has(id)) gone.add(id);
         found = answer; foundList.replaceChildren(...found.map(cardButton));
         cardsStatus.textContent = found.length ? '' : 'Таких карт нет.';
         drawCards();
@@ -61,9 +64,10 @@
     }
 
     function toggleCard(id) {
-      if (shown.cards.includes(id)) { cardsStatus.textContent = ''; choose({ cards: shown.cards.filter(card => card !== id) }); return; }
-      if (shown.cards.length >= maxCards) { cardsStatus.textContent = 'Уже выбраны три карты. Уберите одну, чтобы добавить эту.'; return; }
-      cardsStatus.textContent = ''; choose({ cards: [...shown.cards, id] });
+      const own = shown.cards.filter(card => !gone.has(card));
+      if (own.includes(id)) { cardsStatus.textContent = ''; choose({ cards: own.filter(card => card !== id) }); return; }
+      if (own.length >= maxCards) { cardsStatus.textContent = 'Уже выбраны три карты. Уберите одну, чтобы добавить эту.'; return; }
+      cardsStatus.textContent = ''; choose({ cards: [...own, id] });
     }
 
     function random() {
@@ -116,10 +120,10 @@
         const frame = look.frameUrl(next.frame);
         emotesFrame.hidden = !frame;
         if (!frame) emotesFrame.removeAttribute('src'); else if (emotesFrame.getAttribute('src') !== frame) emotesFrame.src = frame;
-        if (cardsChanged && searched !== null) { if (next.cards.every(id => cards.has(id))) drawCards(); else void find(searched); }
+        if (cardsChanged && searched !== null) { if (next.cards.every(settled)) drawCards(); else void find(searched); }
       },
       clear() {
-        searchRequest?.abort(); clearTimeout(searchTimer); searched = null; found = []; cards.clear(); search.value = ''; cardsStatus.textContent = '';
+        searchRequest?.abort(); clearTimeout(searchTimer); searched = null; found = []; cards.clear(); gone.clear(); search.value = ''; cardsStatus.textContent = '';
         chosenList.replaceChildren(); foundList.replaceChildren();
         shown = look.read(null); for (const sample of samples) sample.textContent = '';
         this.setSubscriber(null); selectTab('cover');

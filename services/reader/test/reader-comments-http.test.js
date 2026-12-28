@@ -313,8 +313,9 @@ test('subscriber name styles need a subscription or the administrator role, when
   f.permissions = { get: async ids => new Map(ids.map(id => [id, id === 'admin'])) };
   const handle = createReaderHandler({ origin, store: f.store, profiles: f.profiles, identity: f.identity, csrfKey: randomBytes(32),
     community: { comments: f.comments, editorial: f.editorial, entitlements: f.entitlements, permissions: f.permissions } });
+  const sessions = [];
   const wear = async (subject, input) => {
-    const session = f.store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 });
+    const session = f.store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 }); sessions.push(session.id);
     const cookie = `__Host-manacost_reader=${session.id}`;
     const me = await (await handle(new Request(`${origin}/reader-api/v1/me`, { headers: { cookie } }))).json();
     const response = await handle(new Request(`${origin}/reader-api/v1/profile`, { method: 'PATCH', body: JSON.stringify({ version: me.profile.version, ...look, ...input }),
@@ -337,4 +338,19 @@ test('subscriber name styles need a subscription or the administrator role, when
   f.entitlements.get = async () => new Map();
   assert.equal((await wear('one', { nick: 'golden' })).status, 503);
   assert.equal((await wear('one', { nick: 'frost' })).status, 200);
+  // A logout while the subscription service answers wins over the save.
+  f.entitlements.get = async ids => { for (const id of sessions) f.store.revokeSession(id); return new Map(ids.map(id => [id, true])); };
+  assert.equal((await wear('one', { nick: 'golden' })).status, 401);
+  f.entitlements.get = async ids => new Map(ids.map(id => [id, true]));
+  assert.equal((await wear('one', { title: 'collector' })).status, 200);
+});
+
+test('a thread shows a subscriber name style only while the subscription is confirmed', async t => {
+  const f = fixture(t); const user = await f.reader('paid-reader'); await f.submit(user);
+  f.profiles.update('paid-reader', { version: user.me.profile.version, ...look, nick: 'golden', frame: 'dragon' });
+  assert.equal((await firstAuthor(f)).nick, 'golden');
+  for (const answer of [async ids => new Map(ids.map(id => [id, false])), async () => new Map(), async () => { throw new Error('down'); }]) {
+    f.entitlements.get = answer;
+    const author = await firstAuthor(f); assert.deepEqual([author.nick, author.frame], [null, 'dragon']);
+  }
 });

@@ -26,9 +26,9 @@ const library = ['Рагнарос', 'Изера', 'Рено Джексон', '�
   const picture = width => `https://api.hs-manacost.ru/v1/renders/CARD_${index}/normal_${width}.webp?v=0123456789ab`;
   return { id: `CARD_${index}`, name, image: picture(256), full: picture(512) };
 });
-let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown;
+let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown, cardReads;
 const reset = (changes = {}) => {
-  signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0; subscriber = false; cardsDown = false;
+  signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0; subscriber = false; cardsDown = false; cardReads = 0;
   own = { id: uuid, number: 12, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', twitchUrl: null, youtubeUrl: null,
     avatarUrl: null, ...plain, version: 1, ...changes };
 };
@@ -60,6 +60,7 @@ const server = createServer(async (request, response) => {
     if (existsSync(file)) { response.writeHead(200, { 'content-type': types[pathname.split('.').at(-1)] || 'application/octet-stream' }); response.end(readFileSync(file)); return; }
   }
   if (pathname === '/wp-json/manacost-reader/v1/favorite-cards') {
+    cardReads++;
     if (cardsDown) return json(500, { code: 'down' });
     const query = new URL(request.url, 'http://fixture').searchParams, ids = query.get('ids')?.split(','), text = query.get('q')?.toLowerCase();
     return json(200, { items: library.filter(card => ids ? ids.includes(card.id) : !text || card.name.toLowerCase().includes(text)) });
@@ -256,6 +257,17 @@ try {
   reset({ number: undefined }); await remember();
   await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса'); await path('/account/');
 
+  // A chosen card that left the library holds no place, and a failed answer is not asked for again on every letter.
+  reset({ cards: ['CARD_0', 'CARD_1', 'GONE'] }); await remember(); await page.goto(`${origin}/account/id12/`);
+  await page.getByRole('tab', { name: 'Настройки' }).click(); await page.getByRole('tab', { name: 'Карты', exact: true }).click();
+  await expect(chosen.getByRole('button')).toHaveCount(2);
+  await found.getByRole('button', { name: 'Доктор Бум' }).click();
+  await expect.poll(() => own.cards).toEqual(['CARD_0', 'CARD_1', 'CARD_3']);
+  reset({ cards: ['CARD_0'] }); cardsDown = true; await page.goto(`${origin}/account/id12/`);
+  await page.getByRole('tab', { name: 'Настройки' }).click();
+  await page.waitForLoadState('networkidle'); const asked = cardReads; assert.ok(asked > 0);
+  await account.locator('[data-reader-bio]').pressSequentially('Играю', { delay: 60 }); assert.equal(cardReads, asked);
+
   // Another reader's address: public view for a signed-in visitor, and nothing private is in it.
   reset(); await remember();
   await page.goto(`${origin}/account/id7/`); await expect(visitorHeading).toHaveText('Борис');
@@ -270,6 +282,14 @@ try {
   await expect(publicView.locator('[data-profile-hero]')).toHaveCSS('background-color', 'rgb(51, 32, 15)');
   await expect(publicView.locator('[data-profile-cards] li')).toHaveCount(1); // The library does not have the second card any more.
   assert.equal(await page.title(), 'Борис — профиль читателя');
+  // The site's viewer opens a favourite card and nothing of the header.
+  await page.route('https://api.hs-manacost.ru/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
+  await page.addStyleTag({ path: `${root}wordpress/mu-plugins/hs-manacost-lightbox/lightbox.css` });
+  await page.addScriptTag({ path: `${root}wordpress/mu-plugins/hs-manacost-lightbox/lightbox.js` });
+  await publicView.locator('.mc-profile__avatar').click({ force: true }); await expect(page.getByRole('dialog')).toHaveCount(0);
+  const favoriteCard = publicView.locator('[data-profile-cards]').getByRole('link', { name: 'Изера' });
+  await favoriteCard.click(); await expect(page.getByRole('dialog').getByRole('img', { name: 'Изера' })).toHaveAttribute('src', library[1].full);
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(favoriteCard).toBeFocused();
   const reads = meRequests;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(visitorHeading).toHaveText('Борис');

@@ -57,12 +57,12 @@
     if (!section || (section.dataset.cards || '') === key) return;
     section.dataset.cards = key;
     if (!key) { section.hidden = true; section.querySelector('ul').replaceChildren(); return; }
+    // The key stays after a failure too: the header is drawn on every letter of the text form.
     // Empty places keep the page still while the pictures are on their way.
     section.querySelector('ul').replaceChildren(...ids.map(() => document.createElement('li'))); section.hidden = false;
     let cards = [];
     try { cards = await findCards({ ids: key }, AbortSignal.timeout(7000)); } catch { /* The profile is complete without its cards. */ }
     if (section.dataset.cards !== key) return;
-    if (!cards.length) delete section.dataset.cards;
     section.querySelector('ul').replaceChildren(...cards.map(card => {
       const item = document.createElement('li'), link = document.createElement('a');
       link.href = card.full; link.dataset.hsLightbox = ''; link.dataset.caption = card.name;
