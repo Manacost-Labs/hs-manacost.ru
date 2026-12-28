@@ -53,7 +53,7 @@ final class HS_Assemble_Render {
 			$trail[] = array( $name, home_url( $path ) );
 		}
 		$art = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . self::BANNER;
-		return HS_Category_Archive_View::tier_list_head(
+		return HS_Section_Masthead::tier_list_head(
 			'Сборка в Hearthstone',
 			$trail,
 			array(
