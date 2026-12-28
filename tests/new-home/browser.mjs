@@ -85,6 +85,17 @@ try {
 		await page.context().close();
 	}
 
+	// The narrowest phone: both halves of the switch fit into its frame.
+	{
+		const page = await open(320);
+		await page.locator('.hs-hdr__menu, [aria-controls="hs-hdr-panel"]').first().tap();
+		const pair = page.locator('.hs-hdr__panel .hs-hdr__switch-pair');
+		await pair.waitFor({ state: 'visible' });
+		assert.deepEqual(await pair.evaluate(node => [node, ...node.querySelectorAll('a')].filter(part => part.scrollWidth > part.clientWidth + 1 || part.getBoundingClientRect().right > node.getBoundingClientRect().right + 1).map(part => part.className + part.textContent)), [], 'The switch is not cut off');
+		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-320.png' });
+		await page.context().close();
+	}
+
 	// Bookmarks and opened articles of a guest, dialogs, copying, another batch.
 	{
 		const page = await open(1440);
