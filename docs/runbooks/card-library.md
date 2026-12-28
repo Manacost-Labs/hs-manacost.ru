@@ -302,6 +302,18 @@ serves legacy pictures from `wp-content/uploads/hs-card-library/art/` (`art.php`
   render does not exist. Tile strips are cut from the square 256 px art (`v1/256x/<id>.jpg`, the band
   x 40–216, y 92–132, inside the white side bands of newer art). The game's own tile strips fade to a
   flat colour on the left, which reads as a gap.
+- **Cards on solid black** (`art-frames.php`). HearthstoneJSON draws about 30 cards without
+  transparency («Повелитель кошмаров Ксавий», `EDR_856`). The job reads the two upper corners of every
+  downloaded card: when both are painted over, it takes the next source and at last the provider's
+  picture of the same id. The black picture is kept only when no source has a better one. Art, board
+  portraits and cosmetics are not judged. Readers see these files only when `api.hs-manacost.ru` does
+  not answer.
+- **Old black pictures** are looked through once, at most 10 seconds of a run, with the place kept in
+  the option `hs_card_library_art_frames` (`after`, `over`, `replaced`). On 28 December 2026 there were
+  82 of them: 25 card tiles and 57 larger renders. 75 have a transparent picture at the provider, seven
+  do not or belong to addresses no page uses any more. The replacement is a file of its own,
+  `<key>-clear.webp`: browsers and edges keep the old address for a year. The old file stays for pages
+  still in a cache. To look through the store again: `wp option delete hs_card_library_art_frames`.
 - **Until a picture is stored.** The page points it at its source. Only the first 8 pictures of a
   page get `data-fallback` to the proxy (the proxy shares nginx's per-IP limit with page loads); card
   tiles never fall back to it. One `onerror` swap goes to the proxy; a failure without a fallback hides

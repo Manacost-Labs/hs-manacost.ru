@@ -1,0 +1,184 @@
+<?php
+/**
+ * Card library: pictures of whole cards must have a transparent background.
+ *
+ * The HearthstoneJSON renders of about 30 cards («Повелитель кошмаров Ксавий», EDR_856) are drawn on solid
+ * black. The job looks at the two upper corners of every card it downloads, where no card has a frame, and
+ * takes the provider's picture of the same card instead. The pictures stored before that check are looked
+ * through once, a part on every run of the job.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Finds card pictures without transparency and replaces the stored ones.
+ */
+final class HS_Card_Library_Art_Frames {
+
+	/** Provider's picture of a card id. */
+	private const PROVIDER = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
+
+	/** Where the pass over the stored pictures stopped: after which card id, and whether it is over. */
+	private const STATE_OPTION = 'hs_card_library_art_frames';
+
+	/** GD alpha (0 opaque … 127 clear) up to which a corner counts as painted over. */
+	private const PAINTED = 32;
+
+	/** Seconds of one run of the job given to the pass, and runs that wait for a provider that does not answer. */
+	private const BUDGET = 10;
+	private const TRIES  = 3;
+
+	/**
+	 * Whether the picture under a key shows a whole card. The other pictures (art, board portraits,
+	 * cosmetics) may fill their rectangle.
+	 *
+	 * @param string $key    Cache key.
+	 * @param string $source Address of the picture.
+	 */
+	public static function expected( string $key, string $source ): bool {
+		return 'c' === $key[0] || str_contains( $source, '/v1/render/latest/' );
+	}
+
+	/**
+	 * Whether both upper corners are painted over. A picture that cannot be read is not judged.
+	 *
+	 * @param string $body Bytes of the picture.
+	 */
+	public static function opaque( string $body ): bool {
+		$size = getimagesizefromstring( $body );
+		if ( ! is_array( $size ) || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > 4000000 || ! function_exists( 'imagecreatefromstring' ) ) {
+			return false;
+		}
+		$image = @imagecreatefromstring( $body ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A codec GD does not know leaves the picture as it is.
+		if ( false === $image ) {
+			return false;
+		}
+		foreach ( array( 0, $size[0] - 1 ) as $x ) {
+			$color = imagecolorsforindex( $image, (int) imagecolorat( $image, $x, 0 ) );
+			if ( $color['alpha'] > self::PAINTED ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Sources of a card with the provider's picture added, for a render that came without transparency.
+	 *
+	 * @param string[] $sources Addresses in order.
+	 * @return string[]
+	 */
+	public static function with_provider( array $sources ): array {
+		foreach ( $sources as $source ) {
+			if ( str_contains( $source, self::PROVIDER ) ) {
+				return $sources;
+			}
+		}
+		if ( 1 === preg_match( '~/v1/render/latest/ruRU/(?:256|512)x/([A-Za-z0-9_]{2,40})\.png$~D', (string) reset( $sources ), $parts ) ) {
+			$sources[] = self::PROVIDER . $parts[1] . '.png';
+		}
+		return $sources;
+	}
+
+	/**
+	 * Look through the next part of the stored cards and store a transparent picture beside each opaque one.
+	 *
+	 * @param float $until Deadline of the job.
+	 * @return array{replaced: int, over: bool}
+	 */
+	public static function repair( float $until ): array {
+		$state = get_option( self::STATE_OPTION, array() );
+		$state = array_merge(
+			array(
+				'after'    => '',
+				'over'     => false,
+				'replaced' => 0,
+				'tries'    => 0,
+			),
+			is_array( $state ) ? $state : array()
+		);
+		$wild  = $state['over'] ? array() : array_column( HS_Card_Library_Snapshot::cards( 'wild' ), null, 'id' );
+		// Without the catalog the addresses of the pictures are unknown: the next import wakes the job.
+		if ( array() === $wild ) {
+			return array(
+				'replaced' => 0,
+				'over'     => true,
+			);
+		}
+		$before = (int) $state['replaced'];
+		$until  = min( $until, microtime( true ) + self::BUDGET );
+		$over   = true;
+		foreach ( self::ids( $wild ) as $id ) {
+			if ( strcmp( $id, (string) $state['after'] ) <= 0 ) {
+				continue;
+			}
+			if ( microtime( true ) >= $until ) {
+				$over = false;
+				break;
+			}
+			$stored = self::replace( $id, $wild[ $id ] ?? array( 'id' => $id ) );
+			if ( null === $stored && ++$state['tries'] < self::TRIES ) {
+				$over = false;
+				break;
+			}
+			$state['after']     = $id;
+			$state['tries']     = 0;
+			$state['replaced'] += (int) $stored;
+		}
+		$state['over'] = $over;
+		update_option( self::STATE_OPTION, $state, false );
+		return array(
+			'replaced' => (int) $state['replaced'] - $before,
+			'over'     => $over,
+		);
+	}
+
+	/**
+	 * Ids of every card a page can show: the indexed renders (tokens too) and the constructed library.
+	 *
+	 * @param array<string, array<string, mixed>> $wild Cards by id.
+	 * @return string[]
+	 */
+	private static function ids( array $wild ): array {
+		$file  = __DIR__ . '/renders.json';
+		$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
+		$ids   = array_map( 'strval', array_keys( ( is_array( $index ) ? $index : array() ) + $wild ) );
+		sort( $ids, SORT_STRING );
+		return array_values( array_filter( $ids, static fn( string $id ): bool => 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) );
+	}
+
+	/**
+	 * Replace the opaque pictures of one card.
+	 *
+	 * @param string               $id   Card id.
+	 * @param array<string, mixed> $card Card row.
+	 * @return int|null Pictures replaced, or null when the provider did not answer.
+	 */
+	private static function replace( string $id, array $card ): ?int {
+		$opaque = array();
+		foreach ( HS_Card_Library_Art::card_keys( $id, $card ) as $key ) {
+			$file = HS_Card_Library_Art::path( $key );
+			if ( '' === $file || ! is_file( $file ) || is_file( HS_Card_Library_Art::path( $key, true ) ) ) {
+				continue;
+			}
+			$body = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A picture of the library's uploads folder.
+			if ( is_string( $body ) && self::opaque( $body ) ) {
+				$opaque[] = $key;
+			}
+		}
+		if ( array() === $opaque ) {
+			return 0;
+		}
+		$body = HS_Card_Library_Art_Files::download( array( $id => self::PROVIDER . $id . '.png' ), array( (string) wp_parse_url( self::PROVIDER, PHP_URL_HOST ) ) )[ $id ];
+		if ( '' === $body ) {
+			return null;
+		}
+		$replaced = 0;
+		foreach ( self::opaque( $body ) ? array() : $opaque as $key ) {
+			$replaced += (int) HS_Card_Library_Art_Files::store( HS_Card_Library_Art::path( $key, true ), $body, null );
+		}
+		return $replaced;
+	}
+}

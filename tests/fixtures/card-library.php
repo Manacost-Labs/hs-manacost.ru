@@ -162,8 +162,13 @@ function wp_safe_remote_get($url, $args = []) {
             return ['response' => ['code' => $status], 'body' => ''];
         }
     }
-    // A real 4×4 webp: the store reads its size before keeping it.
-    return ['response' => ['code' => 200], 'body' => base64_decode('UklGRi4AAABXRUJQVlA4ICIAAABwAQCdASoEAAQAAUAmJZQCdAFAAAD+8U2SY9FZ2TvEAAAA')];
+    foreach ($GLOBALS['art_body'] ?? [] as $part => $body) {
+        if (str_contains($url, $part)) {
+            return ['response' => ['code' => 200], 'body' => $body];
+        }
+    }
+    // A real 4×4 webp with clear corners, like a card: the store reads its size before keeping it.
+    return ['response' => ['code' => 200], 'body' => base64_decode('UklGRiAAAABXRUJQVlA4TBQAAAAvA8AAEA8wPKM1HvMf8BiBiP4HAQ==')];
 }
 function wp_remote_retrieve_response_code($response) { return is_array($response) ? $response['response']['code'] : ''; }
 function wp_remote_retrieve_body($response) { return is_array($response) ? $response['body'] : ''; }
@@ -1174,6 +1179,82 @@ $art_fetched = [];
 HS_Card_Library_Art::run(60);
 check([] === array_filter($art_fetched, static fn($url) => str_contains($url, 'EVIL')), 'Queue keys outside the key pattern are ignored');
 $art_status = [];
+// Cards drawn on solid black: the render of EDR_856 fills its corners, the provider's picture of it does not.
+$picture = static function (bool $clear, int $mark): string {
+    $image = imagecreatetruecolor(20, 30);
+    imagealphablending($image, false);
+    imagesavealpha($image, true);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, $clear ? 127 : 0));
+    imagefilledrectangle($image, 5, 8, 14, 29, imagecolorallocatealpha($image, $mark, 90, 60, 0));
+    // The opaque renders of the host are clear in the lower right corner: only the upper ones tell them apart.
+    imagesetpixel($image, 19, 29, imagecolorallocatealpha($image, 0, 0, 0, 120));
+    ob_start();
+    imagewebp($image, null, IMG_WEBP_LOSSLESS);
+    return (string) ob_get_clean();
+};
+$black = $picture(false, 200);
+$clear = $picture(true, 200);
+check(HS_Card_Library_Art_Frames::opaque($black) && !HS_Card_Library_Art_Frames::opaque($clear) && !HS_Card_Library_Art_Frames::opaque('not a picture'), 'A card without transparent upper corners is recognised');
+$stored_card = static fn(array $card): string => (string) file_get_contents(HS_Card_Library_Art::path(HS_Card_Library_Art::card_keys($card['id'], $card)[0]));
+$fresh = ['id' => 'ZZZ_BLACK1', 'img' => 'https://api.kolodahearthstone.com/uploads/constructed-related/ZZZ_BLACK1.png?v=1'];
+$art_body = ['/render/latest/ruRU/256x/ZZZ_BLACK1.png' => $black, '/constructed-related/ZZZ_BLACK1.png' => $clear];
+HS_Card_Library_Art::card($fresh);
+HS_Card_Library_Art::enqueue();
+HS_Card_Library_Art::run(60);
+check($clear === $stored_card($fresh), 'An opaque render gives way to the next source of the same card');
+$lonely = ['id' => 'ZZZ_BLACK2', 'img' => 'https://api.kolodahearthstone.com/uploads/constructed-related/ZZZ_BLACK2.png?v=1'];
+$art_body = ['/render/latest/ruRU/256x/ZZZ_BLACK2.png' => $black, '/constructed-related/ZZZ_BLACK2.png' => $picture(false, 100)];
+HS_Card_Library_Art::card($lonely);
+HS_Card_Library_Art::enqueue();
+$result = HS_Card_Library_Art::run(60);
+check($black === $stored_card($lonely) && 0 === $result['failed'], 'With no transparent source the first picture is kept: a card on black is better than none');
+$zoom = HS_Card_Library_Art::big('ZZZ_BLACK3');
+$art_body = ['/render/latest/ruRU/512x/ZZZ_BLACK3.png' => $black, '/constructed-related/ZZZ_BLACK3.png' => $clear];
+HS_Card_Library_Art::url($zoom);
+HS_Card_Library_Art::enqueue();
+HS_Card_Library_Art::run(60);
+check($clear === file_get_contents(HS_Card_Library_Art::path('u' . md5($zoom))), 'A full render alone in its job finds the provider picture of its card');
+$board = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/ZZZ_BLACK4.png';
+$art_body = ['ZZZ_BLACK4' => $black];
+$art_fetched = [];
+HS_Card_Library_Art::url($board);
+HS_Card_Library_Art::enqueue();
+HS_Card_Library_Art::run(60);
+check($black === file_get_contents(HS_Card_Library_Art::path('u' . md5($board))) && [$board] === array_values(array_filter($art_fetched, static fn($url) => str_contains($url, 'ZZZ_BLACK4'))), 'Pictures that are not whole cards may fill their rectangle');
+
+// Pictures stored before that check: one pass over the library, in parts, then never again.
+$state = $options['hs_card_library_art_frames'];
+check(true === $state['over'] && false === $autoload['hs_card_library_art_frames'], 'The pass over the stored pictures ends and its mark is not autoloaded');
+$old = reset($wild);
+$old_file = HS_Card_Library_Art::path(HS_Card_Library_Art::card_keys($old['id'], $old)[0]);
+$new_file = HS_Card_Library_Art::path(HS_Card_Library_Art::card_keys($old['id'], $old)[0], true);
+file_put_contents($old_file, $black);
+$provider = '/constructed-related/' . $old['id'] . '.png';
+$art_body = [$provider => $clear];
+$art_fetched = [];
+HS_Card_Library_Art::run(60);
+check([] === $art_fetched && !is_file($new_file), 'A finished pass reads and downloads nothing');
+unset($options['hs_card_library_art_frames']);
+$art_status = [$provider => 503];
+unset($scheduled[HS_Card_Library_Art::HOOK]);
+$result = HS_Card_Library_Art::run(60);
+check(0 === $result['replaced'] && false === $options['hs_card_library_art_frames']['over'] && isset($scheduled[HS_Card_Library_Art::HOOK]) && !is_file($new_file), 'A silent provider stops the pass at the card and the job comes back');
+$art_status = [];
+$art_fetched = [];
+$result = HS_Card_Library_Art::run(60);
+check(1 === $result['replaced'] && $clear === file_get_contents($new_file) && $black === file_get_contents($old_file) && true === $options['hs_card_library_art_frames']['over'], 'The stored opaque card gets a transparent copy: ' . json_encode($result));
+check(str_ends_with(HS_Card_Library_Art::card($old)[0], '-clear.webp') && ['https://api.kolodahearthstone.com/uploads' . $provider] === $art_fetched, 'Pages take the copy under its own name: browsers keep the old address for a year: ' . json_encode($art_fetched));
+unset($options['hs_card_library_art_frames']);
+unlink($new_file);
+$art_status = [$provider => 503];
+$waits = [];
+for ($try = 0; $try < 3; $try++) {
+    HS_Card_Library_Art::run(60);
+    $waits[] = $options['hs_card_library_art_frames']['over'];
+}
+check([false, false, true] === $waits && true === $options['hs_card_library_art_frames']['over'] && !is_file($new_file), 'After three tries the pass goes on without the card: ' . json_encode($options['hs_card_library_art_frames']));
+$art_status = $art_body = [];
+
 // Only art hosts are fetched.
 check(['https://example.com/x.png', ''] === HS_Card_Library_Art::url('https://example.com/x.png'), 'Other hosts are left alone');
 
