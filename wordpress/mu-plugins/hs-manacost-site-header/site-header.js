@@ -375,10 +375,10 @@
 		}
 	});
 
-	// Which parts of the menu readers use. The part: `panel-<section>` or `dropdown-<section>` inside one, else its row.
+	// Which parts of the menu readers use (the partner card in the phone panel is an ad with its own count). The part: `panel-<section>` or `dropdown-<section>` inside one, else its row.
 	function countLink(e) {
 		var a = e.target.closest && e.target.closest('#hs-hdr a[href]'), box, place;
-		if (!a || 'function' !== typeof w.plausible || ('auxclick' === e.type && 1 !== e.button)) {
+		if (!a || a.closest('.hs-ad-menu') || 'function' !== typeof w.plausible || ('auxclick' === e.type && 1 !== e.button)) {
 			return;
 		}
 		if ((box = a.closest('[data-hs-level]'))) {

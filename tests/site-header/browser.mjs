@@ -345,6 +345,17 @@ for (const id of ['decks', 'meta', 'arena', 'guides']) {
 	await page.screenshot({ path: `${shots}/phone-${id}.png` });
 	await page.click(`#hs-hdr-lv-${id} .hs-hdr__back`);
 }
+check(await page.evaluate(() => {
+	window.hsEvents = [];
+	const card = document.createElement('div');
+	card.className = 'hs-ad-menu';
+	card.innerHTML = '<a href="/ad-go/1/">ad</a>';
+	card.firstChild.addEventListener('click', e => e.preventDefault());
+	document.querySelector('[data-hs-level="root"]').append(card);
+	card.firstChild.click();
+	card.remove();
+	return window.hsEvents.length === 0;
+}), 'The partner card in the panel is an ad, not a menu link');
 await page.evaluate(() => { delete window.plausible; });
 await page.keyboard.press('Escape');
 check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
@@ -423,7 +434,12 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 	if (!m) {
 		// The theme boxes the bar at 980px below 1141px: the six sections must end before VIP.
 		check(await page.evaluate(() => {
-			const tools = document.querySelector('#hs-hdr .hs-hdr__tools').getBoundingClientRect();
+			// This WordPress has no reader's cabinet; its button takes room on the live site.
+			const row = document.querySelector('#hs-hdr .hs-hdr__tools');
+			if (!row.querySelector('.hs-hdr__account')) {
+				row.append(Object.assign(document.createElement('a'), { className: 'hs-hdr__tool hs-hdr__account' }));
+			}
+			const tools = row.getBoundingClientRect();
 			const items = [...document.querySelectorAll('#hs-hdr .hs-hdr__sections > li')].map(li => li.getBoundingClientRect());
 			return items.length === 6 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
 		}), `The bar fits in one row before the tools at ${w}px`);

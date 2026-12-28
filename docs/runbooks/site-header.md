@@ -71,7 +71,8 @@ about the reader): `place` is the part of the menu (`bar`, `dropdown-<section>`,
 `panel-<section>`) and `to` the path of the page, or the host of an outside link. The event is marked non-interactive, so
 the bounce rate stays comparable. It has no goal in Plausible, so read it from ClickHouse (`name = 'menu_click'`,
 `meta.key` / `meta.value`); it starts with the release of 28 December 2026. Compare parts of the menu with each other,
-never with page views: links in articles and search are not counted.
+never with page views: links in articles and search are not counted. The partner card in the phone panel is left out, it
+is an ad.
 
 ## Changing the tree
 
