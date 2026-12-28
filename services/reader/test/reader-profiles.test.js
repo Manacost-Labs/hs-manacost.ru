@@ -87,15 +87,56 @@ test('profiles canonicalize only supported HTTPS Twitch and YouTube profile URLs
     });
     assert.equal(saved.twitchUrl, 'https://www.twitch.tv/mana_cost');
     assert.equal(saved.youtubeUrl, 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv');
-    const legacy = store.update('reader-1', { version: saved.version, displayName: 'Алиса 2', bio: '', favoriteClass: 'mage' });
+    const text = { displayName: 'Алиса', bio: '', favoriteClass: null };
+    let { version } = saved;
+    // What the share buttons of the apps and the address bar really give.
+    for (const [twitchUrl, youtubeUrl, twitch, youtube] of [
+      ['http://twitch.tv/mana_cost', 'youtube.com/@Manacost', 'mana_cost', '@Manacost'],
+      [' m.twitch.tv/Mana_Cost/videos ', 'https://youtube.com/@Manacost?si=AbC_123-x', 'mana_cost', '@Manacost'],
+      ['https://www.twitch.tv/mana_cost/about?tt_content=share#top', 'https://www.youtube.com/@Manacost/videos', 'mana_cost', '@Manacost'],
+      ['twitch.tv/abcd', 'https://www.youtube.com/@Манакост/', 'abcd', `@${encodeURIComponent('Манакост')}`],
+      ['www.twitch.tv/mana_cost/', `https://youtube.com/@${encodeURIComponent('Манакост'.normalize('NFD'))}/featured`, 'mana_cost', `@${encodeURIComponent('Манакост')}`],
+      [null, `https://www.youtube.com/@${encodeURIComponent('Ж'.repeat(30))}`, null, `@${encodeURIComponent('Ж'.repeat(30))}`],
+      [null, 'm.youtube.com/channel/UCabcdefghijklmnopqrstuv/videos?view=0', null, 'channel/UCabcdefghijklmnopqrstuv'],
+    ]) {
+      const next = store.update('reader-1', { version, ...text, twitchUrl, youtubeUrl });
+      assert.deepEqual([next.twitchUrl, next.youtubeUrl], [twitch && `https://www.twitch.tv/${twitch}`, `https://www.youtube.com/${youtube}`], youtubeUrl);
+      // A stored link is accepted again as it is: a later save sends it back.
+      const again = store.update('reader-1', { version: next.version, ...text, twitchUrl: next.twitchUrl, youtubeUrl: next.youtubeUrl });
+      assert.equal(again.youtubeUrl, next.youtubeUrl);
+      version = again.version;
+    }
+    const restored = store.update('reader-1', { version, ...text, twitchUrl: saved.twitchUrl, youtubeUrl: saved.youtubeUrl });
+    const legacy = store.update('reader-1', { version: restored.version, displayName: 'Алиса 2', bio: '', favoriteClass: 'mage' });
     assert.equal(legacy.twitchUrl, saved.twitchUrl);
     assert.equal(legacy.youtubeUrl, saved.youtubeUrl);
     for (const [twitchUrl, youtubeUrl] of [
-      [ 'http://twitch.tv/mana_cost', null ], [ 'https://evil.test/mana_cost', null ], [ 'https://twitch.tv/mana_cost?redirect=1', null ],
-      [ null, 'https://youtube.com/watch?v=not-a-profile' ], [ null, 'https://youtube.com/@name#fragment' ], [ null, 'https://user:pass@youtube.com/@name' ],
+      [ 'https://evil.test/mana_cost', null ], [ 'https://twitch.tv.evil.test/mana_cost', null ], [ 'https://twitch.tv/videos/12345', null ], [ 'https://twitch.tv:8443/mana_cost', null ],
+      [ 'javascript:alert(1)', null ], [ 'ftp://twitch.tv/mana_cost', null ], [ 'twitch.tv', null ], [ 'twitch.tv/abc', null ], [ '', null ], [ 'https://twitch.tv/имя_канала', null ],
+      [ null, 'https://youtube.com/watch?v=not-a-profile' ], [ null, 'https://youtube.com/@ab' ], [ null, 'https://user:pass@youtube.com/@name' ],
+      [ null, 'https://youtube.com/@bad%name' ], [ null, 'https://youtube.com/@<b>bold</b>' ], [ null, `https://youtube.com/@name?${'x'.repeat(500)}` ],
     ]) {
       assert.throws(() => store.update('reader-1', { version: legacy.version, displayName: 'Алиса 2', bio: '', favoriteClass: 'mage', twitchUrl, youtubeUrl }), ProfileValidationError);
     }
+  } finally { db.close(); }
+});
+
+test('a name needs something visible and a pasted description loses only what cannot be shown', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const store = profiles(db);
+    const first = store.getOrCreate('reader-1', '\u3164\u3164\u3164');
+    assert.equal(first.displayName, 'Читатель', 'an empty-looking HearthPulse name is not copied');
+    const text = { bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null };
+    for (const displayName of ['\u200b\u200b\u200b', '\u3164\u3164', '\u2800\u2800', '\u00a0\u200d\u2060\u00a0', '\u0301\u0301']) {
+      assert.throws(() => store.update('reader-1', { version: first.version, displayName, ...text }), ProfileValidationError, escape(displayName));
+    }
+    let { version } = first;
+    for (const displayName of ['Ли', '李小', '🃏🃏', 'Q1', '👨‍👩‍👧']) ({ version } = store.update('reader-1', { version, displayName, ...text }));
+    const pasted = store.update('reader-1', { version, displayName: 'Мария', ...text, bio: 'Первая\r\nВторая\tчасть\n\nТретья\n \n\n\n\nКонец' });
+    assert.equal(pasted.bio, 'Первая\nВторая часть\n\nТретья\n\nКонец');
+    assert.equal(store.update('reader-1', { version: pasted.version, displayName: 'Мария', ...text, bio: `Верх${'\n'.repeat(400)}Низ` }).bio, 'Верх\n\nНиз');
+    assert.throws(() => store.update('reader-1', { version: pasted.version + 1, displayName: 'Мария', ...text, bio: 'а\u202eб' }), ProfileValidationError);
   } finally { db.close(); }
 });
 

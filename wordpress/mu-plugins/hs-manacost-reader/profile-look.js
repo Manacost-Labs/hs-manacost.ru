@@ -14,6 +14,26 @@
     image.onerror = () => { image.hidden = true; };
     image.src = source; image.hidden = false;
   }
+  /** The channel behind a pasted link, or null. `socialUrl` in services/reader/profiles.js accepts the same links. */
+  function socialUrl(value, service) {
+    if (typeof value !== 'string' || value.length > 500) return null;
+    const raw = value.trim();
+    let url, path;
+    try {
+      url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+      path = decodeURIComponent(url.pathname).normalize('NFC');
+    } catch { return null; }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
+    if (service === 'twitch') {
+      const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{4,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
+      return name ? `https://www.twitch.tv/${name[1].toLowerCase()}` : null;
+    }
+    if (!/^(?:www\.|m\.)?youtube\.com$/.test(url.hostname)) return null;
+    const handle = path.match(/^\/@([\p{L}\p{M}\p{N}_.·-]{3,30})(?:\/|$)/u);
+    if (handle) return `https://www.youtube.com/@${encodeURIComponent(handle[1])}`;
+    const channel = path.match(/^\/channel\/(UC[a-z0-9_-]{22})(?:\/|$)/i);
+    return channel ? `https://www.youtube.com/channel/${channel[1]}` : null;
+  }
   const mark = (node, name, value) => { if (value) node.setAttribute(name, value); else node.removeAttribute(name); };
   function label(hero, list, key) {
     let labels; try { labels = JSON.parse(hero.dataset[list] || '{}'); } catch { labels = {}; }
@@ -71,7 +91,7 @@
   }
   const cardsOf = hero => hero.parentElement.querySelector('[data-profile-cards]');
   window.hsManacostProfileLook = {
-    kinds, safe, safeCards, coverUrl, frameUrl, effect, findCards, cardImage,
+    kinds, safe, safeCards, coverUrl, frameUrl, socialUrl, effect, findCards, cardImage,
     /** Any stored or received look with every unknown value dropped. */
     read: value => ({ ...Object.fromEntries(kinds.map(kind => [kind, safe(value?.[kind])])), cards: safeCards(value?.cards) }),
     /** Dress a profile header; without a cover the favourite class decides the art. */
@@ -97,7 +117,10 @@
       void showCards(cardsOf(hero), []);
     },
   };
-  // A visitor who never signed in sees the public view at once; the account script may still open the owner's.
+  // A visitor who never signed in, or whose own profile is another one, sees the public view at once.
+  // The account script may still open the owner's.
   const page = document.querySelector('[data-profile-page]');
-  if (page && !document.cookie.split('; ').includes('mc_reader_signed_in=1')) page.dataset.profileView = 'public';
+  let own = null;
+  try { own = sessionStorage.getItem('mc_reader_number'); } catch { /* Then the identity check decides. */ }
+  if (page && (!document.cookie.split('; ').includes('mc_reader_signed_in=1') || (own && own !== page.dataset.profilePage))) page.dataset.profileView = 'public';
 })();

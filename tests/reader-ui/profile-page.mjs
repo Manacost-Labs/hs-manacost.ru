@@ -26,9 +26,10 @@ const library = ['Рагнарос', 'Изера', 'Рено Джексон', '�
   const picture = width => `https://api.hs-manacost.ru/v1/renders/CARD_${index}/normal_${width}.webp?v=0123456789ab`;
   return { id: `CARD_${index}`, name, image: picture(256), full: picture(512) };
 });
-let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown, cardReads, readerHold;
+let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown, cardReads, readerHold, readerFault, administrator, roleHold, roleStatus, roleReads, meHold, avatars, avatarHold;
 const reset = (changes = {}) => {
   signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0; subscriber = false; cardsDown = false; cardReads = 0; readerHold = null;
+  readerFault = 0; administrator = false; roleHold = null; roleStatus = 200; roleReads = 0; meHold = null; avatars = []; avatarHold = null;
   own = { id: uuid, number: 12, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', twitchUrl: null, youtubeUrl: null,
     avatarUrl: null, ...plain, version: 1, ...changes };
 };
@@ -45,7 +46,8 @@ const server = createServer(async (request, response) => {
     response.writeHead(status, { 'content-type': 'application/json', ...(request.headers['x-reader-profile'] ? { 'X-Reader-Profile': request.headers['x-reader-profile'] } : {}) });
     response.end(value === undefined ? undefined : JSON.stringify(value));
   };
-  let text = ''; for await (const chunk of request) text += chunk;
+  const chunks = []; for await (const chunk of request) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks), text = bytes.toString();
   if (shells.has(pathname)) {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Профиль</title>
@@ -68,6 +70,8 @@ const server = createServer(async (request, response) => {
   const reader = /^\/reader-api\/v1\/readers\/(\d+)$/.exec(pathname)?.[1];
   if (reader) {
     publicReads++; if (readerHold) await readerHold.promise;
+    if (readerFault === 'drop') { request.socket.destroy(); return; }
+    if (readerFault) { response.writeHead(readerFault, { 'content-type': 'text/html' }); response.end('<h1>Bad gateway</h1>'); return; }
     const profile = others[reader]?.();
     return json(profile ? 200 : 404, profile ? { profile: { id: uuid, number: Number(reader), profileUrl: `/user/${reader}/`, avatarVersion: null, avatarUrl: null,
       paidSubscriber: false, administrator: false, siteAuthor: true, twitchUrl: null, youtubeUrl: null, comments: 0, ...profile }, recent: [] } : { error: 'not_found' });
@@ -80,6 +84,13 @@ const server = createServer(async (request, response) => {
     own = { ...own, ...body, version: own.version + 1 };
     return json(200, { profile: own });
   }
+  if (pathname === '/reader-api/v1/profile/avatar') {
+    if (request.method !== 'PUT') { response.writeHead(200, { 'content-type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return; }
+    avatars.push({ type: request.headers['content-type'], bytes });
+    if (avatarHold) await avatarHold.promise;
+    own = { ...own, avatarUrl: `/reader-api/v1/profile/avatar?v=${avatars.length}`, version: own.version + 1 };
+    return json(200, { profile: own });
+  }
   if (pathname === '/reader-api/v1/community/profile' && request.method === 'PUT') {
     const { profileVersion } = JSON.parse(text);
     await new Promise(resolve => setTimeout(resolve, 100)); // The session check behind this write is slower than the look save.
@@ -88,13 +99,17 @@ const server = createServer(async (request, response) => {
     return json(200, {});
   }
   if (pathname === '/reader-api/v1/bootstrap' || pathname === '/reader-api/v1/me') {
-    meRequests++;
+    meRequests++; if (meHold) await meHold.promise;
     if (meStatus) return json(meStatus, { error: 'identity_unavailable' });
     return signedIn ? json(200, { user: { displayName: own.displayName }, profile: own, csrfToken: csrf }) : json(401, { error: 'not_authenticated' });
   }
   if (pathname === '/reader-api/v1/favorites') return json(200, { items: [], nextCursor: null });
   if (pathname === '/reader-api/v1/community/activity') return json(200, { totals: { comments: 0, reactions: 0 }, comments: [], replies: [] });
-  if (pathname === '/reader-api/v1/community/me') return json(200, { canModerateComments: false, paidSubscriber: subscriber, siteAuthor: true, commentingBlocked: false });
+  if (pathname === '/reader-api/v1/community/me') {
+    roleReads++; if (roleHold) await roleHold.promise;
+    if (roleStatus !== 200) return json(roleStatus, { error: 'unavailable' });
+  }
+  if (pathname === '/reader-api/v1/community/me') return json(200, { canModerateComments: administrator, paidSubscriber: subscriber, siteAuthor: true, commentingBlocked: false });
   return json(404, { error: 'not_found' });
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -401,8 +416,195 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${where} ${theme} fits ${width}px`);
     }
   }
+
+  // Faults that readers met, each one with the way it looked before.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const editorStatus = page.locator('[data-reader-editor-status]'), save = page.getByRole('button', { name: 'Сохранить изменения' });
+  const settings = async (changes, prepare) => {
+    reset(changes); prepare?.(); await remember();
+    await page.goto(`${origin}/account/`); await page.getByRole('tab', { name: 'Настройки' }).click();
+    await expect(page.locator('[data-reader-display-name]')).toHaveValue(own.displayName);
+  };
+  const asksBeforeLeaving = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  const faults = {
+    async 'the marks of the owner survive a focus check and a save made during it'() {
+      const mug = page.locator('[data-reader-administrator]'), crown = page.locator('[data-reader-paid]');
+      await settings({}, () => { administrator = subscriber = true; });
+      await expect(mug).toBeVisible(); await expect(crown).toBeVisible();
+      roleHold = Promise.withResolvers(); meHold = Promise.withResolvers();
+      const before = meRequests; await page.evaluate(() => dispatchEvent(new Event('focus')));
+      await expect.poll(() => meRequests).toBe(before + 1);
+      await expect(mug).toBeVisible(); await expect(crown).toBeVisible();
+      await page.getByRole('button', { name: 'Рагнарос', exact: true }).click(); await expect(editorStatus).toHaveText('Оформление сохранено.');
+      meHold.resolve(); meHold = null; roleHold.resolve(); roleHold = null;
+      await expect(mug).toBeVisible(); await expect(crown).toBeVisible();
+      // The answer decides: a lost subscription takes the crown away, and without an answer there are no marks.
+      subscriber = false; await page.evaluate(() => dispatchEvent(new Event('focus'))); await expect(crown).toBeHidden(); await expect(mug).toBeVisible();
+      roleStatus = 503; await page.evaluate(() => dispatchEvent(new Event('focus'))); await expect(mug).toBeHidden();
+    },
+    async 'another account does not inherit the marks'() {
+      await settings({}, () => { administrator = subscriber = true; });
+      await expect(page.locator('[data-reader-subscriber-nicks] button:enabled')).toHaveCount(5);
+      roleHold = Promise.withResolvers(); own = { ...own, id: '223e4567-e89b-42d3-a456-426614174001', displayName: 'Борис' }; administrator = subscriber = false;
+      const before = roleReads; await page.evaluate(() => dispatchEvent(new Event('focus'))); await expect.poll(() => roleReads).toBe(before + 1);
+      await expect(ownHeading).toHaveText('Борис');
+      await expect(page.locator('[data-reader-administrator]')).toBeHidden(); await expect(page.locator('[data-reader-paid]')).toBeHidden();
+      await expect(page.locator('[data-reader-subscriber-nicks] button:enabled')).toHaveCount(0);
+      roleHold.resolve(); roleHold = null;
+    },
+    async 'a click before the roles arrive does not lock the styles of a subscriber'() {
+      await settings({}, () => { subscriber = true; roleHold = Promise.withResolvers(); });
+      await page.getByRole('button', { name: 'Рагнарос', exact: true }).click(); await expect(editorStatus).toHaveText('Оформление сохранено.');
+      roleHold.resolve(); roleHold = null;
+      await expect(page.locator('[data-reader-subscriber-nicks] button:enabled')).toHaveCount(5);
+      await expect(page.locator('[data-reader-paid]')).toBeVisible();
+    },
+    async 'a profile that did not load is not called missing and loads again'() {
+      reset(); signedIn = false; await context.clearCookies();
+      const again = publicView.getByRole('button', { name: 'Повторить' }), message = publicView.locator('[data-public-profile-status]');
+      for (const fault of [502, 503, 504, 429, 'drop']) {
+        readerFault = fault; await page.goto(`${origin}/account/id7/`);
+        await expect(again).toBeVisible(); await expect(message).toHaveText(/временно недоступен|не загрузился/); await expect(visitorHeading).toBeHidden();
+        if (fault === 502) { await again.press('Enter'); await expect(again).toBeFocused(); }
+        readerFault = 0; await again.click();
+        await expect(visitorHeading).toHaveText('Борис'); await expect(again).toBeHidden(); await expect(message).toHaveText('');
+      }
+      await page.goto(`${origin}/account/id404/`); await expect(message).toHaveText(/^Такого профиля нет/); await expect(again).toBeHidden();
+    },
+    async 'pasted channel links are saved as the channel itself'() {
+      await settings();
+      const twitch = page.locator('[data-reader-twitch]'), youtube = page.locator('[data-reader-youtube]');
+      for (const [given, expected] of [
+        [['m.twitch.tv/Mana_Cost/videos', 'https://youtube.com/@Manacost?si=AbC_123'], ['https://www.twitch.tv/mana_cost', 'https://www.youtube.com/@Manacost']],
+        [['http://twitch.tv/mana_cost?tt=1', 'youtube.com/@Манакост/'], ['https://www.twitch.tv/mana_cost', `https://www.youtube.com/@${encodeURIComponent('Манакост')}`]],
+        [['', 'https://m.youtube.com/channel/UCabcdefghijklmnopqrstuv/videos'], [null, 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv']],
+      ]) {
+        const before = writes.length; await twitch.fill(given[0]); await youtube.fill(given[1]);
+        await expect(account.locator('[data-reader-youtube-mark]')).toHaveAttribute('href', expected[1]);
+        await save.click(); await expect.poll(() => writes.length).toBe(before + 1);
+        assert.deepEqual([writes.at(-1).twitchUrl, writes.at(-1).youtubeUrl], expected);
+        await expect(editorStatus).toHaveText('Изменения сохранены.'); await expect(youtube).toHaveValue(expected[1]);
+      }
+      const before = writes.length;
+      for (const wrong of ['https://youtube.com/watch?v=abcdefghijk', 'https://evil.test/@Manacost', 'javascript:alert(1)', 'https://user:pass@youtube.com/@Manacost']) {
+        await youtube.fill(wrong); await expect(account.locator('[data-reader-youtube-mark]')).toBeHidden(); await save.click();
+        assert.match(await youtube.evaluate(node => node.validationMessage), /youtube\.com\/@/, wrong);
+      }
+      assert.equal(writes.length, before);
+    },
+    async 'an invisible name is refused, and outer spaces do not leave the form unsaved'() {
+      await settings();
+      const name = page.locator('[data-reader-display-name]'), bio = page.locator('[data-reader-bio]');
+      for (const empty of ['\u3164\u3164\u3164', '\u200b\u200b\u200b', '\u2800\u2800']) {
+        await name.fill(empty); await save.click(); assert.match(await name.evaluate(node => node.validationMessage), /видимая/);
+      }
+      assert.equal(writes.length, 0);
+      await name.fill('  🃏🃏 '); await bio.fill('Играю арену\n\n'); await save.click();
+      await expect(editorStatus).toHaveText('Изменения сохранены.');
+      assert.deepEqual([writes[0].displayName, writes[0].bio], ['🃏🃏', 'Играю арену']);
+      await expect(page.locator('[data-reader-preview-label]')).toBeHidden(); assert.equal(await asksBeforeLeaving(), false);
+    },
+    async 'a description of line breaks does not push the page away'() {
+      reset({ bio: `Верх${'\n'.repeat(270)}Низ` }); await remember();
+      await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса');
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok((await hero.boundingBox()).height < 1100, `the header keeps its height at ${width}px`);
+      }
+      // Any ordinary 280 characters are still seen to the end, on the narrowest phone too.
+      own.bio = 'Щука '.repeat(56).trim(); await page.reload(); await page.setViewportSize({ width: 320, height: 900 });
+      await expect(account.locator('[data-reader-preview-bio]')).toHaveText(own.bio);
+      assert.ok(await account.locator('[data-reader-preview-bio]').evaluate(node => node.scrollHeight <= node.clientHeight), 'the whole text is visible');
+      own.bio = Array.from({ length: 17 }, (_, index) => `${index + 1}. Колода`).join('\n'); await page.reload(); await expect(account.locator('[data-reader-preview-bio]')).toContainText('17. Колода');
+      assert.ok(await account.locator('[data-reader-preview-bio]').evaluate(node => node.scrollHeight <= node.clientHeight), 'a list of short lines is visible too');
+      await page.setViewportSize({ width: 1280, height: 900 });
+    },
+    async 'unsaved text asks before leaving and before the logout'() {
+      await settings();
+      assert.equal(await asksBeforeLeaving(), false);
+      await page.locator('[data-reader-bio]').fill('Новый текст'); assert.equal(await asksBeforeLeaving(), true);
+      page.once('dialog', dialog => dialog.dismiss()); await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+      assert.equal(signedIn, true); await expect(page.locator('[data-reader-bio]')).toHaveValue('Новый текст');
+      await page.locator('[data-reader-bio]').fill('Играю арену'); assert.equal(await asksBeforeLeaving(), false, 'text typed back needs no question');
+      await page.locator('[data-reader-bio]').fill('Новый текст'); page.once('dialog', dialog => dialog.accept());
+      await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await expect.poll(() => signedIn).toBe(false);
+      assert.equal(await asksBeforeLeaving(), false);
+    },
+    async 'a signed-in reader sees somebody else at once'() {
+      reset(); await remember(); await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса');
+      await page.evaluate(() => sessionStorage.setItem('mc_reader_number', '12')); // header-session.js does this on every page.
+      meHold = Promise.withResolvers();
+      await page.goto(`${origin}/account/id7/`); await expect(visitorHeading).toHaveText('Борис'); await expect(visitorHeading).toBeVisible();
+      await page.goto(`${origin}/account/id12/`); await expect(page.locator('[data-profile-page]')).toHaveAttribute('data-profile-view', 'pending');
+      meHold.resolve(); meHold = null; await expect(ownHeading).toBeVisible();
+      // A number left by another account on this device only decides what is shown first.
+      await page.evaluate(() => sessionStorage.setItem('mc_reader_number', '77')); await page.reload(); await expect(ownHeading).toBeVisible();
+      await page.evaluate(() => sessionStorage.removeItem('mc_reader_number'));
+    },
+    async 'a photo of a phone is made small in the browser and has time to arrive'() {
+      await settings();
+      // 20 megapixels and more than 4 MB: red sides and a green middle, so the cut is seen in the result.
+      const sent = await page.evaluate(async () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 5200, height: 3900 }), context = canvas.getContext('2d');
+        context.fillStyle = '#f00'; context.fillRect(0, 0, 5200, 3900); context.fillStyle = '#0a0'; context.fillRect(650, 0, 3900, 3900);
+        for (let index = 0; index < 60000; index++) { context.fillStyle = `rgb(0,${140 + index % 60},0)`; context.fillRect(700 + (index * 7919) % 3780, (index * 104729) % 3880, 9, 9); }
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 1));
+        const files = new DataTransfer(); files.items.add(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+        const input = document.querySelector('[data-reader-avatar-input]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+        return blob.size;
+      });
+      assert.ok(sent > 4 * 1024 * 1024, `the photo is over the limit of the service: ${sent}`);
+      await expect(editorStatus).toHaveText('Аватар обновлён.', { timeout: 20000 });
+      assert.equal(avatars.length, 1); assert.ok(avatars[0].bytes.length < 128 * 1024, `${avatars[0].bytes.length} bytes are sent`);
+      const result = await page.evaluate(async ({ data, type }) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:${type};base64,${data}`)).blob());
+        const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }), context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        return { width: bitmap.width, height: bitmap.height, edge: [...context.getImageData(3, 256, 1, 1).data] };
+      }, { data: avatars[0].bytes.toString('base64'), type: avatars[0].type });
+      assert.deepEqual([result.width, result.height], [512, 512]); assert.ok(result.edge[1] > 100 && result.edge[0] < 60, `the middle square is taken: ${result.edge}`);
+
+      // Safari answers with PNG when it is asked for WebP: a photo then goes as JPEG and stays small. A canvas full of noise is not sent.
+      const upload = (change, type) => page.evaluate(async ([how, mime]) => {
+        const { toBlob } = HTMLCanvasElement.prototype, { getImageData } = CanvasRenderingContext2D.prototype;
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 1200 }), context = canvas.getContext('2d');
+        for (let index = 0; index < 4000; index++) { context.fillStyle = `hsl(${index * 37 % 360} 80% 50%)`; context.fillRect(index * 7919 % 1600, index * 104729 % 1200, 60, 60); }
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, 0.9));
+        if (how === 'safari') HTMLCanvasElement.prototype.toBlob = function (done, kind, quality) { toBlob.call(this, done, kind === 'image/webp' ? 'image/png' : kind, quality); };
+        if (how === 'noise') CanvasRenderingContext2D.prototype.getImageData = function (...area) { const data = getImageData.apply(this, area); data.data.fill(7); return data; };
+        if (how === 'tint') CanvasRenderingContext2D.prototype.getImageData = function (...area) { const data = getImageData.apply(this, area); data.data[1] += 2; return data; };
+        const files = new DataTransfer(); files.items.add(new File([blob], 'photo', { type: mime }));
+        const field = document.querySelector('[data-reader-avatar-input]'); field.files = files.files; field.dispatchEvent(new Event('change', { bubbles: true }));
+        return blob.size;
+      }, [change, type]);
+      for (const [index, [change, given, type]] of [['safari', 'image/jpeg', 'image/jpeg'], ['safari', 'image/png', 'image/png'], ['noise', 'image/jpeg', 'image/jpeg'], ['tint', 'image/jpeg', 'image/webp']].entries()) {
+        await page.reload(); await page.getByRole('tab', { name: 'Настройки' }).click(); await expect(page.locator('[data-reader-avatar-input]')).toBeEnabled();
+        const size = await upload(change, given); await expect(editorStatus).toHaveText('Аватар обновлён.');
+        assert.equal(avatars.length, index + 2); assert.equal(avatars.at(-1).type, type);
+        assert.ok(change === 'noise' ? avatars.at(-1).bytes.length === size : avatars.at(-1).bytes.length < size, `${change} ${given}`);
+      }
+      avatars.length = 1; await page.reload(); await page.getByRole('tab', { name: 'Настройки' }).click();
+
+      // A small picture goes as it is, and so does a file that the browser cannot read: the service answers about it.
+      const small = readFileSync(`${plugin}default-avatar.webp`), input = page.locator('[data-reader-avatar-input]');
+      await input.setInputFiles({ name: 'small.webp', mimeType: 'image/webp', buffer: small }); await expect.poll(() => avatars.length).toBe(2);
+      assert.ok(avatars[1].type === 'image/webp' && avatars[1].bytes.equals(small));
+      await expect(input).toBeEnabled(); await input.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024, 1) });
+      await expect(editorStatus).toHaveText(/больше 4 МБ/); assert.equal(avatars.length, 2);
+      await expect(input).toBeEnabled();
+      // The answer of the service about a slow connection comes at its tenth second, not a silence of this page before it.
+      const slow = await context.newPage(); await slow.clock.install(); await slow.goto(`${origin}/account/`); await slow.getByRole('tab', { name: 'Настройки' }).click();
+      avatarHold = Promise.withResolvers(); await slow.locator('[data-reader-avatar-input]').setInputFiles({ name: 'small.webp', mimeType: 'image/webp', buffer: small });
+      await expect.poll(() => avatars.length).toBe(3); await slow.clock.fastForward(10500);
+      await expect(slow.locator('[data-reader-editor-status]')).toHaveText('Сохраняем аватар…');
+      avatarHold.resolve(); avatarHold = null; await expect(slow.locator('[data-reader-editor-status]')).toHaveText('Аватар обновлён.');
+      await slow.close();
+    },
+  };
+  for (const [name, check] of Object.entries(faults)) await check().catch(error => { error.message = `${name}: ${error.message}`; throw error; });
+
   assert.deepEqual(errors, []);
-  console.log('Reader profile page: owner, visitor, guest, logout, look saves and older service: PASS');
+  console.log('Reader profile page: owner, visitor, guest, logout, look saves, older service and repaired faults: PASS');
 } finally {
   await browser?.close();
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
