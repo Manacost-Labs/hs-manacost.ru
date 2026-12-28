@@ -67,6 +67,7 @@
 		form.append(...fresh.querySelectorAll('input[type="hidden"]'));
 		const search = form.elements.q;
 		if (search.value !== fresh.elements.q.defaultValue) search.value = fresh.elements.q.defaultValue;
+		search.closest('label').className = fresh.elements.q.closest('label').className; // Phones show it while it narrows.
 		for (const select of fresh.querySelectorAll('select')) {
 			const current = form.elements[select.name];
 			// Moving the options empties the list they came from.

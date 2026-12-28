@@ -4473,13 +4473,6 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 126
-      },
-      {
-        "name": "hs_archetypes_art",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
         "line": 127
       },
       {
@@ -4487,14 +4480,21 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 461
+        "line": 128
+      },
+      {
+        "name": "hs_archetypes_art",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
+        "line": 462
       },
       {
         "name": "hs_archetypes_art",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 569
+        "line": 570
       },
       {
         "name": "hs_archetypes_disabled",

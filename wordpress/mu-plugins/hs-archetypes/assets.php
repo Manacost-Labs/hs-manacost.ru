@@ -118,10 +118,11 @@ final class HS_Archetypes_Assets {
 			++$stored;
 		}
 		$index['sig'] = $sig;
-		$tiled        = array_filter( array_column( $index['files'], 'tile' ) );
+		$untiled      = self::without_tile( $index['files'] );
 		$index        = self::add_tiles( $index, $deadline );
-		$tiles_left   = null !== self::dir() && array() !== self::without_tile( $index['files'] );
-		$tiles_done   = ! $tiles_left && count( array_filter( array_column( $index['files'], 'tile' ) ) ) > count( $tiled );
+		$waiting      = self::without_tile( $index['files'] );
+		$tiles_left   = array() !== $waiting && null !== self::dir();
+		$tiles_done   = array() !== $untiled && array() === $waiting;
 		$left         = $tiles_left || array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
 		if ( get_option( self::ART_OPTION ) !== $index ) {
 			update_option( self::ART_OPTION, $index, false );
@@ -456,17 +457,17 @@ final class HS_Archetypes_Assets {
 		// The batch is recorded before the first file is decoded: one that kills the run does not stop every later run.
 		$files = $index['files'];
 		foreach ( $batch as $id ) {
-			$index['files'][ $id ]['tried'] = time();
+			$index['files'][ $id ] = array( 'tried' => time() ) + $files[ $id ];
 		}
 		update_option( self::ART_OPTION, $index, false );
 		foreach ( $batch as $id ) {
+			$file = $files[ $id ];
 			if ( time() >= $deadline ) {
-				$index['files'][ $id ] = $files[ $id ];
-				continue;
-			}
-			if ( self::make_tile( $dir . '/' . $id, $files[ $id ]['avif'] ) ) {
-				$index['files'][ $id ]['tile'] = true;
-				unset( $index['files'][ $id ]['tried'] );
+				$index['files'][ $id ] = $file;
+			} elseif ( self::make_tile( $dir . '/' . $id, $file['avif'] ) ) {
+				unset( $file['tried'] );
+				$file['tile']          = true;
+				$index['files'][ $id ] = $file;
 			}
 		}
 		return $index;
