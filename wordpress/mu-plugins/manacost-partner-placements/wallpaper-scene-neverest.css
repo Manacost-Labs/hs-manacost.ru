@@ -1,0 +1,66 @@
+/* The built-in Neverest poster, 2400x1500. Numbers below are fractions of its width, so they hold at every scale:
+   the campaign block is centred at 392,622 and the dragon with the Sirus logo at 2025,588. */
+@media screen and (min-width: 1165px) {
+    body.td-boxed-layout {
+        isolation: isolate;
+        /* 100vw includes a classic scrollbar. Leave its 17px out, so the art never slips under the column. */
+        --mc-gutter: calc((100vw - 17px - var(--mc-column)) / 2);
+        --mc-scene: 212vw;
+    }
+    body.td-boxed-layout::before,
+    body.td-boxed-layout::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+    }
+    /* The landscape reaches the bottom of any window. Only the middle of the poster (590-1720px) shows: it has no logo and no dragon. */
+    body.td-boxed-layout::before {
+        background:
+            linear-gradient(to bottom, #010805c0, #01080580 60%, #01080533),
+            var(--mc-compact-art) calc(var(--mc-scene) * -.2458) calc(100% + var(--mc-scene) * .0708) / var(--mc-scene) auto no-repeat #010101;
+    }
+}
+@media screen and (min-width: 1320px) {
+    body.td-boxed-layout {
+        /* Fill a narrow gutter with the subject alone, a wide one with the whole 720px side of the poster. */
+        --mc-left-art: min(2400px, 250vh, max(min(var(--mc-gutter) * 5.714, 1200px), var(--mc-gutter) * 3.333));
+        --mc-right-art: min(2400px, 250vh, max(min(var(--mc-gutter) * 3.871, 1200px), var(--mc-gutter) * 3.333));
+        --mc-left-edge: calc(var(--mc-gutter) / 2 - var(--mc-left-art) * .1635);
+        --mc-right-edge: calc(var(--mc-gutter) / 2 - var(--mc-right-art) * .1563);
+        /* Past 2680px the poster is narrower than the window: these are its visible outer edges. */
+        --mc-left-fade: max(0px, var(--mc-left-edge));
+        --mc-right-fade: max(0px, var(--mc-right-edge));
+        --mc-focus: 45vh;
+        --mc-reach: max(var(--mc-left-art) * .135, var(--mc-right-art) * .165);
+    }
+    /* Both subjects in one layer and one mask, which must close before the top edge of the smaller right poster.
+       The transparent border keeps the left copy of the poster out of the right half. */
+    body.td-boxed-layout::after {
+        box-sizing: border-box;
+        border-inline-end: 50vw solid transparent;
+        background:
+            var(--mc-compact-art) var(--mc-left-edge) calc(var(--mc-focus) - var(--mc-left-art) * .2592) / var(--mc-left-art) auto no-repeat border-box padding-box,
+            var(--mc-compact-art) right var(--mc-right-edge) top calc(var(--mc-focus) - var(--mc-right-art) * .245) / var(--mc-right-art) auto no-repeat border-box border-box;
+        mask-image:
+            linear-gradient(to right,
+                transparent var(--mc-left-fade), black min(var(--mc-left-fade) * 2, var(--mc-left-fade) + 180px),
+                black var(--mc-gutter), transparent calc(var(--mc-gutter) + 160px),
+                transparent calc(100% - var(--mc-gutter) - 160px), black calc(100% - var(--mc-gutter)),
+                black calc(100% - min(var(--mc-right-fade) * 2, var(--mc-right-fade) + 90px)), transparent calc(100% - var(--mc-right-fade))),
+            linear-gradient(to bottom,
+                transparent max(var(--mc-focus) - var(--mc-reach) * 1.48, var(--mc-focus) - var(--mc-right-art) * .245), black calc(var(--mc-focus) - var(--mc-reach)),
+                black calc(var(--mc-focus) + var(--mc-reach)), transparent calc(var(--mc-focus) + var(--mc-reach) * 1.48));
+        mask-composite: intersect;
+    }
+}
+@media screen and (min-width: 1600px) {
+    /* The subjects stand in the middle of a gutter, so the clickable field takes all of it. */
+    .mc-wallpaper-gutter { width: calc((100% - var(--mc-column)) / 2); }
+    body.td-boxed-layout { --mc-compact-art: var(--mc-full-art); }
+}
+@media screen and (min-width: 768px) and (max-width: 1319.98px) {
+    /* Dissolve the bright clouds around the dragon, which otherwise outline a square in the masthead. */
+    .mc-wallpaper-link > .mc-wallpaper-wing-right::before { mask-image: radial-gradient(closest-side, black 78%, transparent); }
+}
