@@ -477,5 +477,8 @@
 	paint();
 	if ( signed ) {
 		load( '', 49 ).then( move ).catch( function () {} );
+	} else if ( known() ) {
+		// Signed out elsewhere: this tab forgets the account's list.
+		know( null );
 	}
 }( window, document ) );
