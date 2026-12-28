@@ -50,7 +50,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Профиль</title>
       ${styles.map(name => `<link rel="stylesheet" href="${base}${name}">`).join('')}<link rel="stylesheet" href="/dark.css">
-      <body style="margin:0"><div class="td-theme-wrap"><main class="td-main-content-wrap mc-reader-page" style="max-width:1164px;margin:auto"><div class="td-page-content" style="max-width:1068px;margin:auto;padding:0 20px">${shells.get(pathname)}</div></main></div>
+      <body style="margin:0"><div class="td-theme-wrap"><style>main{margin:auto}@media(min-width:1181px){main{max-width:1164px}}</style><main class="td-main-content-wrap mc-reader-page"><div class="td-page-content" style="max-width:1068px;margin:auto;padding:0 20px">${shells.get(pathname)}</div></main></div>
       ${scripts.map(name => `<script src="${base}${name}"></script>`).join('')}`);
     return;
   }
@@ -363,7 +363,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // The header takes the white field from edge to edge right under the site menu, and the art has no bars beside or above it.
-  for (const width of [320, 390, 768, 1019, 1280]) {
+  for (const width of [320, 390, 768, 1019, 1180, 1181, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const [field, block, picture] = await Promise.all([page.locator('main'), hero, art].map(node => node.boundingBox()));
     for (const [name, box] of [['header', block], ['art', picture]]) {

@@ -192,8 +192,11 @@ body:has(.td-header-menu-wrap.td-affix:not(.hs-hdr-away)) .mc-reader .mc-reader_
   .mc-reader .mc-reader__look-tabs{margin-right:-16px;padding-right:16px;}
   .mc-reader .mc-reader__look-bar{--mc-strip:88px;}
   /* A long name and a phrase do not fit side by side. */
-  .mc-reader .mc-reader__look-bar[data-tab="phrase"] :is(.mc-profile__name,.mc-profile__title),.mc-reader .mc-reader__look-bar:not([data-tab="phrase"]) .mc-profile__say{display:none;}
-  .mc-reader .mc-reader__live>.mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/84%),rgb(0 0 0/80%) 72%,rgb(0 0 0/24%));}
+  .mc-reader .mc-reader__look-bar[data-tab="phrase"] .mc-profile__copy:has(.mc-profile__say:not([hidden])) :is(.mc-profile__name,.mc-profile__title),.mc-reader .mc-reader__look-bar:not([data-tab="phrase"]) .mc-profile__say{display:none;}
+  .mc-reader .mc-reader__live>.mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/86%),rgb(0 0 0/84%) 92%,rgb(0 0 0/60%));}
+  /* While the art is being chosen the strip is all art. */
+  .mc-reader .mc-reader__look-bar[data-tab="cover"] .mc-reader__live>.mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/60%),transparent 60%);}
+  .mc-reader .mc-reader__look-bar[data-tab="cover"] .mc-profile__copy{display:none;}
   .mc-reader .mc-reader__live .mc-profile__face{width:50px;height:50px;}
   .mc-reader .mc-reader__live .mc-profile__copy{gap:0 16px;}
   .mc-reader .mc-reader__live .mc-profile__name{font-size:18px;line-height:24px;}
