@@ -109,8 +109,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				$snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = $stored;
 			}
 		}
-		$state               = get_option( self::STATE_OPTION, array() );
-		$snapshot['details'] = is_array( $state['details'] ?? null ) ? $state['details'] : array();
+		$state                     = get_option( self::STATE_OPTION, array() );
+		$snapshot['reports_seen']  = (int) ( $state['reports_seen'] ?? 0 );
+		$snapshot['reports_since'] = (int) ( $state['reports_since'] ?? 0 );
+		$snapshot['details']       = is_array( $state['details'] ?? null ) ? $state['details'] : array();
 		// Earlier versions checked only analysis and history. Queue the new source once,
 		// without expiring the whole catalogue or retrying failed attempts on every cron.
 		if ( empty( $state['examples'] ) ) {
@@ -158,8 +160,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		self::put(
 			self::STATE_OPTION,
 			array(
-				'details'  => (array) ( $snapshot['details'] ?? array() ),
-				'examples' => true,
+				'details'       => (array) ( $snapshot['details'] ?? array() ),
+				'examples'      => true,
+				'reports_seen'  => $snapshot['reports_seen'] ?? 0,
+				'reports_since' => $snapshot['reports_since'] ?? 0,
 			)
 		);
 		self::put( self::OPTION, $index );
@@ -431,16 +435,17 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 *
 	 * @param string $format Public format value.
 	 * @param string $slug   Archetype slug.
-	 * @return array{fetched: int, history: list<mixed>, analysis: array<mixed>|null, example: array<mixed>|null}
+	 * @return array{fetched: int, history: list<mixed>, analysis: array<mixed>|null, mulligans: array<mixed>, example: array<mixed>|null}
 	 */
 	public static function detail( string $format, string $slug ): array {
 		$stored = get_option( self::detail_option( $format, $slug ), array() );
 		$stored = is_array( $stored ) ? $stored : array();
 		return array(
-			'fetched'  => (int) ( $stored['fetched'] ?? 0 ),
-			'history'  => is_array( $stored['history'] ?? null ) ? array_values( $stored['history'] ) : array(),
-			'analysis' => is_array( $stored['analysis'] ?? null ) ? $stored['analysis'] : null,
-			'example'  => is_array( $stored['example'] ?? null ) ? $stored['example'] : null,
+			'fetched'   => (int) ( $stored['fetched'] ?? 0 ),
+			'history'   => is_array( $stored['history'] ?? null ) ? array_values( $stored['history'] ) : array(),
+			'mulligans' => is_array( $stored['mulligans'] ?? null ) ? $stored['mulligans'] : array(),
+			'analysis'  => is_array( $stored['analysis'] ?? null ) ? $stored['analysis'] : null,
+			'example'   => is_array( $stored['example'] ?? null ) ? $stored['example'] : null,
 		);
 	}
 

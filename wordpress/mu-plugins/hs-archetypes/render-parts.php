@@ -244,13 +244,19 @@ abstract class HS_Archetypes_Render_Parts {
 		$parts = array_filter(
 			array(
 				array(
-					'legend' => 'Легенда',
-					'all'    => 'Все ранги',
+					'diamond_to_legend' => 'Алмаз – Легенда',
+					'legend'            => 'Легенда',
+					'all'               => 'Все ранги',
 				)[ $analysis['rank'] ?? '' ] ?? '',
 				array(
 					'past_week' => '7 дней',
 					'past_day'  => 'Сутки',
-				)[ $analysis['period'] ?? '' ] ?? '',
+					'brawl'     => 'Потасовка',
+				)[ $analysis['period'] ?? '' ] ?? ( ! empty( $analysis['coin'] ) ? self::patch( $analysis['period'] ) : '' ),
+				array(
+					'on_coin'     => 'С монеткой',
+					'going_first' => 'Первый ход',
+				)[ $analysis['coin'] ?? '' ] ?? '',
 				(int) ( $analysis['updated'] ?? 0 ) > 0 ? self::date( (int) $analysis['updated'] ) : '',
 			)
 		);

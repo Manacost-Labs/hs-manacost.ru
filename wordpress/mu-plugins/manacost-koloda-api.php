@@ -175,6 +175,7 @@ final class Manacost_Koloda_API {
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
 			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/minions/stats|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/v1/hsguru/mulligan(?:/(?:slices|coverage))?$#D',
 			'#^/datasets/hsguru_fun_decks$#D',
 			'#^/v1/leaderboards(?:/(?:seasons|stats|player|players))?$#D',
 			'#^/v1/hsguru/(?:streaming-now|streamers(?:/[a-z0-9_]{1,64}/decks)?)$#D',

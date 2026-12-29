@@ -383,21 +383,100 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	}
 
 	/**
+	 * Only a dated, identified archetype sample can advance the refresh queue.
+	 *
+	 * @param mixed  $row Coverage or slice entry.
+	 * @param string $key Timestamp field.
+	 */
+	public static function report_time( $row, string $key ): int {
+		if ( ! is_array( $row ) || 'cards' !== ( $row['kind'] ?? '' ) || 'archetype' !== ( $row['subject_type'] ?? '' ) ) {
+			return 0;
+		}
+		$stamp = self::absolute_time( $row[ $key ] ?? null );
+		return self::valid_analysis_time( $stamp ) ? $stamp : 0;
+	}
+
+	/**
+	 * Prefer cards in published builds over outliers from unrelated lists.
+	 *
+	 * @param array<mixed> $body API envelope.
+	 * @param array<mixed> $slice Requested slice.
+	 * @param array<mixed> $decks Published builds.
+	 * @return array<mixed>|null
+	 */
+	public static function report( array $body, array $slice, array $decks ): ?array {
+		$data = $body['data'] ?? null;
+		$time = self::report_time( $data, 'changed_at' );
+		if ( ! $time || ! is_array( $data ) || ( $data['snapshot_id'] ?? null ) !== $slice['latest_snapshot_id'] ) {
+			return null;
+		}
+		foreach ( array( 'format', 'archetype', 'rank', 'period', 'coin', 'opponent_class' ) as $key ) {
+			if ( ( $data[ $key ] ?? null ) !== $slice[ $key ] ) {
+				return null;
+			}
+		}
+		$rows = $data['rows'] ?? null;
+		if ( ! is_array( $rows ) || count( $rows ) !== ( $body['meta']['count'] ?? count( $rows ) ) ) {
+			return null;
+		}
+		$cards = self::report_cards( $rows, $decks );
+		if ( ! $cards ) {
+			return null;
+		}
+		return array(
+			'id'        => $data['snapshot_id'],
+			'updated'   => $time,
+			'format'    => $data['format'],
+			'archetype' => $data['archetype'],
+			'rank'      => $data['rank'],
+			'period'    => $data['period'],
+			'coin'      => $data['coin'],
+			'cards'     => $cards,
+		);
+	}
+
+	/**
+	 * Keep a bounded table per sample. Prefer cards seen in more of the builds.
+	 *
+	 * @param array<mixed> $rows Provider rows.
+	 * @param array<mixed> $decks Published builds.
+	 * @return array<mixed>
+	 */
+	private static function report_cards( array $rows, array $decks ): array {
+		$frequency = array();
+		foreach ( $decks as $deck ) {
+			foreach ( $deck['cards'] ?? array() as list( $dbf ) ) {
+				$frequency[ $dbf ] = ( $frequency[ $dbf ] ?? 0 ) + 1;
+			}
+		}
+		$cards = array();
+		foreach ( $rows as $row ) {
+			$card = is_array( $row ) ? self::card_stat( $row, true ) : null;
+			if ( null !== $card && ( null !== $card['mi'] || null !== $card['ki'] || null !== $card['di'] ) ) {
+				$cards[ $card['dbf'] ] = $card;
+			}
+		}
+		usort( $cards, static fn( array $a, array $b ): int => array( $frequency[ $b['dbf'] ] ?? 0, $b['mn'] ?? 0 ) <=> array( $frequency[ $a['dbf'] ] ?? 0, $a['mn'] ?? 0 ) );
+		return array_slice( $cards, 0, 40 );
+	}
+
+	/**
 	 * One card row of the mulligan statistics. The provider's English label carries the cost: «# ↑x (2) Spider Rider».
 	 *
 	 * @param array<string, mixed> $row Provider row.
+	 * @param bool                 $report Dedicated reports can omit sample sizes.
 	 * @return array<string, mixed>|null
 	 */
-	private static function card_stat( array $row ): ?array {
+	private static function card_stat( array $row, bool $report = false ): ?array {
 		$dbf = self::count_at( $row, 'dbf_id' );
 		$id  = is_string( $row['card_id'] ?? null ) && 1 === preg_match( '/^[A-Za-z0-9_]{1,64}$/D', $row['card_id'] ) ? $row['card_id'] : '';
 		$mul = self::count_at( $row, 'mulligan_count' );
-		if ( null === $dbf || $dbf < 1 || '' === $id || null === $mul ) {
+		if ( null === $dbf || $dbf < 1 || '' === $id || ( null === $mul && ( ! $report || isset( $row['mulligan_count'] ) ) ) ) {
 			return null;
 		}
 		$label = is_string( $row['card_name'] ?? null ) ? $row['card_name'] : '';
 		$cost  = null;
-		$name  = '';
+		$name  = $report ? self::name( $label ) : '';
 		if ( 1 === preg_match( '/\((\d{1,2})\)\s*(.+)$/u', $label, $found ) ) {
 			$cost = (int) $found[1];
 			$name = self::name( $found[2] );
