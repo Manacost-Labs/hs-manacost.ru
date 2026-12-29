@@ -3214,11 +3214,11 @@
         "line": 452
       },
       {
-        "name": "td_homepage_loop",
+        "name": "td_page",
         "resolved": true,
         "api": "get_post_meta",
-        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
-        "line": 67
+        "file": "wordpress/mu-plugins/hs-text-pages/page.php",
+        "line": 124
       }
     ],
     "options": [
@@ -7442,13 +7442,6 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
         "line": 417
-      },
-      {
-        "name": "posts_per_page",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
-        "line": 72
       },
       {
         "name": "posts_per_page",

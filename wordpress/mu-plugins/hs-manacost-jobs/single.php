@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Vacancy page: header, conditions, sections, application form and similar vacancies.
+ * Vacancy page: conditions, sections, application form and similar vacancies.
  */
 final class HS_Jobs_Single {
 
@@ -30,8 +30,6 @@ final class HS_Jobs_Single {
 		$cat   = $vacancy['category'];
 		$views = 'publish' === $vacancy['status'] ? ' data-views="' . esc_attr( (string) $vacancy['id'] ) . '"' : '';
 		return '<div id="mc-jobs" class="mcj-single" data-view="detail"' . $views . '>'
-			. '<a class="mcj-back" href="' . esc_url( HS_Jobs_Render::list_url() ) . '">' . HS_Jobs_Render::icon( 'arrow' ) . 'Все вакансии</a>'
-			. self::head( $vacancy )
 			. '<div class="mcj-cols" style="--c:' . esc_attr( (string) $cat['color'] ) . '">'
 			. '<div class="mcj-body">' . self::body( $vacancy ) . '</div>'
 			. ( $vacancy['open'] ? HS_Jobs_Render::form( (string) $vacancy['id'], (string) $vacancy['title'], (string) $vacancy['until'] ) : self::closed() )
@@ -67,28 +65,45 @@ final class HS_Jobs_Single {
 	}
 
 	/**
-	 * Dark header with title, tags, pay and actions.
+	 * Shared masthead of the sections; a plain title when its renderer is unavailable.
 	 *
 	 * @param array<string, mixed> $vacancy Vacancy.
 	 */
-	private static function head( array $vacancy ): string {
-		$cat      = $vacancy['category'];
-		$age      = HS_Jobs_Render::age( (int) $vacancy['time'] );
-		$actions  = $vacancy['open']
-			? '<a class="mcj-btn" href="#mcj-form-' . esc_attr( (string) $vacancy['id'] ) . '" data-act="to-form">Откликнуться</a>'
-			: '';
-		$actions .= '<button type="button" class="mcj-btn is-line" data-act="copy">' . HS_Jobs_Render::icon( 'link' ) . 'Ссылка</button>';
-		$label    = $vacancy['open'] ? '' : '<span class="mcj-hot is-closed">Вакансия закрыта</span>';
-		if ( 'private' === $vacancy['status'] ) {
-			$label .= '<span class="mcj-private">Скрыта от посетителей</span>';
+	public static function print_head( array $vacancy ): void {
+		$title = (string) $vacancy['title'];
+		if ( ! has_action( 'hs_render_section_head' ) ) {
+			echo '<div class="td-container"><h1>' . esc_html( $title ) . '</h1></div>';
+			return;
 		}
-		return '<header class="mcj-dhero" style="--c:' . esc_attr( (string) $cat['color'] ) . '">'
-			. '<span class="mcj-big">' . HS_Jobs_Render::icon( (string) $cat['icon'] ) . '</span>'
-			. '<span class="mcj-badge">' . HS_Jobs_Render::icon( (string) $cat['icon'] ) . esc_html( (string) $cat['name'] ) . '</span>' . $label
-			. '<h1>' . esc_html( (string) $vacancy['title'] ) . '</h1>'
-			. HS_Jobs_Render::tags( $vacancy['tags'], '' !== $age ? 'Опубликовано ' . $age : '' )
-			. '<div class="mcj-dbar"><div><b>' . esc_html( HS_Jobs_Render::pay( $vacancy ) ) . '</b><small>' . esc_html( (string) $vacancy['pay_unit'] ) . '</small></div>'
-			. '<div class="mcj-btns">' . $actions . '</div></div></header>';
+		$trail = array(
+			array( 'Главная', home_url( '/' ) ),
+			array( 'Вакансии', HS_Jobs_Render::list_url() ),
+			array( $title, '' ),
+		);
+		do_action( 'hs_render_section_head', $title, 'novice-engineer', $trail, (string) $vacancy['summary'], self::facts( $vacancy ) );
+	}
+
+	/**
+	 * Facts of the masthead: state, category, tags and age.
+	 *
+	 * @param array<string, mixed> $vacancy Vacancy.
+	 * @return list<string>
+	 */
+	public static function facts( array $vacancy ): array {
+		$age = HS_Jobs_Render::age( (int) $vacancy['time'] );
+		return array_values(
+			array_filter(
+				array_merge(
+					array(
+						$vacancy['open'] ? '' : 'вакансия закрыта',
+						'private' === $vacancy['status'] ? 'скрыта от посетителей' : '',
+						(string) $vacancy['category']['name'],
+					),
+					array_map( 'strval', $vacancy['tags'] ),
+					array( '' !== $age ? 'опубликовано ' . $age : '' )
+				)
+			)
+		);
 	}
 
 	/**
@@ -108,14 +123,16 @@ final class HS_Jobs_Single {
 		foreach ( $terms as $term ) {
 			$tiles .= '<div class="mcj-term"><span class="mcj-ico">' . HS_Jobs_Render::icon( $term[0] ) . '</span><div><small>' . esc_html( $term[1] ) . '</small><b>' . esc_html( $term[2] ) . '</b></div></div>';
 		}
-		$html = '<h2>Условия</h2><div class="mcj-terms">' . $tiles . '</div>';
+		$html  = $vacancy['open'] ? '<a class="mcj-btn mcj-apply" href="#mcj-form-' . esc_attr( (string) $vacancy['id'] ) . '" data-act="to-form">Откликнуться</a>' : '';
+		$html .= '<h2 class="hs-article-component hs-v-section">Условия</h2><div class="mcj-terms">' . $tiles . '</div>';
 		foreach ( self::SECTIONS as $key => $heading ) {
 			if ( $vacancy[ $key ] ) {
-				$html .= '<h2>' . esc_html( $heading ) . '</h2>' . self::checks( $vacancy[ $key ], 'bonus' === $key );
+				$html .= '<h2 class="hs-article-component hs-v-section">' . esc_html( $heading ) . '</h2>' . self::checks( $vacancy[ $key ], 'bonus' === $key );
 			}
 		}
 		$html .= HS_Jobs_Examples::html( (array) $vacancy['examples'] );
-		return $html . '<h2>Как проходит отбор</h2><div class="mcj-mini"><span><i>1</i>Отклик</span><em>→</em><span><i>2</i>Тестовое</span><em>→</em><span><i>3</i>Созвон 15 мин</span><em>→</em><span><i>4</i>Старт</span></div>';
+		$html .= '<h2 class="hs-article-component hs-v-section">Как проходит отбор</h2><div class="mcj-steps is-short"><div class="mcj-step"><b>Отклик</b></div><div class="mcj-step"><b>Тестовое</b></div><div class="mcj-step"><b>Созвон 15 мин</b></div><div class="mcj-step"><b>Старт</b></div></div>';
+		return $html . '<button type="button" class="mcj-btn is-soft mcj-copy" data-act="copy">' . HS_Jobs_Render::icon( 'link' ) . 'Скопировать ссылку</button>';
 	}
 
 	/**

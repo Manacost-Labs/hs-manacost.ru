@@ -28,6 +28,7 @@ class AssetCatalogTest(unittest.TestCase):
     def test_pagination_and_search(self):
         first = self.render()
         self.assertIn("Для обложек", first)
+        self.assertEqual(first.count("<h1>"), 1)
         self.assertIn("asset_page=2", first)
         self.assertEqual(first.count("<img "), 36)
         self.assertEqual(self.render("asset_page=16").count("<img "), 1)

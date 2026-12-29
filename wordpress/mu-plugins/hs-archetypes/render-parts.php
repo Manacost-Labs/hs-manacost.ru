@@ -35,25 +35,28 @@ abstract class HS_Archetypes_Render_Parts {
 	/**
 	 * Shared section heading for pages outside the archetype renderer hierarchy.
 	 *
-	 * @param string                            $title Page title.
-	 * @param string                            $key   Category artwork key.
-	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
-	 * @param string                            $desc  Optional summary.
+	 * @param string                                                                            $title Page title.
+	 * @param string                                                                            $key   Category artwork key.
+	 * @param list<array{0: string, 1: string}>                                                 $trail Breadcrumbs.
+	 * @param string                                                                            $desc  Optional summary.
+	 * @param array<int, string|array{text: string, before?: string, url?: string, time?: int}> $facts Optional facts.
 	 */
-	public static function section_head( string $title, string $key, array $trail, string $desc = '' ): string {
+	public static function section_head( string $title, string $key, array $trail, string $desc = '', array $facts = array() ): string {
 		$art = class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( $key, self::category_base() ) : self::no_art();
-		return self::masthead( $title, $trail, $art, '', $desc, array() );
+		return self::masthead( $title, $trail, $art, '', $desc, $facts );
 	}
 
 	/**
 	 * Render an already routed tool page's masthead.
 	 *
-	 * @param string                            $title Page title.
-	 * @param string                            $art   Category art key.
-	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
+	 * @param string                                                                            $title Page title.
+	 * @param string                                                                            $art   Category art key.
+	 * @param list<array{0: string, 1: string}>                                                 $trail Breadcrumbs.
+	 * @param string                                                                            $desc  Optional summary.
+	 * @param array<int, string|array{text: string, before?: string, url?: string, time?: int}> $facts Optional facts.
 	 */
-	public static function print_section_head( string $title, string $art, array $trail ): void {
-		echo self::section_head( $title, $art, $trail ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+	public static function print_section_head( string $title, string $art, array $trail, string $desc = '', array $facts = array() ): void {
+		echo self::section_head( $title, $art, $trail, $desc, $facts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 	}
 
 	/**

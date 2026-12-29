@@ -37,17 +37,18 @@ check( in_array( 'shortcode:hs_about', $GLOBALS['hooks'], true ) && in_array( 't
 
 $html = HS_About_Render::shortcode();
 $nb   = "\u{00A0}";
-check( str_contains( $html, "<b>8{$nb}219</b><span>статей" ), 'Article count' );
-check( str_contains( $html, "<b>5{$nb}535</b><span>колод" ), 'Deck count' );
-check( str_contains( $html, '<b>417</b><span>материалов за последний год' ), 'Articles in the last year' );
-check( str_contains( $html, "<b>107{$nb}тыс.</b><span>подписчиков ВКонтакте" ), 'VK subscribers from ad settings' );
+$facts = HS_About_Render::facts();
+check( in_array( "8{$nb}219 статей", $facts, true ), 'Article count' );
+check( in_array( "5{$nb}535 колод в ленте", $facts, true ), 'Deck count' );
+check( in_array( '417 материалов за последний год', $facts, true ), 'Articles in the last year' );
+check( in_array( "107{$nb}тыс. подписчиков ВКонтакте", $facts, true ), 'VK subscribers from ad settings' );
 $years = (int) gmdate( 'Y' ) - 2014;
-check( str_contains( $html, '<b>' . $years . '</b><span>' . HS_About_Render::plural( $years, 'год', 'года', 'лет' ) . ' пишем' ), 'Years since 2014' );
+check( in_array( $years . ' ' . HS_About_Render::plural( $years, 'год', 'года', 'лет' ) . ' пишем о Hearthstone', $facts, true ), 'Years since 2014' );
 check( str_contains( $html, '&lt;b&gt;Zulutan&lt;/b&gt;' ) && ! str_contains( $html, '<b><b>Zulutan' ), 'Author names are escaped' );
 check( str_contains( $html, '239 материалов за год' ) && str_contains( $html, '175 материалов за год' ), 'Author yearly counts' );
 check( 2 === substr_count( $html, 'class="hsab-avatar"' ), 'Missing users are skipped' );
 check( str_contains( $html, 'HAVING n >= %d' ) === false && str_contains( $GLOBALS['queries'][1][0], 'HAVING n >= %d' ) && 5 === $GLOBALS['queries'][1][1][1], 'Authors need at least five articles a year' );
-check( 5 === substr_count( $html, '<h2 class="hsab-bt"' ), 'Five sections after the hero' );
+check( 5 === substr_count( $html, '<h2 class="hs-article-component hs-v-section"' ) && ! str_contains( $html, '<h1' ), 'Five sections, the title is in the masthead' );
 check( ! str_contains( $html, 'gmail.com' ) && ! str_contains( $html, 'docs.google.com' ), 'Old contacts and form are gone' );
 preg_match_all( '/href="([^"]+)"/', $html, $m );
 foreach ( $m[1] as $url ) {

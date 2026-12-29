@@ -34,7 +34,7 @@ await page.locator('#to-feedback').click();
 await page.waitForURL(/\/feedback\//);
 const root = page.locator('#mc-feedback');
 check(await root.getAttribute('data-kind') === 'bug', 'Bug is preselected');
-check(await page.locator('.td-page-header').isHidden(), 'Theme page title is replaced by our header');
+check(await page.locator('h1').count() === 1 && await page.locator('.hs-cat-head h1').isVisible(), 'The masthead holds the only title');
 check(await root.locator('fieldset[data-enable="js"]').isEnabled(), 'Form unlocks with JavaScript');
 check(await root.locator('[name=page_url]').inputValue() === fixture.article, 'Page link comes from the article the visitor left');
 check(await root.locator('[name=with_client]').isVisible(), 'Browser details checkbox shows for bugs');

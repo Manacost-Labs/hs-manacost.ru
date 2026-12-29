@@ -98,6 +98,9 @@ final class HS_Site_Feed {
 		}
 		$base = plugin_dir_url( __FILE__ );
 		HS_Category_Archive::enqueue_style();
+		if ( class_exists( 'HS_Article_Cards_Render' ) ) {
+			HS_Article_Cards_Render::component_assets();
+		}
 		wp_enqueue_style( 'hs-site-feed', $base . 'feed.css', array(), self::asset_version( 'feed.css' ) );
 		do_action( 'hs_enqueue_tool_controls', 'hs-site-feed' );
 		wp_enqueue_script(

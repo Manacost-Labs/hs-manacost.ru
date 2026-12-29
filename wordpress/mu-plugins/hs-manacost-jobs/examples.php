@@ -175,7 +175,7 @@ final class HS_Jobs_Examples {
 		if ( '' === $cards ) {
 			return '';
 		}
-		return '<h2>Примеры наших материалов</h2><p class="mcj-ex-note">Так выглядят статьи, которые мы ждём от автора.</p><div class="mcj-exs">' . $cards . '</div>';
+		return '<h2 class="hs-article-component hs-v-section">Примеры наших материалов</h2><p class="mcj-ex-note">Так выглядят статьи, которые мы ждём от автора.</p><div class="mcj-exs">' . $cards . '</div>';
 	}
 
 	/**

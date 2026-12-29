@@ -55,19 +55,16 @@ $hs_assets_link = static function ( int $page ) use ( $hs_assets_search, $hs_ass
 };
 
 get_header();
+do_action( 'hs_render_section_head', 'Ассеты Hearthstone', 'brawl', array( array( 'Главная', home_url( '/' ) ), array( 'Ассеты', '' ) ), 'Скачивайте графику с прозрачным фоном в PNG и WebP.' );
 ?>
 <div class="td-main-content-wrap td-container-wrap">
 	<div class="td-container">
 		<div class="td-pb-row">
 			<main class="td-pb-span12 td-main-content hs-assets">
-				<div class="hs-assets-hero">
-					<h1>Ассеты Hearthstone</h1>
-					<p>Скачивайте графику с прозрачным фоном в PNG и WebP.</p>
-					<form class="hs-assets-search" method="get" action="/assets/#hs-assets-results" role="search">
-						<input type="search" name="asset_search" maxlength="100" value="<?php echo esc_attr( $hs_assets_search ); ?>" aria-label="Поиск по всему каталогу" placeholder="Например, Алмаз 5">
-						<button type="submit">Найти</button>
-					</form>
-				</div>
+				<form class="hs-assets-search" method="get" action="/assets/#hs-assets-results" role="search">
+					<input type="search" name="asset_search" maxlength="100" value="<?php echo esc_attr( $hs_assets_search ); ?>" aria-label="Поиск по всему каталогу" placeholder="Например, Алмаз 5">
+					<button type="submit">Найти</button>
+				</form>
 				<details class="hs-assets-categories">
 					<summary>Категория · <?php echo esc_html( $hs_assets_groups[ $hs_assets_filter ]['title'] ?? 'Все' ); ?> (<?php echo (int) $hs_assets_total; ?>)</summary>
 					<nav aria-label="Разделы каталога">
@@ -87,7 +84,7 @@ get_header();
 				<?php foreach ( $hs_assets_visible as $hs_assets_key => $hs_assets_items ) : ?>
 					<?php $hs_assets_group = $hs_assets_groups[ $hs_assets_key ]; ?>
 					<section id="hs-assets-<?php echo esc_attr( $hs_assets_key ); ?>">
-						<h2><?php echo esc_html( $hs_assets_group['title'] ); ?></h2>
+						<h2 class="hs-article-component hs-v-section"><?php echo esc_html( $hs_assets_group['title'] ); ?></h2>
 						<div class="hs-assets-grid">
 							<?php foreach ( $hs_assets_items as $hs_assets_file => $hs_assets_item ) : ?>
 								<?php

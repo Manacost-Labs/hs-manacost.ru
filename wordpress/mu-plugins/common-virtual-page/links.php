@@ -23,7 +23,8 @@ final class HS_Section_Links {
 		$id   = 'hs-links-' . substr( md5( $title ), 0, 6 );
 		$html = '<nav class="hs-links" aria-labelledby="' . esc_attr( $id ) . '"><div class="hs-sec"><h2 id="' . esc_attr( $id ) . '">' . esc_html( $title ) . '</h2></div><ul>';
 		foreach ( $links as list( $url, $label ) ) {
-			$html .= '<li><a href="' . esc_url( str_starts_with( $url, '/' ) ? home_url( $url ) : $url ) . '">' . esc_html( $label ) . '</a></li>';
+			$own   = str_starts_with( $url, '/' ) || str_starts_with( $url, home_url( '/' ) );
+			$html .= '<li><a href="' . esc_url( str_starts_with( $url, '/' ) ? home_url( $url ) : $url ) . '"' . ( $own ? '' : ' target="_blank" rel="nofollow noopener"' ) . '>' . esc_html( $label ) . '</a></li>';
 		}
 		return $html . '</ul></nav>';
 	}

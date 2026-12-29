@@ -29,8 +29,8 @@ const rows = await page.locator('#mc-jobs .mcj-row').evaluateAll(els => els.map(
 check(rows.includes('Монтажёр YouTube и Shorts') && rows.includes('Автор гайдов по Полям сражений'), 'Open vacancies are listed');
 check(!rows.some(t => /Редактор-корректор|Автор новостей|Модератор/.test(t)), 'Closed, expired and private vacancies are not listed');
 check(await page.evaluate(() => window.__hsJobsXss === undefined), 'Stored markup does not execute');
-check((await page.locator('#mc-jobs .mcj-facts').textContent()).includes('4 вакансии'), 'Facts count open vacancies');
-check(await page.locator('.td-page-header').isHidden(), 'Theme page title is replaced by the banner');
+check((await page.locator('.hs-cat-head__stats').textContent()).includes('4 вакансии'), 'Facts count open vacancies');
+check(await page.locator('h1').count() === 1 && await page.locator('.hs-cat-head h1').textContent() === 'Вакансии', 'The masthead holds the only title');
 check(await page.locator('#mc-jobs [data-group="video"] .mcj-row').count() === 1, 'Vacancies are grouped by category');
 check(await page.locator('#mc-jobs .mcj-row-pay b.is-tbd').first().textContent() === 'Обсуждается', 'Empty pay reads as negotiable');
 
@@ -53,7 +53,7 @@ await page.screenshot({ path: `${shots}/list-1440.png`, fullPage: true });
 // Vacancy page.
 response = await page.goto(`${base}/jobs/avtor-gajdov/`);
 check(response.status() === 200, 'Vacancy page responds 200');
-check((await page.locator('#mc-jobs h1').textContent()) === 'Автор гайдов по Полям сражений', 'Vacancy title renders');
+check(await page.locator('h1').count() === 1 && (await page.locator('.hs-cat-head h1').textContent()) === 'Автор гайдов по Полям сражений', 'Vacancy title renders');
 check(await page.locator('#mc-jobs .mcj-checks li').count() >= 6, 'Description sections render');
 check(await page.locator('.td-main-sidebar').count() === 0, 'Vacancy page is full width');
 check((await page.locator('#mc-jobs .mcj-rows .mcj-row').count()) === 2, 'Similar vacancies are offered');

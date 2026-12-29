@@ -1,0 +1,42 @@
+/* Text of the service and archive pages (hs-text-pages). The masthead, section titles, tables and links are shared components. */
+#hs-text { margin: 24px 0 0; color: var(--hs-tool-text, #222); font: 400 16px/1.65 "Open Sans", Arial, sans-serif; overflow-wrap: anywhere; }
+#hs-text:not(:has(*)) { display: none; } /* A page of links only. */
+#hs-text > h2:first-child { margin-top: 0; }
+#hs-text > h3 { margin: 26px 0 8px; font: 700 17px/1.35 Roboto, Arial, sans-serif; color: inherit; }
+#hs-text > p { margin: 0 0 14px; font: inherit; color: inherit; }
+#hs-text > :is(ul, ol), .hs-text-columns :is(ul, ol) { margin: 0 0 18px; padding: 0 0 0 22px; }
+#hs-text > :is(ul, ol) > li, .hs-text-columns li { margin: 0 0 6px; font: inherit; }
+#hs-text > :is(p, ul, ol, blockquote, .hs-text-columns, .hs-v-table) a:any-link { color: var(--hs-filter-focus, #17708d); text-decoration: underline; text-underline-offset: 3px; }
+/* Decks of a couple of dozen cards read better in two columns. */
+#hs-text > ul:has(> li:nth-child(13)) { columns: 2 240px; column-gap: 32px; }
+.hs-text-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 32px; margin: 0 0 18px; }
+.hs-text-columns h3 { margin: 0 0 8px; font: 700 17px/1.35 Roboto, Arial, sans-serif; color: inherit; }
+.hs-text-columns p { margin: 0 0 14px; font: inherit; }
+
+/* Rating of 2018: the name of the archetype stays readable beside the numbers. */
+#hs-text .hs-text-rating { margin-top: 0; font-size: 14px; }
+#hs-text .hs-text-rating :is(th, td) { padding: 9px 12px; }
+#hs-text .hs-text-rating :is(th, td):nth-child(n+2):nth-child(-n+4) { min-width: 84px; white-space: nowrap; text-align: end; }
+#hs-text .hs-text-rating thead :is(th):nth-child(4) { white-space: normal; }
+#hs-text .hs-text-rating :is(th, td):nth-child(n+5) { min-width: 210px; }
+#hs-text .hs-text-rating tbody th { min-width: 150px; background: transparent; color: inherit; }
+
+/* Advertising page: its markup and inline styles are stored with the text, only the look of the common parts is brought in line. */
+#hs-text .su-note:has(> .su-note-inner > .hsad) { margin: 0; border: 0; background: transparent !important; }
+#hs-text .su-note-inner:has(> .hsad) { padding: 0; border: 0; background: transparent !important; color: inherit !important; }
+
+#hs-text .hsad { --acc: #17708d; --navy: #0b3a52; --line: #d3dde4; --ink: inherit; }
+#hs-text .hsad-cover { display: none; } /* The masthead has its own art. */
+#hs-text .hsad h2.hsad-bt { margin: 32px 0 14px; padding: 0 0 8px; border: 0; background: linear-gradient(90deg, #e2ac40 0 56px, #0b3a52 56px) left bottom / 100% 3px no-repeat; font: 700 20px/1.3 Roboto, Arial, sans-serif; }
+#hs-text .hsad h2.hsad-bt span { display: inline; padding: 0; background: none; color: inherit; }
+#hs-text .hsad .hsad-tiles-sm .hsad-tile { border-color: var(--line); background: transparent; }
+#hs-text .hsad a.hsad-btn { border-width: 1px; border-radius: 4px; font-size: 15px; letter-spacing: 0; text-transform: none; }
+#hs-text .hsad a.hsad-btn-main { border-color: transparent; background: #e2ac40 linear-gradient(#e2ac40, #e2ac40); color: #1b1406 !important; }
+#hs-text .hsad a.hsad-btn-main:hover { background: #ecbb55 linear-gradient(#ecbb55, #ecbb55); color: #1b1406; }
+#hs-text .hsad .su-box { border: 1px solid var(--line) !important; border-top: 3px solid #0b3a52 !important; }
+#hs-text .hsad .su-box-title { padding: 14px 18px 0; background: none !important; color: inherit !important; font: 700 17px/1.3 Roboto, Arial, sans-serif; }
+#hs-text .hsad p a:any-link { color: var(--hs-filter-focus, #17708d); text-decoration: underline; text-underline-offset: 3px; }
+#hs-text .hsad nav.hsad-nav { border-radius: 4px; }
+#hs-text .hsad nav.hsad-nav a { letter-spacing: 0; text-transform: none; font-size: 14px; }
+html[data-hs-theme="dark"] #hs-text .hsad { --line: var(--hs-dark-line-strong); }
+html[data-hs-theme="dark"] #hs-text .hsad h2.hsad-bt { background-image: linear-gradient(90deg, #e2ac40 0 56px, rgba(255, 255, 255, .16) 56px); }
