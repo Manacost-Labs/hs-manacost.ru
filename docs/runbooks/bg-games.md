@@ -20,7 +20,7 @@
   table views: board strength on a log axis with tavern upgrades, health and armor of all
   eight heroes, hero power uses per turn with the hero power card, purchases/sales/rerolls
   per turn, minions that dealt the most damage) and the path by tavern tier. Game pages are
-  `noindex, follow`; a game leaves the stored window (newest 240, about three days) and its
+  `noindex, follow`; a game leaves the stored window (newest 720, roughly a week) and its
   URL then answers 404, unless an article embeds it.
 - `/battleground/games/{id}/share/` — the share picture (1200×630 JPEG): hero, rating,
   minion type, the final board drawn from the same sprites, chronomal picks and the page
@@ -62,7 +62,7 @@ downloaded; already stored ones are hidden when the feed is read.
 1. WP-Cron `hs_bg_games_sync` (every 15 minutes; on production the system cron runner calls
    due events every minute) reads `/v1/battlegrounds/matches?complete=true&limit=100`
    through `Manacost_Koloda_API`, plus the next two pages (`offset`) while the feed has
-   fewer than 240 games, so history fills up. The source publishes about 80–100 complete
+   fewer than 300 games. Older history accumulates as new games arrive. The source publishes about 80–100 complete
    games a day; one run imports up to six (40-second budget), 24 an hour.
 2. For each new match it reads the match JSON (hero, final board,
    `post_match.boardHistory`, `post_match.tavernTimings`) and downloads the replay ZIP.
@@ -73,7 +73,7 @@ downloaded; already stored ones are hidden when the feed is read.
    The hero power is the main player's most used `HERO_POWER` entity (CARDTYPE 10,
    CONTROLLER = the player); per-turn uses match `mainPlayerHeroPowersOverTurn` on a real game.
 4. `HS_BG_Games_Summary` stores a compact record (about 7.5 KB) in the non-autoloaded
-   option `hs_bg_games_feed` (newest 240 games, about 1.8 MB). The temporary archive is always
+   option `hs_bg_games_feed` (newest 720 games, about 5.4 MB). The temporary archive is always
    deleted. Series version 2 adds hero power uses, freezes, triples, offered heroes and kills;
    battle results, face-offs and lobby positions from Firestone are not used (turns out of
    order and missing results on real games).
