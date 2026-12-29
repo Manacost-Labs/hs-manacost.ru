@@ -4970,28 +4970,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 230
+        "line": 227
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 424
+        "line": 428
       },
       {
         "name": "hs_bg_games_hero_archive",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 309
+        "line": 306
       },
       {
         "name": "hs_bg_games_hero_archive",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 470
+        "line": 474
       },
       {
         "name": "hs_bg_games_indexnow",
@@ -9703,7 +9703,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 71
+        "line": 73
       },
       {
         "name": "hs_bg_heroes_sync",
