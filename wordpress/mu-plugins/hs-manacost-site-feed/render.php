@@ -84,7 +84,7 @@ final class HS_Site_Feed_Render {
 				. '<h3 class="hs-sf-card__title"><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a></h3></article>';
 		}
 		return '<section class="hs-sf-latest" aria-labelledby="hs-sf-latest-title">'
-			. '<div class="hs-sf-bt"><h2 id="hs-sf-latest-title">Последние статьи</h2></div>'
+			. '<div class="hs-article-component hs-v-section hs-sf-bt"><h2 id="hs-sf-latest-title">Последние статьи</h2></div>'
 			. '<div class="hs-sf-latest__grid">' . $cards . $tile . '</div></section>';
 	}
 
@@ -98,7 +98,7 @@ final class HS_Site_Feed_Render {
 	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
 	 */
 	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
-		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h2 tabindex="-1">По дням</h2>'
+		$html  = '<div class="hs-article-component hs-v-section hs-sf-bt hs-sf-bt--feed"><h2 tabindex="-1">По дням</h2>'
 			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'

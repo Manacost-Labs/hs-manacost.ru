@@ -124,13 +124,14 @@ test('the homepage keeps its original banner shadow without changing article pla
 test('day heading, category picker and view controls fit the narrow feed', async ({ page }) => {
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>body{margin:0 20px}</style>
-    <div id="hs-site-feed"><div class="hs-sf-bt hs-sf-bt--feed">
+    <div id="hs-site-feed"><div class="hs-article-component hs-v-section hs-sf-bt hs-sf-bt--feed">
       <h2 tabindex="-1">По дням</h2>
       <div class="hs-sf-bt__tools">
         <details class="hs-sf-cats"><summary><span>Гайды по стратегиям Hearthstone</span><svg></svg></summary></details>
         <div class="hs-sf-views"><button aria-label="С описанием"></button><button aria-label="Компактно"></button></div>
       </div>
     </div></div>`);
+  await page.addStyleTag({ path: mu + 'hs-article-cards/components.css' });
   await page.addStyleTag({ path: mu + 'hs-manacost-site-feed/feed.css' });
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 680 });

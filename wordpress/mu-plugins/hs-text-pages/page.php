@@ -44,7 +44,7 @@ final class HS_Text_Pages {
 	 * @return mixed
 	 */
 	public static function template( $template ) {
-		if ( ! is_page() || is_preview() || is_embed() || ! has_action( self::HEAD_HOOK ) ) {
+		if ( ! is_page() || is_preview() || is_embed() || ! has_action( self::HEAD_HOOK ) || ! is_readable( __DIR__ . '/template.php' ) ) {
 			return $template;
 		}
 		$post = get_queried_object();

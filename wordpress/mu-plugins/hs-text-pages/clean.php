@@ -24,6 +24,8 @@ final class HS_Text_Pages_Clean {
 		'em'     => 'em',
 		'i'      => 'em',
 		'code'   => 'code',
+		's'      => 's',
+		'del'    => 's',
 	);
 
 	/** A bold line of this length on its own is a heading; a longer one is a sentence. */
@@ -91,8 +93,8 @@ final class HS_Text_Pages_Clean {
 				$text = self::text( $node );
 				if ( '' !== $text ) {
 					$html = self::inline( $node, $lost );
-					// Large type was also used for ordinary lines: a sentence or a line with an address is not a heading.
-					$line     = mb_strlen( $text ) > self::HEADING_LENGTH || self::has_link( $node );
+					// Large type was also used for ordinary lines: a sentence, a line with an address or with a card is not a heading.
+					$line     = mb_strlen( $text ) > self::HEADING_LENGTH || str_contains( $text, '[' ) || self::has_link( $node );
 					$blocks[] = array(
 						'level' => $line ? 0 : (int) $match[1],
 						'html'  => $line ? $html : esc_html( rtrim( $text, ': ' ) ),
@@ -239,12 +241,17 @@ final class HS_Text_Pages_Clean {
 	 */
 	private static function link( string $href, string $inside, array $lost ): string {
 		$href = trim( $href );
-		if ( ! preg_match( '~^(?:https?://|/|mailto:)~i', $href ) || preg_match( '~\.(?:jpe?g|png|gif|webp)$~i', $href ) || in_array( $href, $lost, true ) ) {
+		if ( ! preg_match( '~^(?:https?://|/|mailto:|tel:)~i', $href ) || preg_match( '~\.(?:jpe?g|png|gif|webp)$~i', $href ) || in_array( $href, $lost, true ) ) {
 			return $inside;
 		}
-		$own = preg_replace( '~^https?://(?:www\.)?hs-manacost\.(?:ru|com)(?=/|$)~i', '', $href );
-		if ( str_starts_with( (string) $own, '/' ) ) {
-			return '<a href="' . esc_url( home_url( user_trailingslashit( (string) $own ) ) ) . '">' . $inside . '</a>';
+		if ( preg_match( '~^(?:mailto|tel):~i', $href ) ) {
+			return '<a href="' . esc_url( $href ) . '">' . $inside . '</a>';
+		}
+		if ( preg_match( '~^(?:(?:https?:)?//(?:www\.)?hs-manacost\.(?:ru|com)(?=[/?#]|$)|(?=/(?!/)))([^?#]*)(.*)$~is', $href, $own ) ) {
+			// A section ends with a slash, a file does not.
+			$path = '' === $own[1] ? '/' : $own[1];
+			$path = preg_match( '~\.[a-z0-9]{2,5}$~i', $path ) ? $path : user_trailingslashit( $path );
+			return '<a href="' . esc_url( home_url( $path . $own[2] ) ) . '">' . $inside . '</a>';
 		}
 		return '<a href="' . esc_url( $href ) . '" target="_blank" rel="nofollow noopener">' . $inside . '</a>';
 	}
@@ -278,7 +285,7 @@ final class HS_Text_Pages_Clean {
 	private static function table( DOMElement $node, array $lost ): string {
 		$columns = array();
 		$rows    = '';
-		foreach ( $node->getElementsByTagName( 'tr' ) as $row ) {
+		foreach ( self::rows( $node ) as $row ) {
 			$cells = '';
 			foreach ( $row->childNodes as $cell ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
 				if ( ! $cell instanceof DOMElement ) {
@@ -309,6 +316,25 @@ final class HS_Text_Pages_Clean {
 		return $layout
 			? '<div class="hs-text-columns"><div>' . implode( '</div><div>', $columns ) . '</div></div>'
 			: '<div class="hs-article-component hs-v-table"><table><tbody>' . $rows . '</tbody></table></div>';
+	}
+
+	/**
+	 * Own rows of a table; a table inside a cell brings its rows with the cell.
+	 *
+	 * @param DOMElement $table Table.
+	 * @return list<DOMElement>
+	 */
+	private static function rows( DOMElement $table ): array {
+		$rows = array();
+		foreach ( $table->childNodes as $node ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+			$tag = $node instanceof DOMElement ? $node->tagName : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+			if ( $node instanceof DOMElement && 'tr' === $tag ) {
+				$rows[] = $node;
+			} elseif ( $node instanceof DOMElement && in_array( $tag, array( 'thead', 'tbody', 'tfoot' ), true ) ) {
+				array_push( $rows, ...self::rows( $node ) );
+			}
+		}
+		return $rows;
 	}
 
 	/**

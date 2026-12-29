@@ -117,6 +117,19 @@ $columns = $clean( '<table><tr><td><ul><li>А</li></ul></td><td><ul><li>Б</li><
 check( '<div class="hs-text-columns"><div><ul><li>А</li></ul></div><div><ul><li>Б</li></ul></div></div>' === $columns, 'A layout table becomes columns' );
 $table = $clean( '<table style="width:9px"><tr><td>1 место</td><td>2 место</td></tr><tr><td>32</td><td>16</td></tr></table>' );
 check( '<div class="hs-article-component hs-v-table"><table><tbody><tr><td>1 место</td><td>2 место</td></tr><tr><td>32</td><td>16</td></tr></tbody></table></div>' === $table, 'A table of data stays a table' );
+$nested = $clean( '<table><tr><td>Кон<table><tbody><tr><td>Жрец</td></tr></tbody></table></td><td>Про</td></tr><tr><td>1</td><td>2</td></tr></table>' );
+check( 1 === substr_count( $nested, 'Жрец' ) && 1 === substr_count( $nested, 'Про' ), 'A table inside a cell is shown once: ' . $nested );
+foreach ( array(
+	'https://hs-manacost.ru/rules.pdf' => 'https://example.test/rules.pdf',
+	'/o-nas/#soczseti'                 => 'https://example.test/o-nas/#soczseti',
+	'/feedback?type=bug'               => 'https://example.test/feedback/?type=bug',
+	'http://hs-manacost.ru'            => 'https://example.test/',
+	'mailto:a@example.test'            => 'mailto:a@example.test',
+) as $stored => $shown ) {
+	check( '<p><a href="' . $shown . '">А</a></p>' === $clean( '<p><a href="' . $stored . '">А</a></p>' ), 'Own address: ' . $stored . ' ' . $clean( '<p><a href="' . $stored . '">А</a></p>' ) );
+}
+check( str_contains( $clean( '<p><a href="//cdn.example/x">А</a></p>' ), 'href="//cdn.example/x" target="_blank"' ), 'A bare host is an outside address' );
+check( '<p>Карта [hs_card id="EX1_015"]Инженер[/hs_card]</p>' === $clean( '<h2>Карта [hs_card id="EX1_015"]Инженер[/hs_card]</h2>' ), 'A card in a heading keeps its shortcode' );
 check( '' === $clean( '<p><img src="/lost.jpg"></p><iframe src="https://example.org/"></iframe>' ), 'Lost pictures and widgets leave nothing' );
 
 $plate  = '<div class="tamlier-feature-margin"><h2>Чётный Шаман</h2><p>Винрейт: 56.85%</p><p>Всего игр: 201231</p><p>Популярность: 13.57%</p><p>Лучший противник: Разбойник (Винрейт - 86.66%)</p><a href="http://hs-manacost.ru/gajd/">Гайд</a></div>';

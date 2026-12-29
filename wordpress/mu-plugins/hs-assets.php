@@ -122,6 +122,7 @@ final class HS_Assets {
 			HS_Article_Cards_Render::component_assets();
 		}
 		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.3.0' );
+		do_action( 'hs_enqueue_tool_controls', 'hs-assets' );
 	}
 }
 

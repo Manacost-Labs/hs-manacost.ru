@@ -38,4 +38,5 @@
 #hs-text .hsad p a:any-link { color: var(--hs-filter-focus, #17708d); text-decoration: underline; text-underline-offset: 3px; }
 #hs-text .hsad nav.hsad-nav { border-radius: 4px; }
 #hs-text .hsad nav.hsad-nav a { letter-spacing: 0; text-transform: none; font-size: 14px; }
+html[data-hs-theme="dark"] #hs-text .hsad { --line: var(--hs-dark-line-strong); }
 html[data-hs-theme="dark"] #hs-text .hsad h2.hsad-bt { background-image: linear-gradient(90deg, #e2ac40 0 56px, rgba(255, 255, 255, .16) 56px); }

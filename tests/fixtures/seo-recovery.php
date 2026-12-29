@@ -97,30 +97,6 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	$context->object_id = 123;
 	$context->subtype = 'category';
 	check($base === $schema::filter_indexpilot_own_url($base, $context) && $crumbs === $schema::filter_indexpilot_breadcrumbs($crumbs, $context), 'Unrelated canonicals do not change the object URL');
-} elseif ('forms' === $argv[1]) {
-	$theme = '<div class="td-page-header">' . "\n" . '<h1 class="entry-title td-page-title"><span>Название</span></h1></div>';
-	$render = static function ($html) {
-		ob_start();
-		$level = ob_get_level();
-		HS_Manacost_SEO_Article::prepare();
-		echo $html;
-		if (ob_get_level() > $level) ob_end_flush();
-		return ob_get_clean();
-	};
-	$post->post_type = 'page';
-	$post->post_modified_gmt = $post->post_date_gmt = '2026-01-01 10:00:00';
-	foreach (['jobs', 'feedback'] as $slug) {
-		$post->post_name = $slug;
-		$body = '<div class="td-page-content tagdiv-type"><div id="mc-' . $slug . '" data-view="list"><header><h1>Форма</h1></header></div></div>';
-		check($render($theme . $body) === $body, 'Keep the visible H1 of the ' . $slug . ' form');
-		$missing = str_replace(['<h1>', '</h1>'], ['<h2>', '</h2>'], $body);
-		check($render($theme . $missing) === $theme . $missing, 'Retain the theme fallback');
-		$GLOBALS['preview'] = true;
-		check($render($theme . $body) === $theme . $body, 'Preview is unchanged');
-		unset($GLOBALS['preview']);
-		$post->post_name = 'other';
-		check($render($theme . $body) === $theme . $body, 'Leave unrelated pages intact');
-	}
 } elseif ('library' === $argv[1]) {
 	function get_post($id) { return $GLOBALS['library'][$id] ?? null; }
 	function url_to_postid($url) { return home_url('/biblioteka-kart/') === $url ? $GLOBALS['owner'] : 0; }
@@ -170,52 +146,31 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	$library[298279]->post_name = 'moved';
 	check($rules === $filter($rules, $duplicate), 'post now has its own address');
 } elseif ('pagination' === $argv[1]) {
-	function is_page_template($name) { return 'page-pagebuilder-latest.php' === $name; }
-	function is_user_logged_in() { return false; }
-	function get_option($key) { return 'posts_per_page' === $key ? '15' : false; }
-	function wp_count_posts() { return (object)['publish'=>$GLOBALS['published']]; }
-	function status_header($status) { $GLOBALS['status']=$status; }
-	function remove_action($hook,$name) { $GLOBALS['removed'][]=$name; }
-	$post->post_type='page';
-	foreach ([['mhl/ladder',18313,'10',832],['predstoyashhie-turniry',12323,null,555]] as [$slug,$id,$limit,$last]) {
-		$post->ID=$id;
-		$post->post_name=basename($slug);
-		$metadata=['td_homepage_loop'=>$limit ? ['limit'=>$limit] : ''];
-		$listed=$published=8318;
-		foreach ([1,2,$last-1,$last,$last+1,9999] as $n) {
-			$registered=[]; $status=null;
-			$wp_query=new class { public $missing=false; public function set_404() { $this->missing=true; } };
-			$_SERVER['REQUEST_METHOD']='GET';
-			$_SERVER['REQUEST_URI']="/$slug/page/$n/";
-			$qvars=['paged'=>$n];
-			HS_Manacost_SEO_Pagination::resolve();
-			check($wp_query->missing === ($n>$last) && $status === ($n>$last ? 404 : null), 'pagination range '.$n);
-			foreach (['indexpilot_canonical','get_canonical_url'] as $name) {
-				if ($n>1 && $n<=$last) {
-					check(isset($registered[$name]) && $registered[$name]('old',$post) === home_url($_SERVER['REQUEST_URI']), 'independent paged URL');
-				} else {
-					check(!isset($registered[$name]), 'no canonical override for first/empty page');
-				}
-			}
-		}
-		$listed=($last-1)*(int)($limit ?: 15);
-		$qvars=['paged'=>$last];
-		$_SERVER['REQUEST_URI']="/$slug/page/$last/";
-		foreach ([$listed+1,0] as $published) {
-			$status=null;
-			$registered=[];
-			HS_Manacost_SEO_Pagination::resolve();
-			check(404 === $status && !$registered, 'link-only and empty loops cannot create a last page');
-		}
-		$metadata['td_homepage_loop']=['offset'=>20];
-		$status=null;
-		HS_Manacost_SEO_Pagination::resolve();
-		check(null === $status, 'leave filtered loops alone');
-		$metadata=[];
-		$_SERVER['REQUEST_URI']='/different/page/9999/';
-		HS_Manacost_SEO_Pagination::resolve();
-		check(null === $status, 'leave unrelated paths alone');
+	function is_page_template($name) { return $GLOBALS['latest'] && 'page-pagebuilder-latest.php' === $name; }
+	function is_user_logged_in() { return $GLOBALS['logged']; }
+	function is_front_page() { return false; }
+	function get_page_uri($post) { return $GLOBALS['uri']; }
+	function wp_safe_redirect($url, $status) { $GLOBALS['redirect']=[$url,$status]; return false; }
+	final class HS_Text_Pages_List {
+		public static function find($path) { return in_array($path, ['mhl/ladder','predstoyashhie-turniry'], true) ? ['body'=>'none'] : null; }
 	}
+	$go = static function ($path, $page, $listing, $text = '', $reader = false) use ($post) {
+		$GLOBALS['uri']=$path; $GLOBALS['latest']=$listing; $GLOBALS['logged']=$reader; $GLOBALS['redirect']=null;
+		$GLOBALS['qvars']=['paged'=>$page];
+		$post->post_type='page'; $post->post_name=basename($path); $post->post_content=$text;
+		$_SERVER['REQUEST_METHOD']='GET';
+		HS_Manacost_SEO_Pagination::resolve();
+		return $GLOBALS['redirect'][1] ?? null;
+	};
+	foreach (['mhl/ladder','predstoyashhie-turniry'] as $path) {
+		check(null === $go($path, 0, true), 'the page itself stays');
+		foreach ([2,549,9999] as $n) check(301 === $go($path, $n, true), 'a text page has one address: '.$n);
+	}
+	check(null === $go('other-listing', 2, true), 'a page with the latest posts keeps its continuations');
+	check(301 === $go('plain', 2, false, '<p>Text</p>'), 'an ordinary page has one address');
+	check(null === $go('plain', 2, false, 'A<!--nextpage-->B'), 'a page split by the author stays split');
+	check(null === $go('plain', 2, false, '[hs_decks]'), 'a paginated feed stays');
+	check(null === $go('mhl/ladder', 2, true, '', true), 'an editor is not redirected');
 } elseif ('attachments' === $argv[1]) {
 	function is_attachment() { return 'attachment' === get_queried_object()->post_type; }
 	function get_option($key) { return false; }

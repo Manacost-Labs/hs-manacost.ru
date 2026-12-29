@@ -86,6 +86,7 @@ final class HS_Jobs_Render {
 		}
 		$base = plugin_dir_url( __FILE__ );
 		wp_enqueue_style( 'hs-manacost-jobs', $base . 'jobs.css', array(), self::VERSION );
+		do_action( 'hs_enqueue_tool_controls', 'hs-manacost-jobs' );
 		wp_enqueue_script(
 			'hs-manacost-jobs',
 			$base . 'jobs.js',
