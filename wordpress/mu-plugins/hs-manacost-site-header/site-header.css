@@ -346,8 +346,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		inset-inline: 10px;
 	}
 
-	/* From 1280px a picture stands before each name, with its arrow. */
-	@media (min-width: 1280px) {
+	/* From 1320px a picture stands before each name, with its arrow. */
+	@media (min-width: 1320px) {
 		.hs-hdr .hs-hdr__section .hs-hdr__label {
 			gap: 6px;
 		}

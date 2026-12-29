@@ -25,7 +25,7 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   `hs-manacost-nav-menu`.
 - The bar shows a picture by every section from 1141px under a mouse, where the arrows by the names are hidden and come
   back for keyboard focus. A device with any touch screen, a laptop's too, keeps the arrows, because a tap on the name
-  follows the link; it gets the pictures as well from 1280px, where both fit. Narrower bars have the arrows alone.
+  follows the link; it gets the pictures as well from 1320px, where both fit. Narrower bars have the arrows alone.
 - Groups of a dropdown come in two kinds. `list`, `tiles` and `classes` stand side by side as columns; `heroes` (class
   pictures), `crests` (eleven class crests in one row) and `line` (links in a row) take the whole width above them. The
   phone panel shows `crests` in two columns and `line` as a list. `only: phone|desktop` keeps a group or an item out of

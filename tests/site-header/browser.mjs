@@ -94,8 +94,8 @@ check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__car
 })), 'Bar controls are drawn as masks');
 
 // The bar: under a mouse a colour picture stands before every name and the arrow waits for keyboard focus; touch screens
-// keep the arrows, with the pictures from 1280px; the narrow bar has the trophy alone. Nothing overlaps at any width.
-for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200, false], [1440, false], [1279, true], [1280, true], [1366, true]]) {
+// keep the arrows, with the pictures from 1320px; the narrow bar has the trophy alone. Nothing overlaps at any width.
+for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200, false], [1440, false], [1280, true], [1319, true], [1320, true], [1366, true]]) {
 	const barContext = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
 	const barPage = await barContext.newPage();
 	await barPage.route('**/*.{png,jpg,jpeg}', route => route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' }));
@@ -112,7 +112,7 @@ for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200
 		};
 	});
 	const full = width > 1140 && !touch;
-	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (full || width >= 1280 ? 7 : 1) && bar.caret === (full ? '0' : '1'), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
+	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (full || width >= 1320 ? 7 : 1) && bar.caret === (full ? '0' : '1'), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
 	if (full) {
 		await barPage.locator('.hs-hdr__section .hs-hdr__label').first().focus();
 		await barPage.keyboard.press('Tab');
