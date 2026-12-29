@@ -3493,14 +3493,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 469
+        "line": 474
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 482
+        "line": 487
       },
       {
         "name": "@constant:self::OPTION",
@@ -3514,7 +3514,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 133
+        "line": 135
       },
       {
         "name": "@constant:self::SCHEMA_OPTION",
@@ -3731,21 +3731,21 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 155
+        "line": 157
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 259
+        "line": 263
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 262
+        "line": 266
       },
       {
         "name": "@dynamic:$name",
@@ -4025,7 +4025,7 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 205
+        "line": 209
       },
       {
         "name": "@dynamic:62ad7c042ad8",
@@ -4046,28 +4046,28 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 762
+        "line": 849
       },
       {
         "name": "@dynamic:6c1520cd72ab",
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 822
+        "line": 909
       },
       {
         "name": "@dynamic:705d9adde4be",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 346
+        "line": 350
       },
       {
         "name": "@dynamic:7c5e1fc64020",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 418
+        "line": 422
       },
       {
         "name": "@dynamic:90437f8c1ffa",
@@ -4095,7 +4095,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 437
+        "line": 441
       },
       {
         "name": "@dynamic:9c63594b6d14",
@@ -9654,7 +9654,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 141
+        "line": 149
       },
       {
         "name": "hs_arena_card_tiers_sync",

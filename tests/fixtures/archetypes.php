@@ -66,6 +66,15 @@ final class Manacost_Koloda_API {
             }
             return $body;
         }
+        if ('/v1/hsguru/mulligan/coverage' === $path) { return ['data'=>['coverage'=>self::$files['coverage'] ?? []]]; }
+        if (str_starts_with($path, '/v1/hsguru/mulligan')) {
+            $key = $query['format'] . ':' . rawurldecode($query['archetype'] ?? '');
+            $reports = self::$files['mulligan'][$key] ?? [];
+            if (str_ends_with($path, '/slices')) {
+                return ['data' => array_values($reports)];
+            }
+            return isset($reports[$query['coin']]) ? ['data' => $reports[$query['coin']]] : new WP_Error('missing');
+        }
         if ('/v1/hsguru/meta' === $path) {
             $body = self::$files['meta-' . $query['format']] ??= json_decode((string) file_get_contents($dir . 'meta-' . $query['format'] . '.json'), true);
             $body['data']['rank'] = $query['rank'];
@@ -989,5 +998,42 @@ check([5,7,0,2] === array_column($costs, 2), 'Refresh nerfed cards, accept zero 
 require __DIR__ . '/archetypes/availability.php';
 require __DIR__ . '/archetypes/import.php';
 require __DIR__ . '/archetypes/discovery.php';
+
+// Imported impacts may have no sample sizes. Never turn those into keep advice.
+(function () {
+    $refresh = new ReflectionMethod(HS_Archetypes_Sync::class, 'import_detail');
+    $now = gmdate('c', time() - 60);
+    $report = [
+        'kind'=>'cards', 'subject_type'=>'archetype', 'format'=>'wild', 'archetype'=>'Shadow Priest',
+        'rank'=>'all', 'period'=>'arcane_seal_nerf', 'opponent_class'=>'any', 'stale'=>true,
+        'last_success_at'=>$now, 'checked_at'=>$now, 'changed_at'=>$now, 'active'=>false,
+        'latest_snapshot_id'=>71, 'snapshot_id'=>71, 'rows'=>[[
+            'card_id'=>'EX1_169', 'dbf_id'=>254, 'card_name'=>'Innervate', 'mulligan_count'=>null,
+            'mulligan_impact'=>13.7, 'kept_impact'=>4.1, 'kept_count'=>null, 'drawn_impact'=>-1.6,
+        ]],
+    ];
+    $samples = &Manacost_Koloda_API::$files['mulligan'];
+    $samples['wild:Shadow Priest']['any_player'] = $report + ['coin'=>'any_player'];
+    $samples['wild:Shadow Priest']['on_coin'] = $report + ['coin'=>'on_coin'];
+    $samples['brawl:Shadow Priest']['any_player'] = array_replace($report, ['format'=>'brawl','period'=>'brawl','coin'=>'any_player']);
+    $state = &$GLOBALS['options'][HS_Archetypes_Data::STATE_OPTION];
+    $state['details']['wild:shadow-priest'] = time() - 10;
+    Manacost_Koloda_API::$files['coverage'] = [['subject_type'=>'archetype','kind'=>'cards','newest_success_at'=>$now]];
+    HS_Archetypes_Sync::run();
+    check($state['reports_since'] === strtotime($now), 'An import discovered after the last page check schedules an early refresh');
+    $item = HS_Archetypes_Data::item('wild', 'shadow-priest');
+    $html = page('/archetypes/wild/shadow-priest/');
+    check(str_contains($html, '+13,7') && str_contains($html, 'С монеткой') && str_contains($html, 'Потасовка'),
+        'Imported Wild and Brawl samples reach the public detail with distinct coin labels');
+    check(!str_contains($html, 'Оставляйте') && !str_contains($html, 'Раз в руке'), 'Missing counts do not imply zero observations or justify advice');
+    $saved = HS_Archetypes_Data::detail('wild', 'shadow-priest')['mulligans'];
+    $GLOBALS['requests'] = [];
+    HS_Archetypes_Sync::run();
+    check(!in_array('/v1/hsguru/mulligan/slices', array_column($GLOBALS['requests'], 0), true), 'Unchanged coverage does not requeue fresh pages');
+    $samples['wild:Shadow Priest']['any_player']['archetype'] = 'Other Priest';
+    $samples['wild:Shadow Priest']['any_player']['latest_snapshot_id'] = 72;
+    $refresh->invokeArgs(null, ['wild', 'shadow-priest', &$item]);
+    check($saved === HS_Archetypes_Data::detail('wild', 'shadow-priest')['mulligans'], 'Reject mismatched reports and retain the saved sample');
+})();
 
 echo "PASS\n";

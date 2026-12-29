@@ -51,7 +51,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		$blocks   = array(
 			'decks'    => self::decks( $format, $item, $stats ),
 			'ranks'    => self::ranks( $format, $slug ),
-			'mulligan' => self::mulligan( $analysis, $item ),
+			'mulligan' => self::mulligan( $analysis, $item, $detail['mulligans'] ),
 			'matchups' => self::matchups( $format, $item, $analysis ),
 			'history'  => self::history( $detail['history'] ),
 		);
@@ -174,8 +174,53 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 	 *
 	 * @param array<string, mixed>|null $analysis Stored analysis.
 	 * @param array<string, mixed>      $item     Archetype.
+	 * @param array<mixed>              $reports Imported samples keyed by format, rank and coin.
 	 */
-	protected static function mulligan( ?array $analysis, array $item ): string {
+	protected static function mulligan( ?array $analysis, array $item, array $reports ): string {
+		$heading = '<section class="hs-arch-section" id="hs-arch-mulligan" aria-labelledby="hs-arch-mulligan-h"><h2 class="hs-arch-h2" id="hs-arch-mulligan-h">Муллиган</h2>';
+		$tables  = array();
+		if ( $analysis && ! empty( $analysis['cards'] ) ) {
+			$tables['Статистика по выборке с числом наблюдений'] = $analysis;
+		}
+		foreach ( $reports as $report ) {
+			$rank   = 'all' === $report['rank'] ? 'Все ранги' : 'Алмаз – Легенда';
+			$label  = 'brawl' === $report['format'] ? 'Потасовка · ' . $rank : $rank;
+			$label .= match ( $report['coin'] ) {
+				'on_coin' => ' · С монеткой',
+				'going_first' => ' · Первый ход',
+				default => '',
+			};
+			$tables[ $label ] = $report;
+		}
+		uasort( $tables, static fn( array $a, array $b ): int => self::sample_priority( $b ) <=> self::sample_priority( $a ) );
+		$html = '';
+		foreach ( $tables as $label => $sample ) {
+			$table = self::mulligan_table( $sample, $item );
+			if ( '' !== $table ) {
+				$html .= '' === $html ? $table : '<details><summary>' . esc_html( $label ) . '</summary>' . $table . '</details>';
+			}
+		}
+		return '' === $html ? '' : $heading . $html . '</section>';
+	}
+
+	/**
+	 * Prefer general samples, then the most recent date within each group.
+	 *
+	 * @param array<mixed> $sample Dated report.
+	 * @return array<mixed>
+	 */
+	private static function sample_priority( array $sample ): array {
+		$general = 'any_player' === ( $sample['coin'] ?? 'any_player' );
+		return array( 'brawl' !== ( $sample['format'] ?? '' ), $general, $sample['updated'] );
+	}
+
+	/**
+	 * Render a single sample without inventing missing observation counts.
+	 *
+	 * @param array<mixed> $analysis One dated sample.
+	 * @param array<mixed> $item Catalogue entry.
+	 */
+	protected static function mulligan_table( array $analysis, array $item ): string {
 		$cards = (array) ( $analysis['cards'] ?? array() );
 		if ( array() === $cards ) {
 			return '';
@@ -188,14 +233,14 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		// Cards rarely seen in the opening hand (tech cards, misplays) have random impacts: the table leaves them out.
 		$top   = max( array_map( static fn( array $card ): int => (int) $card['mn'], $cards ) );
 		$floor = max( 20, (int) round( $top / 100 ) );
-		$cards = array_values( array_filter( $cards, static fn( array $card ): bool => (int) $card['mn'] >= $floor ) );
+		$cards = array_values( array_filter( $cards, static fn( array $card ): bool => null === $card['mn'] || (int) $card['mn'] >= $floor ) );
 		if ( ! $cards && ! $keep && ! $drop ) {
 			return '';
 		}
 		usort( $cards, static fn( array $a, array $b ): int => ( $b['mi'] ?? -100 ) <=> ( $a['mi'] ?? -100 ) );
 
-		$html = '<section class="hs-arch-section" id="hs-arch-mulligan" aria-labelledby="hs-arch-mulligan-h"><h2 class="hs-arch-h2" id="hs-arch-mulligan-h">Муллиган</h2>'
-			. self::sample_note( $analysis );
+		$html   = self::sample_note( $analysis );
+		$counts = ! in_array( null, array_column( $cards, 'mn' ), true );
 		if ( array() !== $keep || array() !== $drop ) {
 			$html .= '<div class="hs-arch-keep">';
 			foreach ( array( array( 'Оставляйте', $keep ), array( 'Лучше заменить', $drop ) ) as list( $title, $list ) ) {
@@ -212,22 +257,22 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 			$html .= '</div>';
 		}
 		if ( ! $cards ) {
-			return $html . '</section>';
+			return $html;
 		}
 		$html .= '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="Статистика карт"><table class="hs-arch-table hs-arch-table--cards" data-hs-arch-sortable><caption class="screen-reader-text">' . esc_html( 'Статистика карт архетипа ' . $item['name'] ) . '</caption><thead><tr>'
 			. '<th scope="col" class="hs-arch-table__text"><button type="button" data-hs-arch-sort="text">Карта</button></th>'
 			. '<th scope="col" class="hs-arch-table__num" aria-sort="descending"><button type="button" data-hs-arch-sort="num">В стартовой руке</button></th>'
 			. '<th scope="col" class="hs-arch-table__num"><button type="button" data-hs-arch-sort="num">Оставили</button></th>'
 			. '<th scope="col" class="hs-arch-table__num"><button type="button" data-hs-arch-sort="num">Добор</button></th>'
-			. '<th scope="col" class="hs-arch-table__num"><button type="button" data-hs-arch-sort="num">Раз в руке</button></th>'
+			. ( $counts ? '<th scope="col" class="hs-arch-table__num"><button type="button" data-hs-arch-sort="num">Раз в руке</button></th>' : '' )
 			. '</tr></thead><tbody>';
 		foreach ( $cards as $card ) {
 			$name  = HS_Archetypes_Data::card_name( $card );
 			$html .= '<tr><th scope="row" class="hs-arch-table__text hs-arch-table__card" data-value="' . esc_attr( mb_strtolower( $name ) ) . '">' . self::tile( HS_Archetypes_Names::stat_card( $card ) ) . '</th>'
 				. self::impact_cell( $card['mi'] ) . self::impact_cell( $card['ki'] ) . self::impact_cell( $card['di'] )
-				. '<td class="hs-arch-table__num" data-value="' . (int) $card['mn'] . '">' . esc_html( self::number( (int) $card['mn'] ) ) . '</td></tr>';
+				. ( $counts ? '<td class="hs-arch-table__num" data-value="' . (int) $card['mn'] . '">' . esc_html( self::number( (int) $card['mn'] ) ) . '</td>' : '' ) . '</tr>';
 		}
-		return $html . '</tbody></table></div></section>';
+		return $html . '</tbody></table></div>';
 	}
 
 
