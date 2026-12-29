@@ -53,7 +53,7 @@ await page.screenshot({ path: `${shots}/list-1440.png`, fullPage: true });
 // Vacancy page.
 response = await page.goto(`${base}/jobs/avtor-gajdov/`);
 check(response.status() === 200, 'Vacancy page responds 200');
-check((await page.locator('#mc-jobs h1').textContent()) === 'Автор гайдов по Полям сражений', 'Vacancy title renders');
+check(await page.locator('h1').count() === 1 && (await page.locator('.hs-cat-head h1').textContent()) === 'Автор гайдов по Полям сражений', 'Vacancy title renders');
 check(await page.locator('#mc-jobs .mcj-checks li').count() >= 6, 'Description sections render');
 check(await page.locator('.td-main-sidebar').count() === 0, 'Vacancy page is full width');
 check((await page.locator('#mc-jobs .mcj-rows .mcj-row').count()) === 2, 'Similar vacancies are offered');

@@ -154,7 +154,7 @@ final class HS_Jobs_List {
 			. '<span class="mcj-ico">' . HS_Jobs_Render::icon( (string) $cat['icon'] ) . '</span>'
 			. '<span><span class="mcj-row-t"><b>' . esc_html( (string) $vacancy['title'] ) . '</b>' . $hot . $draft . '</span>'
 			. ( '' !== $vacancy['summary'] ? '<span class="mcj-row-s">' . esc_html( (string) $vacancy['summary'] ) . '</span>' : '' )
-			. HS_Jobs_Render::tags( $vacancy['tags'], '· ' . HS_Jobs_Render::age( (int) $vacancy['time'] ) ) . '</span>'
+			. HS_Jobs_Render::tags( $vacancy['tags'], HS_Jobs_Render::age( (int) $vacancy['time'] ) ) . '</span>'
 			. '<span class="mcj-row-pay"><b' . ( '' === $vacancy['pay'] ? ' class="is-tbd"' : '' ) . '>' . esc_html( $pay ) . '</b><small>' . esc_html( (string) $vacancy['pay_unit'] ) . '</small></span>'
 			. '<span class="mcj-go">' . HS_Jobs_Render::icon( 'arrow' ) . '</span></a>';
 	}

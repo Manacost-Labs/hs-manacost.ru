@@ -146,6 +146,8 @@ check( str_contains( HS_Jobs_List::html( array( vacancy( 1, 'edit', 1, array( 'h
 check( str_contains( $page, 'id="mcj-open" hidden' ), 'Free application form starts collapsed' );
 check( str_contains( HS_Jobs_List::html( array() ), 'Сейчас открытых вакансий нет' ), 'Empty list state' );
 
+check( array( 'вакансия закрыта', 'скрыта от посетителей' ) === array_slice( HS_Jobs_Single::facts( vacancy( 5, 'edit', 1, array( 'open' => false, 'status' => 'private' ) ) ), 0, 2 ), 'The masthead names a closed and a hidden vacancy first' );
+check( in_array( 'Удалённо', HS_Jobs_Single::facts( vacancy( 5, 'edit', 1, array( 'tags' => array( 'Удалённо' ) ) ) ), true ), 'The tags are facts of the masthead' );
 $detail = HS_Jobs_Single::html( vacancy( 5, 'edit', 1, array( 'tasks' => array( 'Писать <гайды>' ), 'bonus' => array() ) ), array() );
 check( str_contains( $detail, 'Писать &lt;гайды&gt;' ), 'Sections escape items' );
 check( ! str_contains( $detail, 'Будет плюсом' ), 'Empty sections are omitted' );

@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Jobs_Render {
 
 	public const SHORTCODE = 'hs_jobs';
-	public const VERSION   = '1.3.0';
+	public const VERSION   = '1.4.0';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(
@@ -80,6 +80,7 @@ final class HS_Jobs_Render {
 		if ( ! self::is_jobs_request() ) {
 			return;
 		}
+		do_action( 'hs_enqueue_section_style' );
 		if ( class_exists( 'HS_Article_Cards_Render' ) ) {
 			HS_Article_Cards_Render::component_assets();
 		}
@@ -175,10 +176,10 @@ final class HS_Jobs_Render {
 	}
 
 	/**
-	 * Tag chips.
+	 * Tags in one line.
 	 *
 	 * @param string[] $tags Tags.
-	 * @param string   $extra Optional trailing chip.
+	 * @param string   $extra Optional last item.
 	 */
 	public static function tags( array $tags, string $extra = '' ): string {
 		$html = '';
@@ -227,7 +228,7 @@ final class HS_Jobs_Render {
 		ob_start();
 		?>
 		<aside class="mcj-form" id="<?php echo esc_attr( $id ); ?>" data-slot="form">
-			<div class="mcj-form-h"><h2>Откликнуться</h2><p><?php echo esc_html( $title ); ?></p>
+			<div class="mcj-form-h"><h2 class="hs-article-component hs-v-section">Откликнуться</h2><p><?php echo esc_html( $title ); ?></p>
 			<?php if ( $date ) : ?>
 				<p class="mcj-until">Приём откликов до <?php echo esc_html( (string) wp_date( 'j F', $date->getTimestamp() ) ); ?></p>
 			<?php endif; ?>

@@ -9,7 +9,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
+$hs_jobs_post    = get_queried_object();
+$hs_jobs_vacancy = $hs_jobs_post instanceof WP_Post && ! post_password_required( $hs_jobs_post ) ? HS_Jobs_Model::vacancy( $hs_jobs_post ) : null;
+
 get_header();
+if ( null !== $hs_jobs_vacancy ) {
+	HS_Jobs_Single::print_head( $hs_jobs_vacancy );
+}
 ?>
 <div class="td-main-content-wrap td-container-wrap">
 	<div class="td-container tdc-content-wrap">
@@ -19,13 +25,11 @@ get_header();
 					<?php
 					while ( have_posts() ) {
 						the_post();
-						$hs_jobs_post = get_post();
-						if ( $hs_jobs_post instanceof WP_Post && post_password_required( $hs_jobs_post ) ) {
-							echo get_the_password_form( $hs_jobs_post ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-generated form.
-						} elseif ( $hs_jobs_post instanceof WP_Post ) {
-							$hs_jobs_vacancy = HS_Jobs_Model::vacancy( $hs_jobs_post );
+						if ( null !== $hs_jobs_vacancy ) {
 							$hs_jobs_similar = HS_Jobs_Single::pick_similar( $hs_jobs_vacancy, HS_Jobs_Model::open_vacancies() );
 							echo HS_Jobs_Single::html( $hs_jobs_vacancy, $hs_jobs_similar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
+						} else {
+							echo get_the_password_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-generated form.
 						}
 					}
 					?>
