@@ -20,8 +20,8 @@
   table views: board strength on a log axis with tavern upgrades, health and armor of all
   eight heroes, hero power uses per turn with the hero power card, purchases/sales/rerolls
   per turn, minions that dealt the most damage) and the path by tavern tier. Game pages are
-  `noindex, follow`; a game leaves the stored window (newest 720, roughly a week) and its
-  URL then answers 404, unless an article embeds it.
+  `noindex, follow`; a game leaves the stored window (newest 3000, roughly a month) and its
+  URL then answers 404, unless the hero archive or an article retains it.
 - `/battleground/games/{id}/share/` — the share picture (1200×630 JPEG): hero, rating,
   minion type, the final board drawn from the same sprites, chronomal picks and the page
   address. It is the `og:image` of the game page.
@@ -73,7 +73,14 @@ downloaded; already stored ones are hidden when the feed is read.
    The hero power is the main player's most used `HERO_POWER` entity (CARDTYPE 10,
    CONTROLLER = the player); per-turn uses match `mainPlayerHeroPowersOverTurn` on a real game.
 4. `HS_BG_Games_Summary` stores a compact record (about 7.5 KB) in the non-autoloaded
-   option `hs_bg_games_feed` (newest 720 games, about 5.4 MB). The temporary archive is always
+   option `hs_bg_games_feed` (newest 3000 games, 300 pages). The newest 100 stay in the
+   original format. For older games the next normal save packs the tavern path and charts
+   together as zlib-compressed JSON in a checksummed Base64 string. The feed keeps final boards,
+   card IDs and chart versions readable without expanding the history. Detail views expand
+   only the requested game, including games pinned in articles and the hero archive.
+   Older records without a final turn stay readable in their original format.
+   To reduce retention keep the decoder in place and lower MAX_GAMES. Reverting the decoder
+   would hide packed charts and paths. The temporary replay archive is always
    deleted. Series version 2 adds hero power uses, freezes, triples, offered heroes and kills;
    battle results, face-offs and lobby positions from Firestone are not used (turns out of
    order and missing results on real games).

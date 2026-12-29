@@ -362,7 +362,7 @@ check(HS_BG_Games_Page::route('/battleground/games/') === ['page' => 1, 'game' =
 check(HS_BG_Games_Page::route('/battleground/games/page/4/') === ['page' => 4, 'game' => '', 'share' => false], 'Page path');
 check(HS_BG_Games_Page::route('/battleground/games/ba83a873/') === ['page' => 1, 'game' => 'ba83a873', 'share' => false], 'Game path');
 check(HS_BG_Games_Page::route('/battleground/games/ba83a873/share/') === ['page' => 1, 'game' => 'ba83a873', 'share' => true] && HS_BG_Games_Page::route('/battleground/games/ba83a873/share') === ['page' => 1, 'game' => 'ba83a873', 'share' => true], 'Share picture path (no file extension: nginx answers *.jpg from disk)');
-foreach (['/battleground/', '/battleground/games/page/0/', '/battleground/games/page/100/', '/battleground/games/x/', '/battlegrounds/games/', '/battleground/games/BA83A873/', '/battleground/games/ba83a873-08af/', '/battleground/games/ba83a873/share.jpg', '/battleground/games/ba83a873/share/x/', '/battleground/games/share/'] as $other) {
+foreach (['/battleground/', '/battleground/games/page/0/', '/battleground/games/page/1000/', '/battleground/games/x/', '/battlegrounds/games/', '/battleground/games/BA83A873/', '/battleground/games/ba83a873-08af/', '/battleground/games/ba83a873/share.jpg', '/battleground/games/ba83a873/share/x/', '/battleground/games/share/'] as $other) {
     check(HS_BG_Games_Page::route($other) === null, 'Foreign path ' . $other);
 }
 $_SERVER['REQUEST_URI'] = '/battleground/games/page/2/?utm=x';
@@ -825,7 +825,7 @@ check(HS_BG_Games_Sync::run(5, 0)['skipped'] === 'disabled', 'Disabled import do
 unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 
 $many = [];
-for ($i = 0; $i < 725; $i++) {
+for ($i = 0; $i < 3005; $i++) {
     $many[] = ['id' => sprintf('%08d-0000-4000-8000-000000000000', $i), 'played_at' => 1700000000 + $i] + $game;
 }
 $listing = $long;
@@ -841,10 +841,58 @@ $listing = [['review_id' => $ids[0], 'has_replay' => true, 'has_post_match' => t
 $options[HS_BG_Games_Sync::OPTION]['games'] = array_values(array_filter($options[HS_BG_Games_Sync::OPTION]['games'], static fn($g) => $g['id'] !== $ids[0]));
 HS_BG_Games_Sync::run(1, 0);
 $feed = HS_BG_Games_Sync::feed();
-check(count($feed['games']) === 720 && $feed['games'][719]['played_at'] === 1700000005 && $feed['games'][0]['played_at'] === 1700000724, 'Feed keeps the newest 720 games and drops the oldest five');
+check(count($feed['games']) === 3000 && $feed['games'][2999]['played_at'] === 1700000005 && $feed['games'][0]['played_at'] === 1700003004, 'Feed keeps the newest 3000 games and drops the oldest five');
 check($feed['failed'] === [$ids[0] => 1], 'Failures of unlisted matches are forgotten');
 check(isset($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) && count($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) === HS_BG_Games_Sync::ARCHIVE_PER_HERO && false === $autoload[HS_BG_Games_Sync::ARCHIVE_OPTION], 'Pruned games are preserved per hero in a non-autoloaded archive');
-// Even when a hero drops out of the 720-game rolling window, archived examples keep the hero landing indexable, in sitemap, and marked as archive.
+$stored = $options[HS_BG_Games_Sync::OPTION]['games'];
+check(strlen(serialize($stored)) < strlen(serialize($many)) / 2, 'The full feed takes less than half the space of raw records');
+check(!isset($feed['games'][2999]['series']['stats']), 'Listing games does not inflate old charts');
+$_GET = [];
+foreach ([100 => 200, 300 => 200, 301 => 404] as $page => $status) {
+    $uri = "/battleground/games/page/$page/";
+    $_SERVER['REQUEST_URI'] = $uri;
+    $wp_query = new WP_Query();
+    $wp_query->vars = HS_BG_Games_Page::request([]);
+    HS_BG_Games_Page::forget();
+    $GLOBALS['status'] = 0;
+    $redirect($uri);
+    check($GLOBALS['status'] === $status, "Expected HTTP $status on page $page");
+    if ($page === 300) {
+        check(str_contains(HS_BG_Games_Page::body(), '/battleground/games/00000005/'), 'The oldest retained game appears on the last page');
+    }
+}
+foreach (['00000005', '00000004'] as $slug) {
+    $wp_query = new WP_Query();
+    $wp_query->vars = ['hs_bg_games' => 1, 'hs_bg_game' => $slug];
+    HS_BG_Games_Page::forget();
+    $redirect("/battleground/games/$slug/");
+    $detail = HS_BG_Games_Page::current_game();
+    check($detail['tiers'] === $game['tiers'] && $detail['series'] === $game['series'], 'Live and archived details round-trip without losing any turns');
+    check(str_contains(HS_BG_Games_Page::body(), 'id="path"') && str_contains(HS_BG_Games_Page::body(), 'id="stats"'), 'Full history renders tavern steps and charts');
+}
+$packed = $stored[2999];
+check(HS_BG_Games_Storage::pack($packed) === $packed, 'Repeated checkpoints reuse packed details');
+check(HS_BG_Games_Storage::bought_ids($packed) === array_values(array_unique(HS_BG_Games_Storage::bought_ids($game))), 'Card lookup includes old purchases');
+$damaged = $packed;
+$damaged['details'] = substr($damaged['details'], 0, -4);
+check(HS_BG_Games_Storage::expand($damaged) === $damaged && HS_BG_Games_Summary::showable($damaged), 'Truncated charts leave a usable final board');
+$damaged['details'] = hash('crc32b', '!!!!') . '!!!!';
+check(HS_BG_Games_Storage::expand($damaged) === $damaged, 'Invalid Base64 preserves the summary without a fatal error');
+$legacy = array_diff_key($game, ['final_turn' => true]);
+check(HS_BG_Games_Storage::pack($legacy) === $legacy, 'Legacy records keep their fallback final turn');
+$older = $many[5];
+$older['series'] = ['v' => 1, 'stats' => [42]];
+$options[HS_BG_Games_Sync::OPTION]['games'][2999] = HS_BG_Games_Storage::pack($older);
+$listing = [];
+$stats = HS_BG_Games_Sync::run(0, 0);
+$refreshed = HS_BG_Games_Storage::expand(HS_BG_Games_Sync::feed()['games'][2999]);
+check($stats['backfilled'] === 1 && $refreshed['tiers'] === $game['tiers'] && $refreshed['series']['v'] === HS_BG_Games_Summary::SERIES_VERSION, 'Backfill updates only stale charts and preserves compressed purchases');
+$options[HS_BG_Games_Embed::OPTION]['00000005'] = $packed;
+$options[HS_BG_Games_Sync::OPTION]['games'] = [];
+$wp_query->vars['hs_bg_game'] = '00000005';
+check(HS_BG_Games_Page::current_game()['series'] === $game['series'], 'Article pins retain charts after the match leaves the feed');
+unset($options[HS_BG_Games_Embed::OPTION]);
+// Even when a hero drops out of the 3000-game rolling window, archived examples keep the hero landing indexable, in sitemap, and marked as archive.
 $other_only = [['id' => '99999999-0000-4000-8000-000000000001', 'hero' => 'BG36_HERO_002', 'tribe' => 'PIRATE', 'rating' => 8100] + $game];
 $options[HS_BG_Games_Sync::OPTION] = ['games' => $other_only, 'failed' => [], 'updated' => 1];
 $_GET = ['hero' => 'TB_BaconShop_HERO_55'];

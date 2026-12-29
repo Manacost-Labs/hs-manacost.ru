@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/storage.php';
+
 /**
  * WP-Cron job: reads the newest complete matches, parses each replay once and stores a compact record.
  *
@@ -19,7 +21,7 @@ final class HS_BG_Games_Sync {
 	public const ARCHIVE_OPTION = 'hs_bg_games_hero_archive';
 	public const SCHEDULE       = 'hs_bg_games_quarter_hour';
 
-	public const MAX_GAMES        = 720;
+	public const MAX_GAMES        = 3000;
 	public const ARCHIVE_PER_HERO = 3;
 	private const ARCHIVE_HEROES  = 160;
 
@@ -179,6 +181,12 @@ final class HS_BG_Games_Sync {
 				$feed['games'][ $index ]['series_tries'] = $tries + 1;
 				continue;
 			}
+			$record = HS_BG_Games_Storage::expand( $game );
+			if ( isset( $record['details'] ) ) {
+				$feed['games'][ $index ]['series_tries'] = $tries + 1;
+				continue;
+			}
+			$feed['games'][ $index ]           = $record;
 			$feed['games'][ $index ]['series'] = HS_BG_Games_Summary::series_of( $match['data']['data'] + array( 'turns' => $game['turns'] ) );
 			unset( $feed['games'][ $index ]['series_tries'] );
 			++$filled;
@@ -199,26 +207,15 @@ final class HS_BG_Games_Sync {
 		$picks = array();
 		$other = array();
 		foreach ( $games as $game ) {
-			$picks = array_merge( $picks, array_column( is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array(), 'id' ) );
-			$other = array_merge( $other, array_column( is_array( $game['final'] ?? null ) ? $game['final'] : array(), 'id' ), self::bought_ids( $game ) );
-		}
-		return array_values( array_unique( array_map( 'strval', array_merge( $picks, $other ) ) ) );
-	}
-
-	/**
-	 * Card ids bought over a game.
-	 *
-	 * @param array<string, mixed> $game Stored game.
-	 * @return array<int, mixed>
-	 */
-	private static function bought_ids( array $game ): array {
-		$ids = array();
-		foreach ( is_array( $game['tiers'] ?? null ) ? $game['tiers'] : array() as $tier ) {
-			foreach ( array( 'minions', 'spells' ) as $kind ) {
-				$ids = array_merge( $ids, array_column( is_array( $tier[ $kind ] ?? null ) ? $tier[ $kind ] : array(), 0 ) );
+			foreach ( array_column( is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array(), 'id' ) as $id ) {
+				$picks[ (string) $id ] = (string) $id;
+			}
+			$board = array_column( is_array( $game['final'] ?? null ) ? $game['final'] : array(), 'id' );
+			foreach ( array_merge( $board, HS_BG_Games_Storage::bought_ids( $game ) ) as $id ) {
+				$other[ (string) $id ] = (string) $id;
 			}
 		}
-		return $ids;
+		return array_values( $picks + $other );
 	}
 
 	/**
@@ -300,7 +297,7 @@ final class HS_BG_Games_Sync {
 	}
 
 	/**
-	 * Archived games per base hero id: preserved when matches roll out of the 720-game window
+	 * Archived games per base hero id: preserved when matches roll out of the 3000-game window
 	 * so hero landing pages keep examples with dates instead of flipping to noindex.
 	 *
 	 * @return array<string, list<array<string, mixed>>>
@@ -362,7 +359,7 @@ final class HS_BG_Games_Sync {
 
 	/**
 	 * Live games for one base hero supplemented by archived examples (up to ARCHIVE_PER_HERO)
-	 * when the rolling 720-game window has fewer than ARCHIVE_PER_HERO matches for that hero.
+	 * when the rolling 3000-game window has fewer than ARCHIVE_PER_HERO matches for that hero.
 	 *
 	 * @param string                     $hero Base hero card id.
 	 * @param list<array<string, mixed>> $live Live games in the rolling feed.
@@ -414,8 +411,15 @@ final class HS_BG_Games_Sync {
 	 * @param array{games: list<array<string, mixed>>, failed: array<string, int>, updated: int} $feed   Feed with new records.
 	 * @param array<string, bool>                                                                $listed Ids in the latest listing.
 	 */
-	private static function save( array $feed, array $listed ): void {
+	private static function save( array &$feed, array $listed ): void {
 		usort( $feed['games'], static fn( array $left, array $right ): int => (int) $right['played_at'] <=> (int) $left['played_at'] );
+		// Keep the newest provider page intact. Reuse packed rows on subsequent checkpoints.
+		$count = count( $feed['games'] );
+		for ( $i = self::LIST_LIMIT; $i < $count; ++$i ) {
+			if ( ! isset( $feed['games'][ $i ]['details'] ) ) {
+				$feed['games'][ $i ] = HS_BG_Games_Storage::pack( $feed['games'][ $i ] );
+			}
+		}
 		$kept     = array_slice( $feed['games'], 0, self::MAX_GAMES );
 		$overflow = array_slice( $feed['games'], self::MAX_GAMES );
 		if ( array() !== $overflow ) {

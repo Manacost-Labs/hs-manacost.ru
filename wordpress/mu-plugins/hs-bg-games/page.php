@@ -127,7 +127,7 @@ final class HS_BG_Games_Page {
 				'share' => true,
 			);
 		}
-		if ( 1 !== preg_match( '#^/battleground/games(?:/page/([1-9][0-9]?)|/([0-9a-f]{8}))?/?$#D', $path, $match ) ) {
+		if ( 1 !== preg_match( '#^/battleground/games(?:/page/([1-9][0-9]{0,2})|/([0-9a-f]{8}))?/?$#D', $path, $match ) ) {
 			return null;
 		}
 		return array(
@@ -225,15 +225,13 @@ final class HS_BG_Games_Page {
 		}
 		foreach ( HS_BG_Games_Sync::feed()['games'] as $game ) {
 			if ( str_starts_with( (string) $game['id'], $slug ) ) {
-				return $game;
+				return HS_BG_Games_Storage::expand( $game );
 			}
 		}
 		$archived = HS_BG_Games_Sync::archived_game( $slug );
-		if ( null !== $archived ) {
-			return $archived;
-		}
 		// Games embedded in articles stay reachable after they leave the feed.
-		return HS_BG_Games_Embed::pinned( $slug );
+		$record = $archived ?? HS_BG_Games_Embed::pinned( $slug );
+		return null === $record ? null : HS_BG_Games_Storage::expand( $record );
 	}
 
 	/** Whether the current request is the share picture of a game. */
