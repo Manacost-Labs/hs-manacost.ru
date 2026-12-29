@@ -46,6 +46,7 @@ $years = (int) gmdate( 'Y' ) - 2014;
 check( in_array( $years . ' ' . HS_About_Render::plural( $years, 'год', 'года', 'лет' ) . ' пишем о Hearthstone', $facts, true ), 'Years since 2014' );
 check( str_contains( $html, '&lt;b&gt;Zulutan&lt;/b&gt;' ) && ! str_contains( $html, '<b><b>Zulutan' ), 'Author names are escaped' );
 check( str_contains( $html, '239 материалов за год' ) && str_contains( $html, '175 материалов за год' ), 'Author yearly counts' );
+check( str_contains( $html, 'href="https://example.test/avtory/">Все авторы и их каналы</a>' ), 'Link to all authors' );
 check( 2 === substr_count( $html, 'class="hsab-avatar"' ), 'Missing users are skipped' );
 check( str_contains( $html, 'HAVING n >= %d' ) === false && str_contains( $GLOBALS['queries'][1][0], 'HAVING n >= %d' ) && 5 === $GLOBALS['queries'][1][1][1], 'Authors need at least five articles a year' );
 check( 5 === substr_count( $html, '<h2 class="hs-article-component hs-v-section"' ) && ! str_contains( $html, '<h1' ), 'Five sections, the title is in the masthead' );

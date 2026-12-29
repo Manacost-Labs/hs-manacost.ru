@@ -152,6 +152,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_about", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-authors.php", "wordpress/mu-plugins/hs-authors/**", "tests/test_authors.py", "tests/fixtures/authors.php", "tests/authors/**", "ops/integration/authors.sh", "docs/runbooks/authors.md"],
+      "owner": "public-authors-page",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "frontend", "newspaper", "seo", "layout", "responsive-ui", "accessibility", "cache"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "wordpress-admin-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_authors", "bash ops/integration/authors.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-text-pages.php", "wordpress/mu-plugins/hs-text-pages/**", "tests/test_text_pages.py", "tests/fixtures/text-pages.php"],
       "owner": "public-text-pages",
       "classified": true,

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Footer
  * Description: Подвал сайта: вместо сплошной строки из меню шапки — разделы по колонкам (колоды, гайды, Поля сражений, новости, о сайте, помощь) и копирайт с текущим годом.
- * Version: 1.1.0
+ * Version: 1.2.0
  *
  * @package HSManacost
  */
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Manacost_Footer {
 
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.2.0';
 
 	/** Column title => list of [label, site-relative path]. */
 	private const COLUMNS = array(
@@ -49,6 +49,7 @@ final class HS_Manacost_Footer {
 		),
 		'Манакост'      => array(
 			array( 'О нас', '/o-nas/' ),
+			array( 'Авторы', '/avtory/' ),
 			array( 'Ассеты', '/assets/' ),
 			array( 'API для разработчиков', 'https://api.hs-manacost.ru/docs' ),
 			array( 'Вакансии', '/jobs/' ),

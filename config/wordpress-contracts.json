@@ -4931,6 +4931,13 @@
         "line": 238
       },
       {
+        "name": "hs_authors_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-authors/page.php",
+        "line": 51
+      },
+      {
         "name": "hs_bg_games_catalog",
         "resolved": true,
         "api": "update_option",
@@ -8169,7 +8176,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 492
+        "line": 496
       },
       {
         "name": "td_011",
@@ -11496,6 +11503,20 @@
         "name": "edit_term",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-authors/admin.php",
+        "line": 63
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-authors/admin.php",
+        "line": 114
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/indexpilot/src/Admin/TermPanel.php",
         "line": 123
       },
@@ -12226,6 +12247,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
         "line": 167
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-authors/admin.php",
+        "line": 51
       },
       {
         "name": "upload_files",
