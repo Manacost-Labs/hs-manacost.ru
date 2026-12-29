@@ -1,5 +1,4 @@
-/* Feedback page (hs-manacost-feedback). Scoped to #mc-feedback; the first rule hides the theme page title above our header. */
-body:has(#mc-feedback) .td-page-header{display:none}
+/* Feedback page (hs-manacost-feedback). Scoped to #mc-feedback; the title is in the masthead of hs-text-pages. */
 /* The form is short: keep only the first two parts of the sidebar (latest articles, deck of the day) so the column ends beside it. */
 body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of .hs-side, .widget, .td_block_widget){display:none}
 #mc-feedback{
@@ -21,13 +20,8 @@ body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of 
 #mc-feedback [hidden]{display:none!important}
 #mc-feedback :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 
-/* header */
-#mc-feedback .mcf-hero{background:linear-gradient(120deg,var(--navy),var(--navy-2));color:#fff;border-radius:10px;padding:24px 26px 22px;border-bottom:4px solid var(--gold);margin:0 0 18px}
-#mc-feedback .mcf-hero h1{font:600 28px/1.15 Rubik,sans-serif;color:#fff;margin-bottom:6px}
-#mc-feedback .mcf-hero p{font-size:15px;color:rgba(255,255,255,.75)}
-
 /* layout */
-#mc-feedback .mcf-card{border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;box-shadow:0 10px 30px rgba(13,60,91,.10);background:var(--card);transition:border-color .2s}
+#mc-feedback .mcf-card{border:1px solid var(--line);border-top:4px solid var(--c);border-radius:4px;background:var(--card);transition:border-color .2s}
 #mc-feedback .mcf-card form{padding:20px 22px 22px;margin:0}
 #mc-feedback .mcf-body{border:0;min-width:0;display:flex;flex-direction:column;gap:15px}
 #mc-feedback .mcf-body:disabled{opacity:.6}
@@ -125,9 +119,6 @@ body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of 
   #mc-feedback .mcf-kinds-row{grid-template-columns:1fr}
 }
 @media (max-width:560px){
-  #mc-feedback .mcf-hero{padding:20px 16px 18px;border-radius:8px}
-  #mc-feedback .mcf-hero h1{font-size:24px}
-  #mc-feedback .mcf-hero p{font-size:14px}
   #mc-feedback .mcf-card form{padding:16px 14px 18px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -140,7 +131,6 @@ html[data-hs-theme="dark"] #mc-feedback{
   --ink:var(--hs-dark-ink);--text:var(--hs-dark-ink-2);--muted:var(--hs-dark-muted);--line:var(--hs-dark-line);
   --soft:var(--hs-dark-surface-3);--card:var(--hs-dark-surface-2);--edge:var(--hs-dark-line-strong);
 }
-html[data-hs-theme="dark"] #mc-feedback .mcf-card{box-shadow:none}
 html[data-hs-theme="dark"] #mc-feedback :is(.mcf-f,.mcf-file-t b,.mcf-btn.is-soft){color:var(--ink)}
 html[data-hs-theme="dark"] #mc-feedback :is(.mcf-drop:hover,.mcf-drop:focus-within,.mcf-drop.is-over,.mcf-drop-ico,.mcf-del:hover,.mcf-btn.is-soft:hover,.mcf-ring){background:var(--soft)}
 html[data-hs-theme="dark"] #mc-feedback .mcf-drop:not(:hover,:focus-within,.is-over){border-color:var(--edge)}

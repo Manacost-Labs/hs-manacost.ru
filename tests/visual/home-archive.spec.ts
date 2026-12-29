@@ -125,7 +125,7 @@ test('day heading, category picker and view controls fit the narrow feed', async
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>body{margin:0 20px}</style>
     <div id="hs-site-feed"><div class="hs-sf-bt hs-sf-bt--feed">
-      <h2 tabindex="-1"><span>По дням</span></h2>
+      <h2 tabindex="-1">По дням</h2>
       <div class="hs-sf-bt__tools">
         <details class="hs-sf-cats"><summary><span>Гайды по стратегиям Hearthstone</span><svg></svg></summary></details>
         <div class="hs-sf-views"><button aria-label="С описанием"></button><button aria-label="Компактно"></button></div>

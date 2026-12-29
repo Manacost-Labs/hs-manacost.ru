@@ -117,7 +117,11 @@ final class HS_Assets {
 	/** Scoped styles. */
 	public static function enqueue(): void {
 		$base = plugin_dir_url( __FILE__ ) . 'hs-assets/';
-		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.2.1' );
+		do_action( 'hs_enqueue_section_style' );
+		if ( class_exists( 'HS_Article_Cards_Render' ) ) {
+			HS_Article_Cards_Render::component_assets();
+		}
+		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.3.0' );
 	}
 }
 

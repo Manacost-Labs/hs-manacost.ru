@@ -3,10 +3,10 @@
 #hs-site-feed *, #hs-site-feed *::before, #hs-site-feed *::after { box-sizing: border-box; }
 #hs-site-feed [hidden] { display: none !important; }
 
-/* Block tab */
-#hs-site-feed .hs-sf-bt { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 20px; border-bottom: 2px solid var(--hs-sf-accent); }
-#hs-site-feed .hs-sf-bt h2 { margin: 0; padding: 0; font: 700 14px/32px Roboto, sans-serif; letter-spacing: 0; text-transform: uppercase; }
-#hs-site-feed .hs-sf-bt span { display: inline-block; padding: 0 12px; color: #fff; background: var(--hs-sf-accent); }
+/* Section titles: plain text over the common gold and navy line */
+#hs-site-feed .hs-sf-bt { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 20px; padding: 0 0 8px; background: linear-gradient(90deg, #e2ac40 0 56px, #0b3a52 56px) left bottom / 100% 3px no-repeat; }
+#hs-site-feed:is([data-hs-theme="dark"] *) .hs-sf-bt { background-image: linear-gradient(90deg, #e2ac40 0 56px, rgba(255, 255, 255, .16) 56px); }
+#hs-site-feed .hs-sf-bt h2 { margin: 0; padding: 0; color: var(--hs-sf-ink); font: 700 20px/1.3 Roboto, Arial, sans-serif; letter-spacing: 0; text-transform: none; }
 
 /* Latest articles */
 #hs-site-feed .hs-sf-latest { margin: 0 0 40px; }
@@ -61,7 +61,7 @@
 #hs-site-feed .hs-sf-cats { min-width: 0; margin: 0; }
 #hs-site-feed .hs-sf-cats summary { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 1px 8px 1px 10px; font: 400 13px/20px Roboto, sans-serif; color: #555; white-space: nowrap; cursor: pointer; list-style: none; background: #fff; border: 1px solid var(--hs-sf-line2); }
 #hs-site-feed .hs-sf-cats summary::-webkit-details-marker { display: none; }
-#hs-site-feed .hs-sf-bt .hs-sf-cats summary span { display: block; overflow: hidden; padding: 0; color: inherit; text-overflow: ellipsis; background: none; }
+#hs-site-feed .hs-sf-cats summary span { display: block; overflow: hidden; text-overflow: ellipsis; }
 #hs-site-feed .hs-sf-cats summary svg { flex: none; width: 14px; height: 14px; transition: transform .2s ease; }
 #hs-site-feed .hs-sf-cats summary:hover, #hs-site-feed .hs-sf-cats[open] summary { color: var(--hs-sf-accent); border-color: var(--hs-sf-accent); }
 #hs-site-feed .hs-sf-cats summary.hs-sf-cats__on { color: #fff; background: var(--hs-sf-accent); border-color: var(--hs-sf-accent); }

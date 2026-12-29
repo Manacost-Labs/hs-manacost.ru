@@ -29,8 +29,8 @@ const rows = await page.locator('#mc-jobs .mcj-row').evaluateAll(els => els.map(
 check(rows.includes('Монтажёр YouTube и Shorts') && rows.includes('Автор гайдов по Полям сражений'), 'Open vacancies are listed');
 check(!rows.some(t => /Редактор-корректор|Автор новостей|Модератор/.test(t)), 'Closed, expired and private vacancies are not listed');
 check(await page.evaluate(() => window.__hsJobsXss === undefined), 'Stored markup does not execute');
-check((await page.locator('#mc-jobs .mcj-facts').textContent()).includes('4 вакансии'), 'Facts count open vacancies');
-check(await page.locator('.td-page-header').isHidden(), 'Theme page title is replaced by the banner');
+check((await page.locator('.hs-cat-head__stats').textContent()).includes('4 вакансии'), 'Facts count open vacancies');
+check(await page.locator('h1').count() === 1 && await page.locator('.hs-cat-head h1').textContent() === 'Вакансии', 'The masthead holds the only title');
 check(await page.locator('#mc-jobs [data-group="video"] .mcj-row').count() === 1, 'Vacancies are grouped by category');
 check(await page.locator('#mc-jobs .mcj-row-pay b.is-tbd').first().textContent() === 'Обсуждается', 'Empty pay reads as negotiable');
 

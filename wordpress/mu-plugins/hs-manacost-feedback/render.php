@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Feedback_Render {
 
 	public const SHORTCODE = 'hs_feedback';
-	public const VERSION   = '1.0.4';
+	public const VERSION   = '1.1.0';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(
@@ -91,10 +91,6 @@ final class HS_Feedback_Render {
 		ob_start();
 		?>
 		<div id="mc-feedback" data-kind="bug">
-			<header class="mcf-hero">
-				<h1>Нашли ошибку или есть идея?</h1>
-				<p>Каждое сообщение читает команда Манакоста.</p>
-			</header>
 			<div class="mcf-card">
 				<noscript><p class="mcf-note">Чтобы отправить сообщение, включите JavaScript в браузере.</p></noscript>
 				<form novalidate method="post" action="#" data-endpoint="<?php echo esc_attr( HS_Feedback::endpoint() ); ?>" data-limits="<?php echo esc_attr( (string) wp_json_encode( $limits ) ); ?>"<?php echo '' !== $nonce ? ' data-nonce="' . esc_attr( $nonce ) . '"' : ''; ?>>

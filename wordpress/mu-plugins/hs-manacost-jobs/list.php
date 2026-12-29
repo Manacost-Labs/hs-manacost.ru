@@ -12,9 +12,6 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Jobs_List {
 
-	/** Hearthstone tavern art inside the site's own uploads, so the mirror and staging serve it from their host. */
-	private const BANNER = '/2025/09/wallpapersden.com_hearthstone-heroes-of-warcraft_3840x2034-scaled-e1757350913690.jpg';
-
 	/**
 	 * Full list page.
 	 *
@@ -25,7 +22,6 @@ final class HS_Jobs_List {
 		$groups  = HS_Jobs_Model::group( $vacancies );
 		$all_hot = count( $vacancies ) > 1 && ! in_array( false, array_column( $vacancies, 'hot' ), true );
 		return '<div id="mc-jobs" class="mcj-list" data-view="list"' . ( $views_id > 0 ? ' data-views="' . $views_id . '"' : '' ) . '>'
-			. self::banner( count( $vacancies ), count( $groups ) )
 			. self::perks()
 			. '<h2 class="hs-article-component hs-v-section" id="mcj-list">Вакансии</h2>'
 			. ( $vacancies ? self::toolbar( $groups, count( $vacancies ) ) . self::groups( $groups, $all_hot ) : self::none() )
@@ -53,24 +49,18 @@ final class HS_Jobs_List {
 	}
 
 	/**
-	 * Top banner and fact chips.
+	 * Facts for the masthead of the page.
 	 *
-	 * @param int $jobs       Number of open vacancies.
-	 * @param int $categories Number of categories with vacancies.
+	 * @return list<string>
 	 */
-	private static function banner( int $jobs, int $categories ): string {
-		$facts = '';
-		if ( $jobs > 0 ) {
-			$facts .= '<span><b>' . $jobs . '</b> ' . self::plural( $jobs, 'вакансия', 'вакансии', 'вакансий' ) . '</span>';
-			$facts .= '<span><b>' . $categories . '</b> ' . self::plural( $categories, 'направление', 'направления', 'направлений' ) . '</span>';
+	public static function facts(): array {
+		$vacancies = HS_Jobs_Model::open_vacancies();
+		$facts     = array( 'ответ за 2–3 дня' );
+		if ( array() !== $vacancies ) {
+			$jobs = count( $vacancies );
+			array_unshift( $facts, $jobs . ' ' . self::plural( $jobs, 'вакансия', 'вакансии', 'вакансий' ) );
 		}
-		$facts .= '<span>Удалённо</span><span>Ответ за <b>2–3 дня</b></span>';
-		return '<div class="mcj-ban" style="--mcj-banner:url(' . esc_url( wp_get_upload_dir()['baseurl'] . self::BANNER ) . ')"><div>'
-			. '<h1>Вакансии Манакоста</h1>'
-			. '<p>Пишем, снимаем и рисуем про Hearthstone. Ищем людей в команду — удалённо.</p>'
-			. '<div class="mcj-ban-btns"><a class="mcj-btn" href="#mcj-list">Смотреть вакансии</a>'
-			. '<a class="mcj-btn is-glass" href="#mcj-open" data-act="open-form">Свободный отклик</a></div>'
-			. '</div></div><div class="mcj-facts">' . $facts . '</div>';
+		return $facts;
 	}
 
 	/** Why-join tiles. */

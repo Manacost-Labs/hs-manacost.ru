@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_About_Render {
 
 	public const SHORTCODE = 'hs_about';
-	public const VERSION   = '1.0.0';
+	public const VERSION   = '1.1.0';
 	private const SINCE    = 2014;
 
 	/** Title, description, site-relative path. */
@@ -56,6 +56,9 @@ final class HS_About_Render {
 	/** Enqueue the scoped stylesheet only on the About page. */
 	public static function enqueue(): void {
 		if ( self::is_about_request() ) {
+			if ( class_exists( 'HS_Article_Cards_Render' ) ) {
+				HS_Article_Cards_Render::component_assets();
+			}
 			wp_enqueue_style( 'hs-manacost-about', plugin_dir_url( __FILE__ ) . 'about.css', array(), self::VERSION );
 		}
 	}
@@ -64,7 +67,6 @@ final class HS_About_Render {
 	public static function shortcode(): string {
 		$stats = HS_About_Stats::get();
 		return '<div class="hsab">'
-			. self::hero( $stats['posts'], $stats['decks'], $stats['year_posts'] )
 			. self::sections()
 			. self::authors( $stats['authors'] )
 			. self::story()
@@ -74,38 +76,26 @@ final class HS_About_Render {
 	}
 
 	/**
-	 * Lead text, counters and the two main actions.
+	 * Live numbers for the masthead of the page.
 	 *
-	 * @param int $posts      Published articles.
-	 * @param int $decks      Published decks.
-	 * @param int $year_posts Articles in the last 12 months.
+	 * @return list<string>
 	 */
-	private static function hero( int $posts, int $decks, int $year_posts ): string {
+	public static function facts(): array {
+		$stats = HS_About_Stats::get();
 		$years = max( 1, (int) gmdate( 'Y' ) - self::SINCE );
-		$tiles = array(
-			array( (string) $years, self::plural( $years, 'год', 'года', 'лет' ) . ' пишем о Hearthstone' ),
-			array( HS_About_Stats::short( $posts ), 'статей, гайдов и новостей' ),
-			array( HS_About_Stats::short( $year_posts ), 'материалов за последний год' ),
+		$facts = array(
+			$years . ' ' . self::plural( $years, 'год', 'года', 'лет' ) . ' пишем о Hearthstone',
+			HS_About_Stats::short( $stats['posts'] ) . ' ' . self::plural( $stats['posts'], 'статья', 'статьи', 'статей' ),
+			HS_About_Stats::short( $stats['year_posts'] ) . ' ' . self::plural( $stats['year_posts'], 'материал', 'материала', 'материалов' ) . ' за последний год',
 		);
-		if ( $decks > 0 ) {
-			$tiles[] = array( HS_About_Stats::short( $decks ), 'колод в ленте' );
+		if ( $stats['decks'] > 0 ) {
+			$facts[] = HS_About_Stats::short( $stats['decks'] ) . ' ' . self::plural( $stats['decks'], 'колода', 'колоды', 'колод' ) . ' в ленте';
 		}
 		$vk = HS_About_Stats::vk_subscribers();
 		if ( '' !== $vk ) {
-			$tiles[] = array( $vk, 'подписчиков ВКонтакте' );
+			$facts[] = $vk . ' подписчиков ВКонтакте';
 		}
-
-		$html = '<section class="hsab-hero"><p class="hsab-kicker">Манакост · с ' . self::SINCE . ' года</p>'
-			. '<p class="hsab-title">Всё о Hearthstone на русском языке</p>'
-			. '<p class="hsab-lead">Гайды, колоды и разборы каждого патча — для тех, кто играет в рейтинге, на Арене и на Полях сражений.</p>'
-			. '<ul class="hsab-tiles">';
-		foreach ( $tiles as $tile ) {
-			$html .= '<li><b>' . esc_html( $tile[0] ) . '</b><span>' . esc_html( $tile[1] ) . '</span></li>';
-		}
-		return $html . '</ul><p class="hsab-btns">'
-			. self::link( '/feedback/', 'Написать нам', 'hsab-btn hsab-btn-main' )
-			. '<a class="hsab-btn" href="https://t.me/manacost_ru" target="_blank" rel="noopener">Наш Telegram</a>'
-			. '</p></section>';
+		return $facts;
 	}
 
 	/** Grid of the main site sections. */
@@ -171,13 +161,13 @@ final class HS_About_Render {
 	}
 
 	/**
-	 * Section heading in the theme's block-title style.
+	 * Section heading in the common style.
 	 *
 	 * @param string $id    Anchor.
 	 * @param string $title Text.
 	 */
 	private static function heading( string $id, string $title ): string {
-		return '<h2 class="hsab-bt" id="' . esc_attr( $id ) . '"><span>' . esc_html( $title ) . '</span></h2>';
+		return '<h2 class="hs-article-component hs-v-section" id="' . esc_attr( $id ) . '">' . esc_html( $title ) . '</h2>';
 	}
 
 	/**
