@@ -825,8 +825,15 @@ check(HS_BG_Games_Sync::run(5, 0)['skipped'] === 'disabled', 'Disabled import do
 unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 
 $many = [];
-for ($i = 0; $i < HS_BG_Games_Sync::MAX_GAMES + 5; $i++) {
+for ($i = 0; $i < 725; $i++) {
     $many[] = ['id' => sprintf('%08d-0000-4000-8000-000000000000', $i), 'played_at' => 1700000000 + $i] + $game;
+}
+$listing = $long;
+foreach ([240 => [0, 100], 300 => [0]] as $size => $expected_offsets) {
+    $options[HS_BG_Games_Sync::OPTION] = ['games' => array_slice($many, 0, $size), 'failed' => [], 'updated' => 1];
+    Manacost_Koloda_API::$offsets = [];
+    HS_BG_Games_Sync::run(0, 0);
+    check(Manacost_Koloda_API::$offsets === $expected_offsets, "Import at $size games only fetches older pages while filling the initial history");
 }
 $options[HS_BG_Games_Sync::OPTION] = ['games' => $many, 'failed' => ['55555555-5555-4555-8555-555555555555' => 2], 'updated' => 1];
 Manacost_Koloda_API::$broken = [$ids[0]];
@@ -834,10 +841,10 @@ $listing = [['review_id' => $ids[0], 'has_replay' => true, 'has_post_match' => t
 $options[HS_BG_Games_Sync::OPTION]['games'] = array_values(array_filter($options[HS_BG_Games_Sync::OPTION]['games'], static fn($g) => $g['id'] !== $ids[0]));
 HS_BG_Games_Sync::run(1, 0);
 $feed = HS_BG_Games_Sync::feed();
-check(count($feed['games']) === HS_BG_Games_Sync::MAX_GAMES && $feed['games'][0]['played_at'] === 1700000000 + HS_BG_Games_Sync::MAX_GAMES + 4, 'Feed keeps the newest games only');
+check(count($feed['games']) === 720 && $feed['games'][719]['played_at'] === 1700000005 && $feed['games'][0]['played_at'] === 1700000724, 'Feed keeps the newest 720 games and drops the oldest five');
 check($feed['failed'] === [$ids[0] => 1], 'Failures of unlisted matches are forgotten');
 check(isset($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) && count($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) === HS_BG_Games_Sync::ARCHIVE_PER_HERO && false === $autoload[HS_BG_Games_Sync::ARCHIVE_OPTION], 'Pruned games are preserved per hero in a non-autoloaded archive');
-// Even when a hero drops out of the 240-game rolling window, archived examples keep the hero landing indexable, in sitemap, and marked as archive.
+// Even when a hero drops out of the 720-game rolling window, archived examples keep the hero landing indexable, in sitemap, and marked as archive.
 $other_only = [['id' => '99999999-0000-4000-8000-000000000001', 'hero' => 'BG36_HERO_002', 'tribe' => 'PIRATE', 'rating' => 8100] + $game];
 $options[HS_BG_Games_Sync::OPTION] = ['games' => $other_only, 'failed' => [], 'updated' => 1];
 $_GET = ['hero' => 'TB_BaconShop_HERO_55'];

@@ -19,7 +19,7 @@ final class HS_BG_Games_Sync {
 	public const ARCHIVE_OPTION = 'hs_bg_games_hero_archive';
 	public const SCHEDULE       = 'hs_bg_games_quarter_hour';
 
-	public const MAX_GAMES        = 240;
+	public const MAX_GAMES        = 720;
 	public const ARCHIVE_PER_HERO = 3;
 	private const ARCHIVE_HEROES  = 160;
 
@@ -106,7 +106,7 @@ final class HS_BG_Games_Sync {
 			$stats['catalog'] = HS_BG_Games_Catalog::refresh( $pages );
 			$feed             = self::feed();
 			$known            = array_flip( array_column( $feed['games'], 'id' ) );
-			$candidates       = self::candidates( count( $feed['games'] ) < self::MAX_GAMES ? self::LIST_PAGES : 1 );
+			$candidates       = self::candidates( count( $feed['games'] ) < self::LIST_LIMIT * self::LIST_PAGES ? self::LIST_PAGES : 1 );
 			$listed           = array_fill_keys( $candidates, true );
 			foreach ( $candidates as $id ) {
 				if ( isset( $known[ $id ] ) || ( $feed['failed'][ $id ] ?? 0 ) >= self::MAX_ATTEMPTS ) {
@@ -300,7 +300,7 @@ final class HS_BG_Games_Sync {
 	}
 
 	/**
-	 * Archived games per base hero id: preserved when matches roll out of the 240-game window
+	 * Archived games per base hero id: preserved when matches roll out of the 720-game window
 	 * so hero landing pages keep examples with dates instead of flipping to noindex.
 	 *
 	 * @return array<string, list<array<string, mixed>>>
@@ -362,7 +362,7 @@ final class HS_BG_Games_Sync {
 
 	/**
 	 * Live games for one base hero supplemented by archived examples (up to ARCHIVE_PER_HERO)
-	 * when the rolling 240-game window has fewer than ARCHIVE_PER_HERO matches for that hero.
+	 * when the rolling 720-game window has fewer than ARCHIVE_PER_HERO matches for that hero.
 	 *
 	 * @param string                     $hero Base hero card id.
 	 * @param list<array<string, mixed>> $live Live games in the rolling feed.
