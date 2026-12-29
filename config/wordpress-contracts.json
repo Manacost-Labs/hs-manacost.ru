@@ -704,6 +704,13 @@
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-text-pages/page.php",
+        "line": 83
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
         "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
         "line": 235
       },
@@ -3218,7 +3225,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-text-pages/page.php",
-        "line": 124
+        "line": 146
       }
     ],
     "options": [

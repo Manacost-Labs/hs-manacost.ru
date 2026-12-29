@@ -12,7 +12,7 @@ $hs_text_sidebar = HS_Text_Pages::has_sidebar();
 get_header();
 HS_Text_Pages::head();
 ?>
-<div class="td-main-content-wrap td-container-wrap">
+<div id="hs-text-page" class="td-main-content-wrap td-container-wrap">
 	<div class="td-container tdc-content-wrap">
 		<div class="td-pb-row">
 			<main class="<?php echo $hs_text_sidebar ? 'td-pb-span8' : 'td-pb-span12'; ?> td-main-content">

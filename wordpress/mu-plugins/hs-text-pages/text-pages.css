@@ -1,7 +1,9 @@
 /* Text of the service and archive pages (hs-text-pages). The masthead, section titles, tables and links are shared components. */
-#hs-text { margin: 24px 0 0; color: var(--hs-tool-text, #222); font: 400 16px/1.65 "Open Sans", Arial, sans-serif; overflow-wrap: anywhere; }
+#hs-text-page { padding-top: 24px; } /* The text and the sidebar start on one line. */
+@media (max-width: 767px) { #hs-text-page .td-main-sidebar { margin-top: 32px; } }
+#hs-text { margin: 0; padding: 0; color: var(--hs-tool-text, #222); font: 400 16px/1.65 "Open Sans", Arial, sans-serif; overflow-wrap: anywhere; }
 #hs-text:not(:has(*)) { display: none; } /* A page of links only. */
-#hs-text > h2:first-child { margin-top: 0; }
+#hs-text > h2:first-child, #hs-text > :first-child > :is(h2, .mcj-perks):first-child { margin-top: 0; }
 #hs-text > h3 { margin: 26px 0 8px; font: 700 17px/1.35 Roboto, Arial, sans-serif; color: inherit; }
 #hs-text > p { margin: 0 0 14px; font: inherit; color: inherit; }
 #hs-text > :is(ul, ol), .hs-text-columns :is(ul, ol) { margin: 0 0 18px; padding: 0 0 0 22px; }

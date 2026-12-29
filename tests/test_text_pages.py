@@ -17,7 +17,7 @@ class TextPagesTest(unittest.TestCase):
     def test_styles_are_scoped(self):
         css = re.sub(r"/\*.*?\*/", "", (MODULE / "text-pages.css").read_text(encoding="utf-8"), flags=re.S)
         for selector in re.findall(r"([^{}]+)\{", css):
-            self.assertRegex(selector, r"#hs-text|\.hs-text-", f"Unscoped rule: {selector.strip()}")
+            self.assertRegex(selector, r"^\s*@media |#hs-text|\.hs-text-", f"Unscoped rule: {selector.strip()}")
 
     def test_loader_waits_for_its_folder(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-text-pages.php").read_text(encoding="utf-8")

@@ -3,6 +3,7 @@
 define( 'ABSPATH', '/' );
 function add_filter( $hook, $cb, $prio = 10, $args = 1 ) { $GLOBALS['hooks'][ $hook ][ $prio ] = $cb; }
 function add_action( $hook, $cb, $prio = 10, $args = 1 ) { add_filter( $hook, $cb, $prio, $args ); }
+function remove_filter( $hook, $cb, $prio = 10 ) { unset( $GLOBALS['hooks'][ $hook ][ $prio ] ); }
 function has_action( $hook ) { return $GLOBALS['masthead'] ?? true; }
 function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES, 'UTF-8', false ); }
 function esc_attr( $v ) { return esc_html( $v ); }
@@ -75,6 +76,10 @@ $GLOBALS['settings'] = array( 'td_sidebar_position' => 'no_sidebar' );
 check( str_ends_with( $template( 'jobs' ), '/hs-text-pages/template.php' ) && ! HS_Text_Pages::has_sidebar(), 'A service page follows its own setting' );
 check( '[hs_jobs]' === HS_Text_Pages::content( '[hs_jobs]' ), 'Stored content is not touched' );
 check( str_ends_with( $template( 'contacts' ), '/hs-text-pages/template.php' ) && HS_Text_Pages::has_sidebar(), 'An archive page keeps the reading width' );
+$GLOBALS['settings'] = array( 'td_sidebar' => 'cs', 'td_page_layout' => 'x' );
+check( array( 'page-pagebuilder-title.php' ) === HS_Text_Pages::theme_settings( null, 7, '_wp_page_template' ), 'The logo is not a second H1' );
+check( array( array( 'td_page_layout' => 'x' ) ) === HS_Text_Pages::theme_settings( null, 7, 'td_page' ) && isset( $GLOBALS['hooks']['get_post_metadata'][10] ), 'The page takes the common sidebar' );
+check( null === HS_Text_Pages::theme_settings( null, 8, 'td_page' ) && null === HS_Text_Pages::theme_settings( null, 7, '_thumbnail_id' ), 'Other posts and settings are left alone' );
 check( '<p>Форма вопросов по турниру закрыта.</p>' === HS_Text_Pages::content( '<iframe src="https://example.org/form"></iframe>' ), 'A dead form gives way to a sentence' );
 $template( 'rejting-top-kolod-hearthstone' );
 check( ! HS_Text_Pages::has_sidebar(), 'The wide table takes the whole width' );

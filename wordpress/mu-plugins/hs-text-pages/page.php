@@ -60,7 +60,29 @@ final class HS_Text_Pages {
 		add_filter( 'the_content', array( self::class, 'content' ), 1 );
 		// After the walkthrough titles of the class archives (35).
 		add_filter( 'the_content', array( self::class, 'titles' ), 40 );
+		add_filter( 'get_post_metadata', array( self::class, 'theme_settings' ), 10, 3 );
 		return __DIR__ . '/template.php';
+	}
+
+	/**
+	 * Theme settings that no longer fit the page: the logo is an H1 on a page of latest posts, and an old page names a sidebar that is empty now.
+	 *
+	 * @param mixed  $value Value from an earlier filter, null for the stored one.
+	 * @param int    $id    Post.
+	 * @param string $key   Meta key.
+	 * @return mixed
+	 */
+	public static function theme_settings( $value, $id, $key ) {
+		if ( ! in_array( $key, array( '_wp_page_template', 'td_page' ), true ) || get_queried_object_id() !== (int) $id ) {
+			return $value;
+		}
+		if ( '_wp_page_template' === $key ) {
+			return array( 'page-pagebuilder-title.php' );
+		}
+		remove_filter( 'get_post_metadata', array( self::class, 'theme_settings' ), 10 );
+		$settings = get_post_meta( $id, $key, true );
+		add_filter( 'get_post_metadata', array( self::class, 'theme_settings' ), 10, 3 );
+		return array( is_array( $settings ) ? array_diff_key( $settings, array( 'td_sidebar' => true ) ) : $settings );
 	}
 
 	/** Section styles, the common titles and links, and the few rules of the text itself. */
