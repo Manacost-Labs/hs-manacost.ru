@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Rebuilds the colour icon block in site-header.css from ops/site-header/icons/*.svg.
 
-The colour icons are our own drawings: flat objects on a 32x32 box, a light face, a main colour and a shade, readable
-at 22-32px on the dark grey header. The stylesheet carries them as background pictures, so the page has no icon markup.
+The colour icons are our own drawings on a 32x32 box. Each object is lit from the top left: a light side, a main colour,
+a shade and an outline in the dark tone of the same material, so it stays readable at 22-32px on the dark grey header. The stylesheet carries them as background pictures, so the page has no icon markup.
 
 Usage:
     python3 ops/site-header/build-color-icons.py          # write the block

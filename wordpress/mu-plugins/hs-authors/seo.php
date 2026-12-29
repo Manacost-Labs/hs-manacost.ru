@@ -83,7 +83,7 @@ final class HS_Authors_Seo {
 				'name'     => $author['name'],
 				'url'      => $author['url'],
 				'image'    => $author['photo'],
-				'jobTitle' => $author['title'],
+				'jobTitle' => $author['title'] ?? '',
 				'sameAs'   => array_values( $author['links'] ?? array() ),
 			);
 			$items[] = array(

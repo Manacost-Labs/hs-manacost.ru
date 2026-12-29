@@ -79,18 +79,41 @@ $own = $staff[ get_userdata( $editor )->display_name ] ?? null;
 authors_check( is_array( $own ) && 1 === $own['total'] && $ids['own'] === $own['post']['id'], 'Password and draft articles stay out' );
 authors_check( isset( $staff['Только чужие гайды'] ) && 1 === $staff['Только чужие гайды']['total'], 'An editor is credited only with articles without an author tag' );
 
-// Every change that matters drops the numbers.
+// The first request after a change may come to the mirror: the shared cache still keeps the primary addresses.
+$mirror = static fn( $url ) => str_replace( home_url(), 'https://hs-manacost.com', $url );
+$hooks  = array( 'post_link', 'term_link', 'author_link', 'wp_get_attachment_url' );
+delete_transient( HS_Authors_Data::TRANSIENT );
+foreach ( $hooks as $hook ) {
+	add_filter( $hook, $mirror );
+}
+$cached = wp_json_encode( HS_Authors_Data::get(), JSON_UNESCAPED_SLASHES );
+foreach ( $hooks as $hook ) {
+	remove_filter( $hook, $mirror );
+}
+authors_check( ! str_contains( $cached, 'hs-manacost.com' ) && str_contains( $cached, 'https://hs-manacost.ru/' ), 'The shared cache keeps no mirror addresses' );
+
+// Every change that matters drops the numbers and the page.
+$GLOBALS['authors_purged'] = array();
+if ( ! function_exists( 'rocket_clean_files' ) ) {
+	function rocket_clean_files( $urls ) {
+		$GLOBALS['authors_purged'] = array_merge( $GLOBALS['authors_purged'], (array) $urls );
+	}
+}
+$gone = authors_post( 'Статья, которую удалят', $editor, array(), 6 );
 foreach ( array(
 	'publish'  => static fn() => wp_update_post( array( 'ID' => $ids['own'], 'post_title' => 'Статья редактора, новая' ) ),
 	'tags'     => static fn() => wp_set_post_terms( $ids['own'], array( 'Обычная метка', 'Ещё одна' ), 'post_tag' ),
 	'card'     => static fn() => update_term_meta( $tags['three'], HS_Authors_Profile::META, array( 'enabled' => true, 'title' => 'Третий гость', 'art' => 'class-priest' ) ),
 	'tag name' => static fn() => wp_update_term( $tags['three'], 'post_tag', array( 'name' => 'Гость Третий' ) ),
 	'profile'  => static fn() => update_user_meta( $editor, HS_Author_Profile_Store::META_DISPLAY_NAME, 'Редактор <i>Тест</i>' ),
+	'delete'   => static fn() => wp_delete_post( $gone, true ),
 ) as $label => $change ) {
 	HS_Authors_Data::get();
 	authors_check( is_array( get_transient( HS_Authors_Data::TRANSIENT ) ), 'Numbers are cached before: ' . $label );
+	$GLOBALS['authors_purged'] = array();
 	$change();
 	authors_check( false === get_transient( HS_Authors_Data::TRANSIENT ), 'Numbers are dropped after: ' . $label );
+	authors_check( in_array( home_url( '/avtory/' ), $GLOBALS['authors_purged'], true ), 'The page is refreshed after: ' . $label );
 }
 HS_Authors_Data::get();
 wp_update_post( array( 'ID' => $ids['draft'], 'post_title' => 'Черновик редактора 2' ) );

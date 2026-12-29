@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @phpstan-type AuthorPost array{id: int, title: string, url: string, image: string, time: int}
  * @phpstan-type Guest array{name: string, url: string, total: int, photo: string, title: string, bio: string, art: string, links: array<string, string>, post: AuthorPost}
- * @phpstan-type Staff array{name: string, url: string, total: int, photo: string, title: string, post: AuthorPost}
+ * @phpstan-type Staff array{name: string, url: string, total: int, photo: string, post: AuthorPost}
  * @phpstan-type AuthorsView array{guests: list<Guest>, staff: list<Staff>}
  */
 final class HS_Authors_Data {
@@ -21,9 +21,18 @@ final class HS_Authors_Data {
 	public const TRANSIENT = 'hs_authors_v1';
 	private const TTL      = 12 * HOUR_IN_SECONDS;
 
+	/**
+	 * A purge waits for the end of the admin request: one is enough for a form with many fields.
+	 *
+	 * @var bool
+	 */
+	private static bool $purge_waits = false;
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_action( 'transition_post_status', array( self::class, 'on_post' ), 10, 3 );
+		// Deleting past the trash changes no status.
+		add_action( 'deleted_post', array( self::class, 'on_deleted' ), 10, 2 );
 		add_action( 'set_object_terms', array( self::class, 'on_tags' ), 10, 6 );
 		foreach ( array( 'edited_post_tag', 'delete_post_tag', 'profile_update', 'deleted_user' ) as $hook ) {
 			add_action( $hook, array( self::class, 'forget' ), 10, 0 );
@@ -45,6 +54,17 @@ final class HS_Authors_Data {
 		if ( $post instanceof WP_Post && 'post' === $post->post_type && in_array( 'publish', array( $new_status, $old_status ), true ) ) {
 			self::forget();
 		}
+	}
+
+	/**
+	 * An article is gone for good.
+	 *
+	 * @param mixed $post_id Post.
+	 * @param mixed $post    Its last state.
+	 */
+	public static function on_deleted( $post_id, $post ): void {
+		unset( $post_id );
+		self::on_post( '', $post instanceof WP_Post ? $post->post_status : '', $post );
 	}
 
 	/**
@@ -81,10 +101,19 @@ final class HS_Authors_Data {
 	/** Drop the numbers now and the cached page once the editor has got an answer. */
 	public static function forget(): void {
 		delete_transient( self::TRANSIENT );
-		$purge = array( HS_Authors_Page::class, 'purge' );
-		if ( ! class_exists( 'HS_Editor_Cloudflare_Deferred_Purge' ) || ! HS_Editor_Cloudflare_Deferred_Purge::defer_callable( $purge ) ) {
-			HS_Authors_Page::purge();
+		if ( self::$purge_waits ) {
+			return;
 		}
+		self::$purge_waits = class_exists( 'HS_Editor_Cloudflare_Deferred_Purge' ) && HS_Editor_Cloudflare_Deferred_Purge::defer_callable( array( self::class, 'purge' ) );
+		if ( ! self::$purge_waits ) {
+			self::purge();
+		}
+	}
+
+	/** Refresh the page; a later change in a long request asks again. */
+	public static function purge(): void {
+		self::$purge_waits = false;
+		HS_Authors_Page::purge();
 	}
 
 	/**
@@ -108,6 +137,15 @@ final class HS_Authors_Data {
 			'guests' => self::guests( $tags ),
 			'staff'  => self::staff( array_map( static fn( WP_Term $tag ): int => $tag->term_id, $tags ) ),
 		);
+		// The mirror shares the cache but gives its own addresses: it rewrites the primary ones on output.
+		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
+			array_walk_recursive(
+				$view,
+				static function ( &$value, $key ): void {
+					$value = in_array( $key, array( 'url', 'photo', 'image' ), true ) ? Manacost_Domain_Mirror::primary_url( $value ) : $value;
+				}
+			);
+		}
 		set_transient( self::TRANSIENT, $view, self::TTL );
 		return $view;
 	}
@@ -197,7 +235,6 @@ final class HS_Authors_Data {
 				'total' => $total,
 				// Only an uploaded photo: a Gravatar address would send readers to another service.
 				'photo' => $profile['avatar_id'] ? (string) wp_get_attachment_image_url( $profile['avatar_id'], 'thumbnail' ) : '',
-				'title' => $profile['title'],
 				'post'  => self::article( $posts[0] ),
 			);
 		}
