@@ -106,8 +106,16 @@ final class HS_Archetypes_Sync {
 			$cursor   = get_transient( 'hs_archetypes_next_slice' );
 			$resume   = is_int( $cursor ) || is_numeric( $cursor );
 			$changed  = ( $lists || $resume ) && self::import_lists( $snapshot, $stats, $started, $resume ? (int) $cursor : null );
-			$before   = $snapshot['details'] ?? array();
-			$purge    = self::import_details( $snapshot, $stats, $started );
+			if ( $lists ) {
+				$latest = self::report_watermark();
+				if ( $latest > ( $snapshot['reports_since'] ?? 0 ) ) {
+					$snapshot['reports_since'] = $latest;
+					$snapshot['reports_seen']  = time();
+					$changed                   = true;
+				}
+			}
+			$before = $snapshot['details'] ?? array();
+			$purge  = self::import_details( $snapshot, $stats, $started );
 			// Every attempted detail records its time, imported or not.
 			$changed = $changed || ( $snapshot['details'] ?? array() ) !== $before;
 			$left    = self::import_cards( $snapshot, $stats, $started );
@@ -641,7 +649,7 @@ final class HS_Archetypes_Sync {
 		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
 			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
 				$checked = (int) ( $snapshot['details'][ $format . ':' . $slug ] ?? 0 );
-				if ( time() - $checked < self::DETAIL_TTL ) {
+				if ( time() - $checked < self::DETAIL_TTL && $checked >= ( $snapshot['reports_seen'] ?? 0 ) ) {
 					continue;
 				}
 				// Never imported first, then the most played.
@@ -721,6 +729,82 @@ final class HS_Archetypes_Sync {
 		return true;
 	}
 
+	/** Import time from the public index, including manually supplied inactive slices. */
+	private static function report_watermark(): int {
+		$result = Manacost_Koloda_API::get( '/v1/hsguru/mulligan/coverage', array(), self::KEEP );
+		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
+			return 0;
+		}
+		$latest = 0;
+		foreach ( (array) ( $result['data']['data']['coverage'] ?? array() ) as $row ) {
+			$latest = max( $latest, HS_Archetypes_Data::report_time( $row, 'newest_success_at' ) );
+		}
+		return min( time(), $latest );
+	}
+
+	/**
+	 * Refresh the newest dated snapshot for each rank and starting position.
+	 *
+	 * @param array<mixed> $stored Last successful samples, independent of matchup dates.
+	 * @param array<mixed> $item Catalogue entry.
+	 * @param string       $format Catalogue format or Tavern Brawl.
+	 * @param string       $name Exact provider archetype.
+	 */
+	private static function import_reports( array &$stored, array $item, string $format, string $name ): bool {
+		$query = array(
+			'format'    => $format,
+			'archetype' => rawurlencode( $name ),
+		);
+		$index = Manacost_Koloda_API::get( '/v1/hsguru/mulligan/slices', $query, self::KEEP );
+		if ( is_wp_error( $index ) || ! empty( $index['stale'] ) ) {
+			return false;
+		}
+		$selected = array();
+		foreach ( (array) ( $index['data']['data'] ?? array() ) as $slice ) {
+			$time = HS_Archetypes_Data::report_time( $slice, 'last_success_at' );
+			if ( ! is_array( $slice ) || $time < time() - 14 * DAY_IN_SECONDS || ! self::matches_report( $slice, $format, $name ) ) {
+				continue;
+			}
+			$key = $format . ':' . $slice['rank'] . ':' . $slice['coin'];
+			if ( $time > ( $selected[ $key ][0] ?? 0 ) ) {
+				$selected[ $key ] = array( $time, $slice );
+			}
+		}
+		$changed = false;
+		foreach ( $selected as $key => list( , $slice ) ) {
+			if ( ( $stored[ $key ]['id'] ?? null ) === $slice['latest_snapshot_id'] ) {
+				continue;
+			}
+			$params = $query + array_intersect_key( $slice, array_flip( array( 'rank', 'period', 'coin' ) ) );
+			$result = Manacost_Koloda_API::get( '/v1/hsguru/mulligan', $params, self::KEEP );
+			if ( is_wp_error( $result ) || ! empty( $result['stale'] ) || ! is_array( $result['data'] ?? null ) ) {
+				continue;
+			}
+			$report = HS_Archetypes_Data::report( $result['data'], $slice, $item['decks'] ?? array() );
+			if ( $report && $report['updated'] >= ( $stored[ $key ]['updated'] ?? 0 ) ) {
+				$stored[ $key ] = $report;
+				$changed        = true;
+			}
+		}
+		return $changed;
+	}
+
+	/**
+	 * Limit remote queries to supported ranks and player positions.
+	 *
+	 * @param array<mixed> $slice Index row.
+	 * @param string       $format Requested format.
+	 * @param string       $name Requested archetype.
+	 */
+	private static function matches_report( array $slice, string $format, string $name ): bool {
+		return ( $slice['format'] ?? null ) === $format && ( $slice['archetype'] ?? null ) === $name
+			&& 'any' === ( $slice['opponent_class'] ?? null )
+			&& is_int( $slice['latest_snapshot_id'] ?? null ) && $slice['latest_snapshot_id'] > 0
+			&& in_array( $slice['rank'] ?? null, array( 'all', 'diamond_to_legend' ), true )
+			&& in_array( $slice['coin'] ?? null, array( 'any_player', 'going_first', 'on_coin' ), true )
+			&& is_string( $slice['period'] ?? null ) && preg_match( '/^[a-z0-9_.]{1,60}$/D', $slice['period'] );
+	}
+
 	/**
 	 * Import the history and analysis of one archetype. A failed part keeps its stored copy.
 	 *
@@ -754,6 +838,9 @@ final class HS_Archetypes_Sync {
 				$ok                = true;
 			}
 		}
+		$ok    = self::import_reports( $stored['mulligans'], $item, $format, $item['en'] ) || $ok;
+		$brawl = 'standard' === $format ? 'STD ' . $item['en'] : $item['en'];
+		$ok    = self::import_reports( $stored['mulligans'], $item, 'brawl', $brawl ) || $ok;
 		if ( $ok && ( $stored !== $before || ! $stored['fetched'] ) ) {
 			if ( $stored !== $before ) {
 				$item['modified'] = time();
