@@ -24,48 +24,10 @@ CSS = ROOT / "wordpress/mu-plugins/hs-manacost-site-header/site-header.css"
 FONT = Path("/opt/ai-agent-resources/repos/material-design-icons/variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf")
 START, END = "/* icons:start", "/* icons:end */"
 
-# Header icon name -> Material Symbols name. Names on the left are the ones tree.php and class-render.php use.
+# Header icon name -> Material Symbols name: the controls of the header. Pages and sections have colour icons instead
+# (build-color-icons.py).
 ICONS = {
     "home": "home",
-    "news": "newspaper",
-    "feed": "feed",
-    "crown": "crown",
-    "route": "route",
-    "book": "menu_book",
-    "video": "smart_display",
-    "cards": "playing_cards",
-    "chart": "leaderboard",
-    "report": "article",
-    "radar": "radar",
-    "trend": "trending_up",
-    "category": "category",
-    "compare": "compare_arrows",
-    "build": "build",
-    "layers": "layers",
-    "calendar": "calendar_month",
-    "strategy": "strategy",
-    "library": "library_books",
-    "hero": "shield_person",
-    "school": "school",
-    "medal": "military_tech",
-    "rated": "cards_star",
-    "groups": "groups",
-    "deck": "style",
-    "map": "map",
-    "history": "history",
-    "patch": "difference",
-    "mug": "sports_bar",
-    "sprout": "psychiatry",
-    "grid": "grid_view",
-    "hourglass": "hourglass",
-    "dice": "casino",
-    "ban": "block",
-    "sword": "swords",
-    "team": "group",
-    "star": "star",
-    "shield": "shield",
-    "infinity": "all_inclusive",
-    "pen": "edit",
     "user": "person",
     "search": "search",
     "chevron": "expand_more",
@@ -74,8 +36,6 @@ ICONS = {
     "arrow": "arrow_forward",
     "moon": "dark_mode",
     "sun": "light_mode",
-    "send": "send",
-    "trophy": "trophy",
 }
 # Regular weight at the 20px optical size: the header shows its icons at 18-22px.
 AXES = {"FILL": 0, "GRAD": 0, "opsz": 20, "wght": 400}

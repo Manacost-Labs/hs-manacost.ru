@@ -2,6 +2,7 @@
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -28,6 +29,10 @@ class SiteHeaderTest(unittest.TestCase):
             for part in selector.split(","):
                 part = part.strip()
                 self.assertTrue((part + " ").startswith(SCOPES) or part == ".hs-hdr", f"Unscoped rule: {part}")
+
+    def test_colour_icons_match_their_drawings(self):
+        result = subprocess.run([sys.executable, "ops/site-header/build-color-icons.py", "--check"], cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_braces_balance(self):
         self.assertEqual(CSS.count("{"), CSS.count("}"))

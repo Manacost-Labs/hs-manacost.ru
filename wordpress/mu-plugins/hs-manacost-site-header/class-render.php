@@ -17,8 +17,11 @@ final class HS_Manacost_Site_Header_Render {
 	/** Picture sizes of classes/ (ops/site-header/build-class-art.py). */
 	private const HERO_SIZE = array( 288, 144 );
 
-	/** Header icons (site-header.css draws each as a mask; ops/site-header/build-icons.py builds them). */
-	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'report', 'radar', 'trend', 'category', 'compare', 'build', 'layers', 'calendar', 'strategy', 'library', 'hero', 'school', 'medal', 'rated', 'groups', 'deck', 'map', 'history', 'patch', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send', 'trophy' );
+	/** Controls: one-colour outlines, drawn as masks in the text colour (ops/site-header/build-icons.py). */
+	public const LINE_ICONS = array( 'home', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun' );
+
+	/** Pages and sections: colour pictures (ops/site-header/build-color-icons.py). */
+	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'category', 'compare', 'crown', 'deck', 'dice', 'feed', 'grid', 'groups', 'hero', 'house', 'infinity', 'library', 'map', 'medal', 'mug', 'news', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'shield', 'sprout', 'star', 'sword', 'trend', 'trophy', 'video' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;
@@ -133,7 +136,7 @@ final class HS_Manacost_Site_Header_Render {
 		$label  = (string) ( $section['label'] ?? '' );
 		$groups = self::groups( $section, 'desktop' );
 		$html   = '<li class="hs-hdr__section' . ( $groups ? '' : ' hs-hdr__section--link' ) . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
-			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
 		if ( ! $groups ) {
 			return $html . '</li>';
 		}
@@ -348,9 +351,9 @@ final class HS_Manacost_Site_Header_Render {
 		return $html . '</ul>' . self::home_switch() . '</div>';
 	}
 
-	/** «Главная: Новая | Старая» while the hs-new-home module offers both. */
+	/** «Главная: Новая | Старая» while the hs-new-home module offers both. The module names its picture `home`. */
 	private static function home_switch(): string {
-		return class_exists( 'HS_New_Home_Switch' ) ? HS_New_Home_Switch::links( static fn( string $name ): string => self::icon( $name ) ) : '';
+		return class_exists( 'HS_New_Home_Switch' ) ? HS_New_Home_Switch::links( static fn( string $name ): string => self::icon( 'home' === $name ? 'house' : $name ) ) : '';
 	}
 
 	/**
@@ -472,15 +475,16 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Header icon (a mask in site-header.css) or a class crest (cls-*, hs-manacost-nav-menu/shared.css); an unknown
-	 * name draws nothing.
+	 * Header icon (site-header.css: an outline or a colour picture) or a class crest (cls-*,
+	 * hs-manacost-nav-menu/shared.css); an unknown name draws nothing.
 	 *
 	 * @param string $name    Icon name.
 	 * @param string $classes Extra classes.
 	 */
 	private static function icon( string $name, string $classes = '' ): string {
-		if ( in_array( $name, self::ICONS, true ) ) {
-			return '<span class="hs-hdr__i hs-hdr__i--' . $name . ( '' !== $classes ? ' ' . esc_attr( $classes ) : '' ) . '" aria-hidden="true"></span>';
+		$picture = in_array( $name, self::ICONS, true );
+		if ( $picture || in_array( $name, self::LINE_ICONS, true ) ) {
+			return '<span class="hs-hdr__i ' . ( $picture ? 'hs-hdr__i-color ' : '' ) . 'hs-hdr__i--' . $name . ( '' !== $classes ? ' ' . esc_attr( $classes ) : '' ) . '" aria-hidden="true"></span>';
 		}
 		$crests = class_exists( 'HS_Manacost_Nav_Menu' ) ? HS_Manacost_Nav_Menu::ICONS : array();
 		return str_starts_with( $name, 'cls-' ) && in_array( $name, $crests, true ) ? '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $name ) . '" aria-hidden="true"></span>' : '';
@@ -512,7 +516,7 @@ final class HS_Manacost_Site_Header_Render {
 		}
 		$text = '' === $label ? '' : '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>';
 		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) get_permalink( $page ) ) . '"' . ( '' === $label ? ' aria-label="Личный кабинет"' : '' ) . '>'
-			. self::icon( 'user' ) . $text . '</a>';
+			. self::icon( '' === $label ? 'user' : 'reader' ) . $text . '</a>';
 	}
 
 	/**
@@ -525,7 +529,7 @@ final class HS_Manacost_Site_Header_Render {
 		if ( empty( $telegram['url'] ) ) {
 			return '';
 		}
-		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::icon( 'send' )
+		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::icon( 'plane' )
 			. '<span class="hs-hdr__text">' . esc_html( (string) ( $telegram['label'] ?? 'Telegram' ) ) . '</span></a>';
 	}
 

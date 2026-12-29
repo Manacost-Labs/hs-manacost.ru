@@ -131,7 +131,12 @@ foreach ( array( 'death-knight', 'oxotnik-na-demonov', 'druid', 'oxotnik', 'mag'
 // separate button that controls it. The phone panel starts with the same button.
 $lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1][@class="hs-hdr__lead"]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
 check( 1 === $lead->length && 'Лента колод' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Лента колод» with a trophy is the first button of the bar' );
-check( 1 === $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"hs-hdr__i")]' )->length, 'Only the trophy stands in front of a section name' );
+$pictures = array();
+foreach ( $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"hs-hdr__i-color")]' ) as $picture ) {
+	preg_match( '/hs-hdr__i--([a-z]+)/', $picture->getAttribute( 'class' ), $m );
+	$pictures[] = $m[1];
+}
+check( array( 'trophy', 'cards', 'trend', 'shield', 'sword', 'book', 'news' ) === $pictures, 'Every name of the bar has its own picture: ' . implode( ', ', $pictures ) );
 $feed = $xp->query( '//*[@id="hs-hdr-panel"]/*[@data-hs-level="root"]/ul/li[1]/a' );
 check( 1 === $feed->length && 'Лента колод' === trim( $feed->item( 0 )->textContent ) && 'https://hs-manacost.ru/hearthstone-top-decks/' === $feed->item( 0 )->getAttribute( 'href' ), 'The phone panel starts with «Лента колод»' );
 check( 1 === $xp->query( '//*[@id="hs-hdr-panel"]//a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' )->length, 'The phone panel names the feed once' );
@@ -308,13 +313,14 @@ check( 1 === $xp->query( '//a[@href="https://t.me/manacost_ru"]' )->length && 1 
 check( 0 === $xp->query( '//ul[@class="hs-hdr__secondary"]//*[contains(@class,"hs-hdr__i")]' )->length, 'The second row is plain words' );
 check( ! str_contains( $html, 'Трекер' ), 'No tracker button before its release' );
 
-// Icons: one mask class per name, each with a rule in the stylesheet; no inline SVG in the page.
+// Icons: one class per name, each with a rule in the stylesheet; no inline SVG in the page. Controls are outlines,
+// pages and sections are colour pictures.
 $css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-header/site-header.css' );
 check( 0 === $xp->query( '//*[local-name()="svg"]' )->length, 'No inline SVG in the header' );
 foreach ( $xp->query( '//*[contains(concat(" ", @class, " "), " hs-hdr__i ")]' ) as $icon ) {
-	check( 1 === preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $m ) && in_array( $m[1], HS_Manacost_Site_Header_Render::ICONS, true ) && 'true' === $icon->getAttribute( 'aria-hidden' ), 'Known, hidden icon: ' . $icon->getAttribute( 'class' ) );
+	check( 1 === preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $m ) && in_array( $m[1], str_contains( $icon->getAttribute( 'class' ), 'hs-hdr__i-color' ) ? HS_Manacost_Site_Header_Render::ICONS : HS_Manacost_Site_Header_Render::LINE_ICONS, true ) && 'true' === $icon->getAttribute( 'aria-hidden' ), 'Known, hidden icon: ' . $icon->getAttribute( 'class' ) );
 }
-foreach ( HS_Manacost_Site_Header_Render::ICONS as $name ) {
+foreach ( array_merge( HS_Manacost_Site_Header_Render::LINE_ICONS, HS_Manacost_Site_Header_Render::ICONS ) as $name ) {
 	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
 }
 
@@ -394,7 +400,7 @@ $both = new DOMDocument();
 $both->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
 $bx   = new DOMXPath( $both );
 foreach ( array( '//div[contains(@class,"hs-hdr__row2")]/div[@class="hs-hdr__switch"][not(following-sibling::*)]', '//div[@data-hs-level="root"]/div[@class="hs-hdr__switch"][following-sibling::div[@class="hs-hdr__pfoot"]]' ) as $place ) {
-	check( 1 === $bx->query( $place . '//*[contains(@class,"hs-hdr__i--home")]' )->length, 'The home page switch stands in ' . $place );
+	check( 1 === $bx->query( $place . '//*[contains(@class,"hs-hdr__i--house")]' )->length, 'The home page switch stands in ' . $place );
 }
 
 echo "PASS\n";

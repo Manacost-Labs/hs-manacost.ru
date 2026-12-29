@@ -125,7 +125,7 @@ final class HS_About_Render {
 			}
 			$html .= '</ul>';
 		}
-		return $html . '<p class="hsab-note">Хотите писать гайды или новости вместе с нами? ' . self::link( '/jobs/', 'Открытые вакансии', '' ) . '.</p>';
+		return $html . '<p class="hsab-note">' . self::link( '/avtory/', 'Все авторы и их каналы', '' ) . '</p><p class="hsab-note">Хотите писать гайды или новости вместе с нами? ' . self::link( '/jobs/', 'Открытые вакансии', '' ) . '.</p>';
 	}
 
 	/** Short history taken from the previous version of the page. */

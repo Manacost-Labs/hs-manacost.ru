@@ -88,10 +88,39 @@ check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')
 check(await openOnes(page) === '', 'All dropdowns start closed');
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures while closed');
 check(await page.locator('#hs-hdr svg').count() === 0, 'No inline SVG in the header');
-check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__caret .hs-hdr__i, #hs-hdr .hs-hdr__tools .hs-hdr__i').evaluateAll(icons => icons.length > 4 && icons.every(i => {
+check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__caret .hs-hdr__i, #hs-hdr .hs-hdr__tools .hs-hdr__tool .hs-hdr__i').evaluateAll(icons => icons.length > 4 && icons.every(i => {
 	const s = getComputedStyle(i);
 	return (s.maskImage || s.webkitMaskImage || '').startsWith('url("data:image/svg+xml') && i.offsetWidth >= 18;
-})), 'Bar icons are drawn as masks');
+})), 'Bar controls are drawn as masks');
+
+// The bar: under a mouse a colour picture stands before every name and the arrow waits for keyboard focus; touch screens
+// and the narrow bar keep the arrows, with the trophy alone. Nothing overlaps at any width.
+for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200, false], [1440, false], [1366, true]]) {
+	const barContext = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
+	const barPage = await barContext.newPage();
+	await barPage.route('**/*.{png,jpg,jpeg}', route => route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' }));
+	await barPage.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+	const bar = await barPage.evaluate(() => {
+		const parts = [...document.querySelectorAll('.hs-hdr__home, .hs-hdr__sections > li, .hs-hdr__tools > *')].map(el => el.getBoundingClientRect());
+		const box = document.querySelector('.hs-hdr__bar').getBoundingClientRect();
+		const pictures = [...document.querySelectorAll('.hs-hdr__sections .hs-hdr__i-color')].filter(el => el.offsetWidth);
+		const caret = document.querySelector('.hs-hdr__caret');
+		const before = getComputedStyle(caret).opacity;
+		return {
+			apart: parts.every((r, i) => i === 0 || r.left >= parts[i - 1].right - 0.5), inside: parts.every(r => r.left >= box.left && r.right <= box.right + 0.5),
+			pictures: pictures.length, drawn: pictures.every(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml') && el.offsetWidth >= 22), caret: before,
+		};
+	});
+	const full = width > 1140 && !touch;
+	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (full ? 7 : 1) && bar.caret === (full ? '0' : '1'), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
+	if (full) {
+		await barPage.locator('.hs-hdr__section .hs-hdr__label').first().focus();
+		await barPage.keyboard.press('Tab');
+		check(await barPage.evaluate(() => document.activeElement.matches('.hs-hdr__caret') && getComputedStyle(document.activeElement).opacity === '1'), `The arrow shows on keyboard focus at ${width}px`);
+	}
+	await barPage.screenshot({ path: `${shots}/bar-${width}${touch ? '-touch' : ''}.png`, clip: { x: 0, y: 0, width, height: 420 } });
+	await barContext.close();
+}
 
 await page.click('[data-hs-section="bg"] .hs-hdr__caret');
 check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
@@ -303,10 +332,10 @@ for (const scheme of ['light', 'dark']) {
 	check(await reaches(arena, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
-	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
+	// The dark pass of manacost-color-scheme leaves the header alone: its pictures stay as drawn, nothing is painted under them.
 	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__line .hs-hdr__i').evaluateAll(icons => icons.length > 3 && icons.every(icon => {
 		const style = getComputedStyle(icon);
-		return style.backgroundColor === style.color && !icon.style.backgroundColor;
+		return style.backgroundImage.startsWith('url("data:image/svg+xml') && style.backgroundColor === 'rgba(0, 0, 0, 0)' && !icon.style.backgroundColor;
 	})), `Arena link icons keep their own colour (${scheme})`);
 	await arena.mouse.move(5, 880);
 	await arena.waitForTimeout(300);
