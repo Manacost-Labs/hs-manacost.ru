@@ -215,6 +215,21 @@ http {{
         self.assertIn("Открыть страницу", self.body)
         self.assertEqual(self.journal(), {(REFUSED, "Browser"): {"door": [1, 0, 0]}})
 
+    def test_direct_linux_rank_walk_needs_one_click(self):
+        self.start(chrome="on")
+        agent = CHROME.replace("Windows NT 10.0; Win64; x64", "X11; Linux x86_64")
+        for path in ("/leaderboards/?region=eu&season=1&rank=2", "/meta/?sort=a&min=1&class=mage&period=day",
+                     "/meta/wild/?rank=1&class=mage&sort=a&min=2"):
+            self.assertEqual(self.hit(path, agent=agent), 403)
+            self.assertIn("Открыть страницу", self.body)
+            self.assertIn("no-store", self.answer.getheader("Cache-Control"))
+            self.assertEqual(self.hit(path, agent=agent, Sec_Fetch_Site="same-origin"), 200)
+            self.assertEqual(self.hit(path, agent=agent, Referer="https://www.google.com/"), 200)
+            self.assertEqual(self.hit(path, SEARCH, agent=agent), 200)
+            self.assertEqual(self.hit(path, agent=CHROME), 200)
+        for path in ("/meta/?class=mage", "/leaderboards/", "/article/?a=b&c=d&e=f", "/mca/event"):
+            self.assertEqual(self.hit(path, agent=agent), 200)
+
     def test_stale_chrome_asks_for_one_click(self):
         self.start(networks="off", headers="off", chrome="on")
         for path, headers in (("/", {}), ("/meta/", {"Referer": "https://www.google.com/"}), ("/article/?utm_source=vk", {"Sec_Fetch_Site": "none"}), ("/library/index.php", {})):
