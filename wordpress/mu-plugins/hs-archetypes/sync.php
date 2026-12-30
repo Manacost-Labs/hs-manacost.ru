@@ -57,7 +57,7 @@ final class HS_Archetypes_Sync {
 
 	/** Hourly entry point. */
 	public static function cron(): void {
-		self::run();
+		self::run( true, true );
 	}
 
 	/** Follow-up entry point: resume deferred slices, details and card names. */
@@ -69,9 +69,10 @@ final class HS_Archetypes_Sync {
 	 * One bounded import pass.
 	 *
 	 * @param bool $lists Whether to refresh the catalogue and slices too.
+	 * @param bool $morph Refresh the public dictionary on the hourly hook only.
 	 * @return Stats
 	 */
-	public static function run( bool $lists = true ): array {
+	public static function run( bool $lists = true, bool $morph = false ): array {
 		$stats = array(
 			'updated'   => 0,
 			'unchanged' => 0,
@@ -139,6 +140,12 @@ final class HS_Archetypes_Sync {
 			if ( array() !== $assets['paths'] ) {
 				HS_Archetypes_Data::mark_updated( $assets['paths'] );
 				$purge = array_merge( $purge, $assets['paths'] );
+			}
+			if ( $morph && class_exists( HS_Archetypes_Morph::class ) && is_readable( __DIR__ . '/morph-sync.php' ) ) {
+				require_once __DIR__ . '/morph-sync.php';
+				if ( HS_Archetypes_Morph_Sync::refresh() ) {
+					$purge = array_merge( $purge, HS_Archetypes_Page::paths(), array( '/', '/meta/', '/meta/wild/', '/matchups/', '/matchups/wild/', '/vs-radar/', '/leaderboards/', '/streamers/', '/fun-decks/' ) );
+				}
 			}
 			if ( $purge ) {
 				$purge[] = HS_Archetypes_Seo::SITEMAP_PATH;

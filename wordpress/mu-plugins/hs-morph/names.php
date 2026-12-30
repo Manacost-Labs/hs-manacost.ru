@@ -190,7 +190,9 @@ final class HS_Morph_Names {
 	 * @param string $fallback Russian name of Morph.
 	 */
 	public static function label( string $format, string $name, string $fallback = '' ): string {
-		$labels = array( (string) ( self::item( $format, $name )['name'] ?? '' ) );
+		// Public Morph labels may be shared by unrelated terms. Preserve the catalogue identity.
+		$item   = self::item( $format, $name );
+		$labels = array( (string) ( $item['alias'] ?? $item['name'] ?? '' ) );
 		$known  = class_exists( 'HS_Archetypes_Labels' ) ? HS_Archetypes_Labels::by_slug() : array();
 		foreach ( self::spellings( $name ) as $english ) {
 			$title    = $known ? ( $known[ HS_Archetypes_Values::slug( $english ) ] ?? '' ) : '';

@@ -295,6 +295,14 @@ final class HS_Archetypes_Labels {
 		foreach ( $missing as $english => $label ) {
 			$names[ $english ] = $label[0];
 		}
+		if ( class_exists( HS_Archetypes_Morph::class ) ) {
+			foreach ( $names as $original => $name ) {
+				$label = HS_Archetypes_Morph::label( HS_Archetypes_Values::slug( (string) $original ) );
+				if ( '' !== $label ) {
+					$names[ $original ] = $label;
+				}
+			}
+		}
 		return $names;
 	}
 }

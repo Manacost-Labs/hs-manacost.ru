@@ -177,7 +177,7 @@ try {
         foreach ($paladins as $slug => $paladin) {
             update_post_meta($paladin_id, Unified_HS_Archetype_Translations::SOURCE_META, $paladin['en']);
             $rendered = $card_render->invoke($card_manager, $paladin_id);
-            $expected = $slug === 'archmage-paladin' ? 'Паладин с Пленным верховным магом' : 'Чистый Паладин';
+            $expected = 'Чистый Паладин';
             hs_integration_assert(
                 str_contains($rendered, '/archetypes/' . $slug . '/"')
                     && str_contains($rendered, 'deck-archetype-link-meta">' . $expected . '</span>'),

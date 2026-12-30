@@ -167,9 +167,14 @@ function wp_get_image_editor($path) {
     $GLOBALS['tried_on_disk'] = ($GLOBALS['tried_on_disk'] ?? true) && isset($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][explode('-', basename($path))[0]]['tried']);
     return basename($path) === ($GLOBALS['broken_art'] ?? '') ? new WP_Error('invalid_image') : new Fixture_Image_Editor();
 }
-function wp_safe_remote_get($url, $args = []) { $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
-function wp_remote_retrieve_body($response) { return ''; }
-function wp_remote_retrieve_response_code($response) { return 0; }
+function wp_safe_remote_get($url, $args = []) { if (isset($GLOBALS['github']) && str_contains($url, 'github')) {
+        $GLOBALS['fetches'][] = $url;
+        check($args['redirection'] === 0 && $args['timeout'] <= 4 && $args['limit_response_size'] <= 262145, 'Bounded dictionary download');
+        return $GLOBALS['github'][$url] ?? new WP_Error('missing');
+    }
+    $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
+function wp_remote_retrieve_body($response) { return is_array($response) ? $response['body'] : ''; }
+function wp_remote_retrieve_response_code($response) { return is_array($response) ? $response['code'] : 0; }
 // The site card tooltip dictionary, keyed by dbf and card id, as hs-smart-tooltip serves it.
 function hs_smart_tooltip_get_dictionary($refresh = false) {
     $entry = ['img' => 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/EX1_169.png', 'rarity' => 'free', 'name' => 'Озарение'];
@@ -676,7 +681,7 @@ $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $tile_before;
 $page = page('/archetypes/c-thun-druid/');
 check(str_contains($page, '<picture id="hs-archetypes-art"'), 'Only the signature gets a cropped masthead frame');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
-check(1 === substr_count($page, '<h1') && str_contains($page, 'Друид К&#039;Туна'), 'Archetype page heading');
+check(1 === substr_count($page, '<h1') && str_contains($page, 'К&#039;Тун Друид'), 'Archetype page heading');
 foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchups', 'hs-arch-history'] as $id) {
     check(str_contains($page, 'id="' . $id . '"'), 'Section ' . $id);
 }
@@ -835,7 +840,7 @@ $feed = static function ($html, $args) {
         && str_contains($tiles, 'href="/library/known/"') && !str_contains($tiles, 'data-hs-lightbox') && str_contains($tiles, 'loading="lazy"'),
         'Each imported build uses linked lazy tiles with preview fallbacks');
     check(str_contains($args['rows'][0]['permalink'], '/archetypes/garona-rogue/#hs-arch-decks')
-        && $args['rows'][0]['title'] === 'Разбойник с Гароной', 'Cached library decks keep their original URL and use the correct name');
+        && $args['rows'][0]['title'] === 'Агро Разбойник', 'Cached library decks keep their original URL and use the correct name');
     return '<div data-hs-decks-embed></div>';
 };
 add_filter('hs_deck_card_path', static fn($path, $dbf) => $dbf > 0 ? '/library/known/' : $path, 10, 2);
@@ -866,7 +871,7 @@ $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
 // Feed deck cards: «Об архетипе» goes to the site's archetype page, by term, else by name within the class.
 $deck_page = static fn(array $deck) => HS_Archetypes_Links::deck_page(null, $deck + ['format' => 'standard', 'terms' => [], 'names' => [], 'class' => '']);
 $by_term = $deck_page(['terms' => [5, 77]]);
-check(is_array($by_term) && 'https://hs-manacost.ru/archetypes/c-thun-druid/' === $by_term['url'] && 'Друид К\'Туна' === $by_term['name'] && str_contains($by_term['art'], '-128.webp'), 'A deck finds its archetype page and art by term');
+check(is_array($by_term) && 'https://hs-manacost.ru/archetypes/c-thun-druid/' === $by_term['url'] && 'К\'Тун Друид' === $by_term['name'] && str_contains($by_term['art'], '-128.webp'), 'A deck finds its archetype page and art by term');
 check('https://hs-manacost.ru/archetypes/c-thun-druid/' === ($deck_page(['names' => ['Неизвестно', "C'Thun Druid"], 'class' => 'druid'])['url'] ?? ''), 'A deck finds its archetype page by English name');
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'class' => 'mage']), 'A name of another class does not match');
 check(null === $deck_page(['terms' => [77], 'class' => 'mage']), 'A stale term cannot link a mage to a druid guide');
@@ -1043,4 +1048,5 @@ require __DIR__ . '/archetypes/discovery.php';
     check($saved === HS_Archetypes_Data::detail('wild', 'shadow-priest')['mulligans'], 'Reject mismatched reports and retain the saved sample');
 })();
 
+require __DIR__ . '/archetypes/morph.php';
 echo "PASS\n";
