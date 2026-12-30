@@ -231,7 +231,7 @@ return array(
 							array(
 								'label' => 'Косметика',
 								'url'   => '/cosmetics/',
-								'icon'  => 'hero',
+								'icon'  => 'mask',
 							),
 						) ),
 					),
@@ -246,7 +246,7 @@ return array(
 			'id'     => 'bg',
 			'label'  => 'Поля сражений',
 			'url'    => '/category/polya-srazhenij/',
-			'icon'   => 'minion',
+			'icon'   => 'bob',
 			'also'   => array( '/battleground/video/' ),
 			'groups' => array(
 				array(
@@ -304,7 +304,7 @@ return array(
 						array(
 							'label'   => 'Мета БГ · VIP',
 							'url'     => '/category/meta-game/',
-							'icon'    => 'crown',
+							'icon'    => 'orb',
 							'dynamic' => 'bg-meta',
 							'vip'     => true,
 						),
@@ -344,13 +344,13 @@ return array(
 						array(
 							'label' => 'Обзор Арены',
 							'url'   => '/arena/',
-							'icon'  => 'sword',
+							'icon'  => 'gate',
 							'only'  => 'phone',
 						),
 						array(
 							'label' => 'Тир-лист классов',
 							'url'   => '/arena/class-tier-list/',
-							'icon'  => 'medal',
+							'icon'  => 'tier',
 						),
 						...( $hs_header_off( 'HS_Arena_Card_Tiers_Page' ) ? array() : array(
 							array(
@@ -382,7 +382,7 @@ return array(
 			'id'     => 'guides',
 			'label'  => 'Гайды',
 			'url'    => '/category/gajdy-hearthstone/',
-			'icon'   => 'book',
+			'icon'   => 'cap',
 			'also'   => array( '/category/naemniki/' ),
 			'groups' => array(
 				array(

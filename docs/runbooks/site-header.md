@@ -90,6 +90,7 @@ is an ad.
 ## Changing the tree
 
 A new link or tool is one entry in `tree.php` (label, site path, icon from `HS_Manacost_Site_Header_Render::ICONS`).
+One picture stands for one entry; the tests fail when two entries share a picture.
 A new picture is a 32×32 SVG in `ops/site-header/icons/` and its name in `ICONS` of `class-render.php`; run
 `python3 ops/site-header/build-color-icons.py`, the tests run it with `--check`. A new control outline is one line in
 `ICONS` of `build-icons.py` and in `LINE_ICONS` of `class-render.php`; rebuild that block with the command in the
