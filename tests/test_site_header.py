@@ -38,8 +38,8 @@ class SiteHeaderTest(unittest.TestCase):
         spec.loader.exec_module(module)
         box = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">%s</svg>'
         shape = '<path d="M0 0h9z" fill="%s"/>'
-        good = box % ('<defs><linearGradient id="a"><stop stop-color="#fff"/></linearGradient></defs>' + shape % "url(#a)")
-        bad = [box % (shape % paint) for paint in ("url(#b)", "url(http://x.test/a)", "URL(http://x.test/a)", r"u\72l(http://x.test/a)")]
+        good = box % ('<defs><radialGradient id="ga" r=".7"><stop stop-color="#fff"/></radialGradient></defs>' + shape % 'url(#ga)" opacity=".5')
+        bad = [box % (shape % paint) for paint in ("url(#gb)", '#fff" opacity="var(--x)', "url(http://x.test/a)", "URL(http://x.test/a)", r"u\72l(http://x.test/a)")]
         bad += [box % body for body in ("<script/>", '<path onload="a"/>', '<path style="fill:red"/>', '<use href="#a"/>', "text", "\n", '<g xmlns:x="http://x.test/a"/>', '<path d="M0 0\\"/>')]
         bad += [good.replace('xmlns="http://www.w3.org/2000/svg"', space) for space in ("xmlns='http://www.w3.org/2000/svg\" onload=\"a'", 'xmlns="http://x.test/a"')]
         bad += ['<?xml-stylesheet href="http://x.test/a.css"?>' + good]
