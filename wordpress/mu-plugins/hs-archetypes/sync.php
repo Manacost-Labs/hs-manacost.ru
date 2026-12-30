@@ -141,11 +141,8 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Data::mark_updated( $assets['paths'] );
 				$purge = array_merge( $purge, $assets['paths'] );
 			}
-			if ( $morph && class_exists( HS_Archetypes_Morph::class ) && is_readable( __DIR__ . '/morph-sync.php' ) ) {
-				require_once __DIR__ . '/morph-sync.php';
-				if ( HS_Archetypes_Morph_Sync::refresh() ) {
-					$purge = array_merge( $purge, HS_Archetypes_Page::paths(), array( '/', '/meta/', '/meta/wild/', '/matchups/', '/matchups/wild/', '/vs-radar/', '/leaderboards/', '/streamers/', '/fun-decks/' ) );
-				}
+			if ( $morph ) {
+				$purge = array_merge( $purge, self::refresh_names() );
 			}
 			if ( $purge ) {
 				$purge[] = HS_Archetypes_Seo::SITEMAP_PATH;
@@ -160,6 +157,26 @@ final class HS_Archetypes_Sync {
 		}
 		do_action( 'hs_archetypes_sync_result', $stats );
 		return $stats;
+	}
+
+	/**
+	 * Invalidate cached deck cards and public pages only after publishing both files.
+	 *
+	 * @return list<string>
+	 */
+	private static function refresh_names(): array {
+		if ( ! class_exists( HS_Archetypes_Morph::class ) || ! is_readable( __DIR__ . '/morph-sync.php' ) ) {
+			return array();
+		}
+		require_once __DIR__ . '/morph-sync.php';
+		if ( ! HS_Archetypes_Morph_Sync::refresh() ) {
+			return array();
+		}
+		do_action( 'hs_archetypes_lookup_updated' );
+		return array_merge(
+			HS_Archetypes_Page::paths(),
+			array( '/', '/meta/', '/meta/wild/', '/matchups/', '/matchups/wild/', '/vs-radar/', '/leaderboards/', '/streamers/', '/fun-decks/', '/hearthstone-top-decks/' )
+		);
 	}
 
 	/**
