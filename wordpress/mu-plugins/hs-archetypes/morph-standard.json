@@ -1,0 +1,710 @@
+{
+  "6 7 Shredslock": {
+    "ru": "Дракон Чернокнижник на обрывках"
+  },
+  "AYAYA Harold Rogue": {
+    "ru": "Айя Разбойник на возвещении"
+  },
+  "AYAYA Rogue": {
+    "ru": "Айя Разбойник"
+  },
+  "Ace Hunter": {
+    "ru": "Фейс Охотник с Высшей диномантией"
+  },
+  "Aggro DK": {
+    "ru": "Агро Рыцарь смерти"
+  },
+  "Aggro Paladin": {
+    "ru": "Агро Паладин"
+  },
+  "Animancer Warlock": {
+    "ru": "Анимант Чернокнижник"
+  },
+  "Arcane Mage": {
+    "ru": "Аркан Маг"
+  },
+  "Archmage DH": {
+    "ru": "Охотник на демонов с Пленным верховным магом"
+  },
+  "Archmage Paladin": {
+    "ru": "Чистый Паладин"
+  },
+  "Armor Warrior": {
+    "ru": "Воин на броне"
+  },
+  "Ashamane Rogue": {
+    "ru": "Пеплошкурая Разбойник"
+  },
+  "Attack Druid": {
+    "ru": "Друид на атаке"
+  },
+  "Auctioneer Mage": {
+    "ru": "Маг на подготовке с Аукционистом"
+  },
+  "Auctioneer Priest": {
+    "ru": "Жрец с Аукционистом"
+  },
+  "Aura Paladin": {
+    "ru": "Аура Паладин"
+  },
+  "Azshara Druid": {
+    "ru": "Азшара Друид"
+  },
+  "Beast Attack Druid": {
+    "ru": "Бист Друид на атаке"
+  },
+  "Beast DH": {
+    "ru": "Бист Охотник на демонов"
+  },
+  "Beast Druid": {
+    "ru": "Друид на зверях"
+  },
+  "Beast Hunter": {
+    "ru": "Бист Охотник"
+  },
+  "Beast Priest": {
+    "ru": "Бист Жрец"
+  },
+  "Big Spell Mage": {
+    "ru": "Биг Спелл Маг"
+  },
+  "Blood DK": {
+    "ru": "ДК Крови"
+  },
+  "Briarspawn Warrior": {
+    "ru": "Шипорожденный Воин"
+  },
+  "Broxigar DH": {
+    "ru": "Броксигар Охотник на демонов"
+  },
+  "Burn Mage": {
+    "ru": "Берн Маг"
+  },
+  "Burn Rogue": {
+    "ru": "Агро Разбойник"
+  },
+  "Burn Warrior": {
+    "ru": "Берн Воин"
+  },
+  "Bwonsamdi DK": {
+    "ru": "Бвонсамди Рыцарь смерти"
+  },
+  "C'Thun DH": {
+    "ru": "К'Тун Охотник на демонов"
+  },
+  "C'Thun DK": {
+    "ru": "К'Тун Рыцарь смерти"
+  },
+  "C'Thun Druid": {
+    "ru": "К'Тун Друид"
+  },
+  "C'Thun Hunter": {
+    "ru": "К'Тун Охотник"
+  },
+  "C'Thun Mage": {
+    "ru": "К'Тун Маг"
+  },
+  "C'Thun Priest": {
+    "ru": "К'Тун Жрец"
+  },
+  "C'Thun Quest Priest": {
+    "ru": "К'Тун Квест Жрец"
+  },
+  "C'Thun Rogue": {
+    "ru": "К'Тун Разбойник"
+  },
+  "C'Thun Shaman": {
+    "ru": "К'Тун Шаман"
+  },
+  "C'Thun Warlock": {
+    "ru": "К'Тун Чернокнижник"
+  },
+  "C'Thun Warrior": {
+    "ru": "К'Тун Воин"
+  },
+  "CaprioDi Warrior": {
+    "ru": "Исондра Воин с Астралозубом"
+  },
+  "Chef Druid": {
+    "ru": "Шеф Друид"
+  },
+  "Combo Rogue": {
+    "ru": "Комбо Разбойник"
+  },
+  "Companion Hunter": {
+    "ru": "Питомец Охотник"
+  },
+  "Contraband Face Hunter": {
+    "ru": "Охотник на затяжках"
+  },
+  "Control Priest": {
+    "ru": "Контроль Жрец"
+  },
+  "Dark Gift DK": {
+    "ru": "Рыцарь смерти на темных дарах"
+  },
+  "Deathrattle Druid": {
+    "ru": "Друид на предсмертных хрипах"
+  },
+  "Deathrattle Hunter": {
+    "ru": "Охотник на предсмертных хрипах"
+  },
+  "Deios DK": {
+    "ru": "Дейос Рыцарь смерти"
+  },
+  "Deios Druid": {
+    "ru": "Дейос Друид"
+  },
+  "Deios Hunter": {
+    "ru": "Дейос Охотник"
+  },
+  "Deios Mage": {
+    "ru": "Дейос Маг"
+  },
+  "Deios Paladin": {
+    "ru": "Дейос Паладин"
+  },
+  "Deios Priest": {
+    "ru": "Дейос Жрец"
+  },
+  "Deios Warrior": {
+    "ru": "Дейос Воин"
+  },
+  "Demon DH": {
+    "ru": "Демон ДХ"
+  },
+  "Demon Warlock": {
+    "ru": "Демонолок"
+  },
+  "Divergence Warlock": {
+    "ru": "Агамагган Чернокнижник с Темницей Зурамата"
+  },
+  "Dragon Hunter": {
+    "ru": "Дракон Охотник"
+  },
+  "Dragon Mage": {
+    "ru": "Дракон Маг"
+  },
+  "Dragon Paladin": {
+    "ru": "Дракон Паладин"
+  },
+  "Dragon Pirate Warrior": {
+    "ru": "Дракон Пират Воин"
+  },
+  "Dragon Priest": {
+    "ru": "Дракон Жрец"
+  },
+  "Dragon Warlock": {
+    "ru": "Дракон Чернокнижник"
+  },
+  "Dragon Warrior": {
+    "ru": "Дракон Воин"
+  },
+  "Drake Warlock": {
+    "ru": "ОТК Дейос Чернокнижник"
+  },
+  "Dude Paladin": {
+    "ru": "Токен Паладин"
+  },
+  "Egg DK": {
+    "ru": "Кхелос Рыцарь Смерти"
+  },
+  "Egg Druid": {
+    "ru": "Кхелос Друид"
+  },
+  "Egg Hunter": {
+    "ru": "Кхелос Охотник"
+  },
+  "Egg Priest": {
+    "ru": "Кхелос Жрец"
+  },
+  "Egg Warrior": {
+    "ru": "Кхелос Воин"
+  },
+  "Egglock": {
+    "ru": "Кхелос Чернокнижник"
+  },
+  "Elemental Mage": {
+    "ru": "Элементаль Маг"
+  },
+  "Elemental Shaman": {
+    "ru": "Элементаль Шаман"
+  },
+  "End of Turnadin": {
+    "ru": "Ноздорму Паладин"
+  },
+  "Enrage Warrior": {
+    "ru": "Воин на исступлении"
+  },
+  "Face Hunter": {
+    "ru": "Фейс Охотник"
+  },
+  "Finja Paladin": {
+    "ru": "Ноздорму Паладин с Мурлиндзя"
+  },
+  "Frost DK": {
+    "ru": "Фрост Рыцарь смерти"
+  },
+  "Garona Rogue": {
+    "ru": "Агро Разбойник"
+  },
+  "Gladiator Warrior": {
+    "ru": "Биг Воин"
+  },
+  "Godfrey Warlock": {
+    "ru": "Годфри Чернокнижник"
+  },
+  "Handbuff DK": {
+    "ru": "Хэндбафф Рыцарь Смерти"
+  },
+  "Handbuff Paladin": {
+    "ru": "Хэндбафф Паладин"
+  },
+  "Handbuff Priest": {
+    "ru": "Хэндбафф Жрец"
+  },
+  "Harold Blood DK": {
+    "ru": "ДК Крови на возвещении"
+  },
+  "Harold C'Thun Warlock": {
+    "ru": "К'Тун Чернокнижник на возвещении"
+  },
+  "Harold DH": {
+    "ru": "Охотник на демонов на возвещении"
+  },
+  "Harold DK": {
+    "ru": "Рыцарь смерти на возвещении"
+  },
+  "Harold Demon Warlock": {
+    "ru": "Демонлок на возвещении"
+  },
+  "Harold Egglock": {
+    "ru": "Кхелос Чернокнижник на возвещении"
+  },
+  "Harold Piglock": {
+    "ru": "Чернокнижник на возвещении с Расхождением"
+  },
+  "Harold Rogue": {
+    "ru": "Разбойник на возвещении"
+  },
+  "Harold Shaman": {
+    "ru": "Шаман на возвещении"
+  },
+  "Harold Void Soul DH": {
+    "ru": "ДХ Бездны на возвещении"
+  },
+  "Harold Warlock": {
+    "ru": "Чернокнижник на возвещении"
+  },
+  "Harold Warrior": {
+    "ru": "Воин на возвещении"
+  },
+  "Herenn DK": {
+    "ru": "Геренн Рыцарь смерти"
+  },
+  "Holy Paladin": {
+    "ru": "Паладин Света"
+  },
+  "Hostage Druid": {
+    "ru": "Дракон Контроль Друид"
+  },
+  "Hybrid Warrior": {
+    "ru": "Гибрид Воин"
+  },
+  "IMPFERNAL Hunter": {
+    "ru": "Бес-инфернал Охотник"
+  },
+  "IMPFERNAL Warlock": {
+    "ru": "Бес-инфернал Чернокнижник"
+  },
+  "Imbue DK": {
+    "ru": "Рыцарь смерти на силе героя"
+  },
+  "Imbue Druid": {
+    "ru": "Друид на силе героя"
+  },
+  "Imbue Hunter": {
+    "ru": "Охотник на силе героя"
+  },
+  "Imbue Mage": {
+    "ru": "Маг на силе героя"
+  },
+  "Imbue Paladin": {
+    "ru": "Паладин на силе героя"
+  },
+  "Imbue Priest": {
+    "ru": "Жрец на силе героя"
+  },
+  "Imbue Rogue": {
+    "ru": "Разбойник на силе героя"
+  },
+  "Imbue Shaman": {
+    "ru": "Шаман на силе героя"
+  },
+  "Impformant Warlock": {
+    "ru": "Бесолок"
+  },
+  "Infinity Paladin": {
+    "ru": "ОТК Паладин Бесконечности"
+  },
+  "J-Lock": {
+    "ru": "Демонлок"
+  },
+  "Krona Druid": {
+    "ru": "Крона Друид"
+  },
+  "Leyline Mage": {
+    "ru": "Лейлайн Маг"
+  },
+  "Lo'Gosh Warrior": {
+    "ru": "Ло'Гош Воин"
+  },
+  "Loh-cky Druid": {
+    "ru": "Ло Друид"
+  },
+  "Magmaw Hunter": {
+    "ru": "Магмарь Охотник"
+  },
+  "Maiev Paladin": {
+    "ru": "Майев Паладин"
+  },
+  "Manastorm Mage": {
+    "ru": "Манашторм Маг"
+  },
+  "Masochist Shaman": {
+    "ru": "Шаман природы"
+  },
+  "Mech Hunter": {
+    "ru": "Мех Охотник"
+  },
+  "Medivh Priest": {
+    "ru": "Медив Жрец"
+  },
+  "Merithra Druid": {
+    "ru": "Дракон Друид"
+  },
+  "Mill Paladin": {
+    "ru": "Милл Паладин"
+  },
+  "Mill Rogue": {
+    "ru": "Милл Разбойник"
+  },
+  "Moragg Warlock": {
+    "ru": "Морагг Чернокнижник"
+  },
+  "Morchie Rogue": {
+    "ru": "Морхи Разбойник"
+  },
+  "Mother Hunter": {
+    "ru": "МАТРИАРХ Охотник"
+  },
+  "Mother Rogue": {
+    "ru": "МАТРИАРХ Разбойник"
+  },
+  "Mug Quest Shaman": {
+    "ru": "Граб Квест Шаман"
+  },
+  "Mug Shaman": {
+    "ru": "Граб Шаман"
+  },
+  "Murloc Shaman": {
+    "ru": "Мурлок Шаман"
+  },
+  "N'Zoth Combo Rogue": {
+    "ru": "Н'Зот Комбо Разбойник"
+  },
+  "N'Zoth DH": {
+    "ru": "Н'Зот Охотник на демонов"
+  },
+  "N'Zoth DK": {
+    "ru": "Н'Зот Рыцарь смерти"
+  },
+  "N'Zoth Druid": {
+    "ru": "Н'Зот Друид"
+  },
+  "N'Zoth Handbuff DK": {
+    "ru": "Н'Зот Хэндбафф Рыцарь смерти"
+  },
+  "N'Zoth Hunter": {
+    "ru": "Н'Зот Охотник"
+  },
+  "N'Zoth Mage": {
+    "ru": "Н'Зот Маг"
+  },
+  "N'Zoth Mech Hunter": {
+    "ru": "Н'Зот Мех Охотник"
+  },
+  "N'Zoth Paladin": {
+    "ru": "Н'Зот Паладин"
+  },
+  "N'Zoth Priest": {
+    "ru": "Н'Зот Жрец"
+  },
+  "N'Zoth Rogue": {
+    "ru": "Н'Зот Разбойник"
+  },
+  "N'Zoth Warlock": {
+    "ru": "Н'Зот Чернокнижник"
+  },
+  "N'Zoth Warrior": {
+    "ru": "Н'Зот Контроль Воин"
+  },
+  "Neptulon Shaman": {
+    "ru": "Нептулон Шаман"
+  },
+  "No Hand Hunter": {
+    "ru": "Фейс Охотник на единичках"
+  },
+  "No Minion DH": {
+    "ru": "Спелл Охотник на демонов"
+  },
+  "Overload Shaman": {
+    "ru": "Шаман на перегрузке"
+  },
+  "Patron Warrior": {
+    "ru": "Патрон Воин"
+  },
+  "Peddler Paladin": {
+    "ru": "Паладин с Продавцом лепестков"
+  },
+  "Piglock": {
+    "ru": "Чернокнижник с Расхождением"
+  },
+  "Pirate Warrior": {
+    "ru": "Пират Воин"
+  },
+  "Plague DK": {
+    "ru": "Чумный Рыцарь Смерти"
+  },
+  "Prepared DK": {
+    "ru": "Рыцарь смерти на подготовке"
+  },
+  "Prepared Mage": {
+    "ru": "Маг на подготовке"
+  },
+  "Pure Paladin": {
+    "ru": "Чистый Паладин"
+  },
+  "Quest DH": {
+    "ru": "Квест Охотник на демонов"
+  },
+  "Quest DK": {
+    "ru": "Квест ДК"
+  },
+  "Quest Druid": {
+    "ru": "Квест Друид"
+  },
+  "Quest Hunter": {
+    "ru": "Квест Охотник"
+  },
+  "Quest Mage": {
+    "ru": "Квест Маг"
+  },
+  "Quest Paladin": {
+    "ru": "Квест Паладин"
+  },
+  "Quest Priest": {
+    "ru": "Квест Жрец"
+  },
+  "Quest Rogue": {
+    "ru": "Квест Разбойник"
+  },
+  "Quest Shaman": {
+    "ru": "Квест Шаман"
+  },
+  "Quest Warlock": {
+    "ru": "Квест Чернокнижник"
+  },
+  "Quest Warrior": {
+    "ru": "Квест Воин"
+  },
+  "Rafaamlock": {
+    "ru": "Рафаам Чернокнижник"
+  },
+  "Rainbow DK": {
+    "ru": "Радужный Рыцарь Смерти"
+  },
+  "Rainbow Shaman": {
+    "ru": "Радужный Шаман"
+  },
+  "Rat Trap Hunter": {
+    "ru": "КР1С-0-Л0В Охотник"
+  },
+  "Raza DH": {
+    "ru": "Раза Охотник на демонов"
+  },
+  "Rush DH": {
+    "ru": "Агро ДХ"
+  },
+  "Sanctum Priest": {
+    "ru": "ОТК Контроль Жрец"
+  },
+  "Secret Mage": {
+    "ru": "Секрет Маг"
+  },
+  "Sneaky AYAYA Rogue": {
+    "ru": "Айя Матиас Разбойник"
+  },
+  "Sneaky Burn Rogue": {
+    "ru": "Матиас Агро Разбойник"
+  },
+  "Sneaky Harold Rogue": {
+    "ru": "Матиас Разбойник на возвещении"
+  },
+  "Sneaky Rogue": {
+    "ru": "Матиас Разбойник"
+  },
+  "Sneaky Two-Bit Rogue": {
+    "ru": "Смутьян Разбойник на скрытности"
+  },
+  "Soothsayer Priest": {
+    "ru": "Жрец на подготовке"
+  },
+  "Spell Damage Shaman": {
+    "ru": "СПД Шаман"
+  },
+  "Stego Herenn DK": {
+    "ru": "Стегодон Геренн Рыцарь Смерти"
+  },
+  "Summoner Mage": {
+    "ru": "Манашторм Маг"
+  },
+  "Tauntlock": {
+    "ru": "Таунтлок"
+  },
+  "Thal'ena DK": {
+    "ru": "Тал'ена Рыцарь смерти"
+  },
+  "Thief Priest": {
+    "ru": "Азалина Жрец"
+  },
+  "Thief Rogue": {
+    "ru": "Разбойник на воровстве"
+  },
+  "Tick Tock Hunter": {
+    "ru": "Тик-Так Охотник"
+  },
+  "Tick Tock Warlock": {
+    "ru": "Тик-Ток Чернокнижник"
+  },
+  "Token Druid": {
+    "ru": "Токен Друид"
+  },
+  "Toki Mage": {
+    "ru": "Токи Маг"
+  },
+  "Toru DH": {
+    "ru": "Тору Охотник на демонов"
+  },
+  "Treant Druid": {
+    "ru": "Друид на древнях"
+  },
+  "Tripwire Hunter": {
+    "ru": "Охотник на растяжках"
+  },
+  "Two-Bit Rogue": {
+    "ru": "Смутьян Разбойник"
+  },
+  "Tyrande Priest": {
+    "ru": "Тиранда Жрец"
+  },
+  "Unholy DK": {
+    "ru": "Анхоли Рыцарь смерти"
+  },
+  "Unholy N'Zoth DK": {
+    "ru": "Н'Зот Анхоли Рыцарь Смерти"
+  },
+  "Vanessa Rogue": {
+    "ru": "Ванесса Разбойник"
+  },
+  "Void C'Thun DH": {
+    "ru": "К'Тун Охотник на демонов Бездны"
+  },
+  "Void DH": {
+    "ru": "Охотник на демонов Бездны"
+  },
+  "Void Soul DH": {
+    "ru": "Охотник на демонов Бездны"
+  },
+  "Vyranoth DK": {
+    "ru": "Виранот Рыцарь смерти"
+  },
+  "Vyranoth Mage": {
+    "ru": "Виранот Маг"
+  },
+  "Wallow Shredslock": {
+    "ru": "Чернокнижник на обрывках с Иводревом"
+  },
+  "Wallow Warlock": {
+    "ru": "Чернокнижник на темных дарах"
+  },
+  "Weapon Rogue": {
+    "ru": "Разбойник на оружии"
+  },
+  "Wilted Priest": {
+    "ru": "ОТК Жрец"
+  },
+  "XL Murloc Warlock": {
+    "ru": "Мурлок Чернокнижник на 40 карт"
+  },
+  "Y'Shaarj Druid": {
+    "ru": "И'Шарадж Друид"
+  },
+  "Y'Shaarj Mage": {
+    "ru": "И'Шарадж Маг"
+  },
+  "Y'Shaarj Paladin": {
+    "ru": "И'Шарадж Паладин"
+  },
+  "Y'Shaarj Priest": {
+    "ru": "И'Шарадж Жрец"
+  },
+  "Y'Shaarj Warrior": {
+    "ru": "И'Шарадж Воин"
+  },
+  "Yogg DH": {
+    "ru": "Йогг-Сарон Охотник на демонов"
+  },
+  "Yogg Druid": {
+    "ru": "Йогг-Сарон Друид"
+  },
+  "Yogg Mage": {
+    "ru": "Йогг-Сарон Маг"
+  },
+  "Yogg Priest": {
+    "ru": "Йогг-Сарон Жрец"
+  },
+  "Yogg Warlock": {
+    "ru": "Йогг-Сарон Чернокнижник"
+  },
+  "Yogg Warrior": {
+    "ru": "Йогг-Сарон Воин"
+  },
+  "Ysondre Warrior": {
+    "ru": "Исондра Воин"
+  },
+  "Zee C'Thun Shaman": {
+    "ru": "Зи К'Тун Шаман"
+  },
+  "Zee Quest Shaman": {
+    "ru": "Зи Квест Шаман"
+  },
+  "Zee Shaman": {
+    "ru": "Зи Шаман"
+  },
+  "Zoolock": {
+    "ru": "Зоолок"
+  },
+  "Zuramat DK": {
+    "ru": "Зурамат Рыцарь смерти"
+  },
+  "Zuramat Druid": {
+    "ru": "Зурамат Друид"
+  },
+  "Zuramat Warlock": {
+    "ru": "Зурамат Чернокнижник"
+  },
+  "Zuramat Warrior": {
+    "ru": "Зурамат Воин"
+  }
+}

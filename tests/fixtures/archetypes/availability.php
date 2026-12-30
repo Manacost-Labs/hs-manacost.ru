@@ -184,6 +184,16 @@
     $corrected = HS_Archetypes_Data::snapshot();
     HS_Archetypes_Data::save($corrected);
     HS_Archetypes_Links::save($corrected);
+    // Morph can give two guides the same list label. Check each label against its own URL.
+    $listNames = [
+        'archmage-paladin' => 'Чистый Паладин', 'pure-paladin' => 'Чистый Паладин',
+        'void-soul-dh' => 'Охотник на демонов Бездны', 'void-dh' => 'Охотник на демонов Бездны',
+        'std-pirate-warrior' => 'Пират Воин', 'pirate-warrior' => 'Пират Воин',
+        'xl-highlander-warlock' => 'Ренатал Рено Чернокнижник', 'highlander-warlock' => 'Рено Чернокнижник',
+        'void-c-thun-dh' => "К'Тун Охотник на демонов Бездны", 'c-thun-dh' => "К'Тун Охотник на демонов",
+        'xl-hl-thief-priest' => 'Ренатал Рено Азалина Жрец', 'xl-hl-thief-rogue' => 'Ренатал Рено Разбойник на воровстве',
+        'xl-hl-leoroxx-hunter' => 'Ренатал Рено Леорокс Охотник', 'xl-highlander-hunter' => 'Ренатал Рено Охотник',
+    ];
     foreach ($pairs as [$format, $lhs, $rhs, $label, $distinctive, $common]) {
         $modified = HS_Archetypes_Data::modified($format, HS_Archetypes_Data::slug($lhs));
         if (in_array($lhs, ["Void C'Thun DH", 'XL HL Thief Priest', 'XL HL Leoroxx Hunter'], true)) {
@@ -210,14 +220,15 @@
             $nodes = array_column($graph->added, null, '@type');
             $crumbs = $nodes['BreadcrumbList']['itemListElement'];
             $card = HS_Archetypes_Links::deck_page(null, ['format' => $format, 'names' => [$english], 'class' => $item['class']]);
-            check(str_contains($list, 'href="' . $url . '"') && str_contains($list, '<span>' . $name . '</span>')
-                && str_contains($html, '<h1 class="hs-cat-head__title">' . $name . '</h1>')
+            check(1 === preg_match('~class="hs-arch-name" href="' . preg_quote($url, '~') . '">(?:(?!</a>).)*<span>' . preg_quote($listNames[$slug], '~') . '</span></a>~s', $list),
+                'Morph list name links to the original guide for ' . $english);
+            check(str_contains($html, '<h1 class="hs-cat-head__title">' . $name . '</h1>')
                 && str_contains($html, 'aria-current="page">' . $name . '</span>')
                 && str_contains(HS_Archetypes_Seo::page_title(), $name) && str_contains(HS_Archetypes_Seo::page_description(), $name)
                 && $nodes['WebPage']['about']['name'] === $name && end($crumbs)['name'] === $name
                 && $nodes['WebPage']['description'] === HS_Archetypes_Seo::page_description()
                 && $card['url'] === $url && $card['name'] === $name,
-                'Consistent cached list, feed, heading, title, description and breadcrumbs for ' . $english);
+                'Consistent feed, heading, title, description and breadcrumbs for ' . $english);
             check(mb_strlen(HS_Archetypes_Seo::page_title()) <= 65, 'Long Wild names fit without a misleading or truncated topic');
         }
         check($names[0] !== $names[1], 'Two distinct guides must not share a name: ' . $label);

@@ -88,7 +88,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	 * @param array<string, mixed> $row Row.
 	 */
 	private static function haystack( array $row ): string {
-		return mb_strtolower( $row['name'] . ' ' . ( $row['en'] ?? '' ) . ' ' . ( HS_Archetypes_Data::CLASSES[ $row['class'] ] ?? '' ) );
+		return mb_strtolower( $row['name'] . ' ' . ( $row['alias'] ?? '' ) . ' ' . ( $row['en'] ?? '' ) . ' ' . ( HS_Archetypes_Data::CLASSES[ $row['class'] ] ?? '' ) );
 	}
 
 	/**

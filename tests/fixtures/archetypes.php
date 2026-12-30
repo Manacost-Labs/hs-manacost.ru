@@ -199,6 +199,9 @@ function wp_doing_cron() { return $GLOBALS['cron'] ?? false; }
 function get_post_meta($id, $key, $single = false) { return $GLOBALS['title_meta'][$id][$key] ?? ''; }
 function wp_doing_ajax() { return $GLOBALS['ajax'] ?? false; }
 
+function wp_json_file_decode($path, $options = []) {
+    return json_decode(file_get_contents($path), $options['associative'] ?? false);
+}
 function check(bool $condition, string $message): void {
     if (!$condition) {
         throw new RuntimeException($message);
@@ -610,7 +613,7 @@ page('/archetypes/?q=%20%20');
 check(HS_Archetypes_Page::is_default(), 'A blank search is the default list');
 check(200 === $status && 1 === substr_count($html, '<h1'), 'The list has one heading');
 check(14 === substr_count($html, 'class="hs-arch-name"'), 'Every Standard archetype is a row');
-check(str_contains($html, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($html, 'Друид К&#039;Туна'), 'Rows link to archetype pages with Russian names');
+check(str_contains($html, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($html, 'К&#039;Тун Друид'), 'Rows keep their URLs and use Morph names');
 check(str_contains($html, 'aria-label="Класс"') && str_contains($html, '?class=druid'), 'The class strip filters');
 check(str_contains($html, '?rank=top') && !str_contains($html, 'period=day&amp;rank=top'), 'Rank and period links');
 check(!str_contains($html, 'Все ранги, текущий патч') && str_contains($html, '14 архетипов'), 'The facts do not repeat the selected filters');
@@ -619,6 +622,10 @@ foreach (['hearthpulse', 'hsguru', 'hsreplay', 'источник', 'kolodahearth
 }
 $wild = page('/archetypes/wild/');
 check(8 === substr_count($wild, 'class="hs-arch-name"') && str_contains($wild, 'Архетипы Вольного формата') && !str_contains($wild, 'period=day"'), 'Wild list without the empty day slice');
+check(str_contains($wild, 'Чернокнижник на Элвиннских вепрях'), 'Wild rows use Morph names');
+check(str_contains(page('/archetypes/?q=' . rawurlencode("к'тун друид")), 'data-hs-arch-nomatch hidden'), 'Search uses Morph names');
+check(str_contains(page('/archetypes/?q=' . rawurlencode("друид к'туна")), 'data-hs-arch-nomatch hidden'), 'Old labels remain searchable');
+check(HS_Archetypes_Seo::item_list('list', 'standard')['itemListElement'][0]['name'] === "К'Тун Друид", 'ItemList matches the displayed Morph label');
 $ascending = page('/archetypes/?sort=games&order=asc');
 $descending = page('/archetypes/?sort=games');
 check(str_contains($ascending, 'aria-sort="ascending"') && str_contains($ascending, '?sort=games" rel="nofollow" data-hs-arch-sort="num">Игры'), 'Ascending games links back to descending without JS');

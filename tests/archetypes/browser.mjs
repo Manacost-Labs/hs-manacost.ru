@@ -47,7 +47,8 @@ check(meta.schema.includes('"BreadcrumbList"') && meta.schema.includes('"ItemLis
 check(meta.ogUrl.length === 1 && meta.ogUrl[0] === meta.canonical[0] && meta.ogTitle.startsWith('Архетипы'), 'Social tags describe the page, not the home page');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).includes('Архетипы'), 'One page heading');
 check(await rows(page).count() === fixture.standard, 'Every Standard archetype has a row');
-check((await rows(page).first().textContent()).includes(fixture.top.name), 'Most played archetype first, with its Russian name');
+const firstName = rows(page).first().getByRole('link', { name: "К'Тун Друид", exact: true });
+check((await firstName.getAttribute('href'))?.endsWith('/archetypes/' + fixture.top.slug + '/'), 'Morph name links to the most played archetype');
 check(await page.locator('#hs-archetypes .hs-arch-table').first().evaluate(table =>
 	getComputedStyle(table.querySelector('thead th')).backgroundColor === 'rgb(18, 56, 78)' &&
 	Number(getComputedStyle(table.querySelector('td.hs-arch-table__num')).fontWeight) >= 600), 'Contrasting header and stronger numeric columns');

@@ -525,6 +525,72 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * Apply Morph labels only to the list, before filtering, searching and sorting.
+	 * Snapshots: Manacost-Labs/Morph@f620c5559819f807610bd5e9fbdb43f66c64083b data/names/{standard,wild}.json.
+	 * Like engine.py, combine both dictionaries and prefer a complete name over modifiers.
+	 *
+	 * @param list<array<string, mixed>> $rows Catalogue rows.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function morph_rows( array $rows ): array {
+		$names = array();
+		foreach ( array( 'standard', 'wild' ) as $format ) {
+			$file = __DIR__ . '/morph-' . $format . '.json';
+			$data = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
+			if ( is_array( $data ) ) {
+				$names = array_replace( $names, $data );
+			}
+		}
+		foreach ( $rows as $index => $row ) {
+			$label = self::morph_label( (string) ( $row['en'] ?? '' ), $names );
+			if ( '' !== $label && $label !== $row['name'] ) {
+				$rows[ $index ]['alias'] = $row['name'];
+				$rows[ $index ]['name']  = $label;
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * Spellings from data/renames.json and Wild modifiers from data/formats.json.
+	 *
+	 * @param string               $english Provider name.
+	 * @param array<string, mixed> $names   Morph dictionary.
+	 */
+	private static function morph_label( string $english, array $names ): string {
+		$plan      = strtr(
+			$english,
+			array(
+				'Bwomsamdi DK'   => 'Bwonsamdi DK',
+				'Death Knight'   => 'DK',
+				'Demon Hunter'   => 'DH',
+				'Shudderwock '   => 'Shudder ',
+				"Rock 'n' Roll " => "'n' Roll ",
+			)
+		);
+		$prefix    = '';
+		$modifiers = array(
+			'XL'  => 'Ренатал ',
+			'STD' => '',
+			'HL'  => 'Рено ',
+		);
+		while ( ! isset( $names[ $plan ] ) && str_contains( $plan, ' ' ) ) {
+			list( $mark, $rest ) = explode( ' ', $plan, 2 );
+			if ( ! isset( $modifiers[ $mark ] ) ) {
+				break;
+			}
+			$prefix .= $modifiers[ $mark ];
+			$plan    = $rest;
+		}
+		$label = $names[ $english ]['ru'] ?? null;
+		if ( is_string( $label ) && '' !== $label ) {
+			return $label;
+		}
+		$label = $names[ $plan ]['ru'] ?? null;
+		return is_string( $label ) && '' !== $label ? $prefix . $label : '';
+	}
+
+	/**
 	 * On the main archetypes table, the catalogue also covers the current patch and all ranks.
 	 * A partial slice must not remove links or reverse a threshold change. Filtered tables and
 	 * the meta page continue to use only the selected sample.
@@ -537,7 +603,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	public static function listing_rows( string $format, string $rank, string $period ): array {
 		$rows = self::rows( $format, $rank, $period );
 		if ( self::DEFAULT_RANK !== $rank || self::DEFAULT_PERIOD !== $period ) {
-			return $rows;
+			return self::morph_rows( $rows );
 		}
 		$by_slug = array_column( $rows, null, 'slug' );
 		foreach ( self::items( $format ) as $slug => $item ) {
@@ -545,7 +611,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				$by_slug[ $slug ] = $item;
 			}
 		}
-		return array_values( $by_slug );
+		return self::morph_rows( array_values( $by_slug ) );
 	}
 
 	/**
