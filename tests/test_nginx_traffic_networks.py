@@ -230,6 +230,18 @@ http {{
         for path in ("/meta/?class=mage", "/leaderboards/", "/article/?a=b&c=d&e=f", "/mca/event"):
             self.assertEqual(self.hit(path, agent=agent), 200)
 
+    def test_rank_walk_survives_browser_updates_without_catching_campaigns(self):
+        self.start(chrome="on")
+        agent = CHROME.replace("Windows NT 10.0; Win64; x64", "X11; Linux x86_64").replace("159", "161")
+        path = "/leaderboards/?player=abc&region=eu&season=1"
+        self.assertEqual(self.hit(path, agent=agent), 403)
+        self.assertEqual(self.hit("/meta/?class=mage&period=day&sort=a", agent=agent), 403)
+        self.assertEqual(self.hit(path, agent=agent, Referer="https://hs-manacost.ru/"), 200)
+        self.assertEqual(self.hit(path, SEARCH, agent=agent), 200)
+        self.assertEqual(self.hit(path, agent=agent + " Edg/161.0"), 200)
+        self.assertEqual(self.hit("/meta/?utm_medium=a&utm_campaign=b&utm_source=c", agent=agent), 200)
+        self.assertEqual(self.hit("/leaderboards/?rank=5&region=us", agent=agent), 200)
+
     def test_stale_chrome_asks_for_one_click(self):
         self.start(networks="off", headers="off", chrome="on")
         for path, headers in (("/", {}), ("/meta/", {"Referer": "https://www.google.com/"}), ("/article/?utm_source=vk", {"Sec_Fetch_Site": "none"}), ("/library/index.php", {})):

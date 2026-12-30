@@ -281,6 +281,7 @@ http {{
         for path in ("/leaderboards/?region=eu&season=1&rank=2", "/meta/wild/?sort=a&min=1&class=mage&period=day"):
             self.assertEqual(ask(path=path)[1], "MISS")
             self.assertEqual(ask(path=path, browser=linux)[1], "BYPASS")
+            self.assertEqual(ask(161, path=path, browser=linux)[1], "BYPASS")
             self.assertEqual(ask(path=path, browser=linux, Sec_Fetch_Site="same-origin")[1], "HIT")
         self.assertEqual([ask(149, path="/new/"), ask(path="/new/")], [(403, "BYPASS"), (200, "MISS")])
         self.assertEqual([ask(), ask()], [(200, "MISS"), (200, "HIT")])

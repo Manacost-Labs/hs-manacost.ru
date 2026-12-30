@@ -24,7 +24,7 @@ from .digest import candidates, digest, idle
 from .networks import CURATED, FAILURES, Networks
 
 # Raise it when the rules change: days whose logs still exist are counted again.
-RULES_VERSION = 2
+RULES_VERSION = 3
 HISTORY_DAYS, ADDRESS_DAYS, BATCH = 200, 14, 60
 METRICA = "https://api-metrika.yandex.net/stat/v1/data"
 COUNTER = "28175484"
