@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * shared client, which holds an answer for five minutes. The clean page of each format is stored by the hourly
  * import, so it and the sitemap never wait for the network.
  *
- * @phpstan-type Slice array{state: string, fetched: int, rows: array<string, array<string, mixed>>, options: array<string, array<string, bool>>}
+ * @phpstan-type Slice array{state: string, period: string, fetched: int, rows: array<string, array<string, mixed>>, options: array<string, array<string, bool>>}
  */
 final class HS_Meta_Source extends HS_Archetypes_Values {
 
@@ -88,6 +88,12 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 
 	private const PATH = '/v1/hsguru/meta/slice';
 
+	/** One visitor at a time asks for a missing clean page. */
+	private const LOCK = 'hs_meta_warm_';
+
+	/** Longer than the slowest answer of the shared client. */
+	private const LOCK_TTL = 30;
+
 	/** Filter => name of its API dimension. */
 	private const DIMENSIONS = array(
 		'rank'   => 'rank',
@@ -104,8 +110,12 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	/** The smallest sample the provider lists. */
 	private const FLOOR = 10;
 
-	/** Tells a Standard deck from its Wild namesake, as in the archetype labels. */
-	private const STANDARD_MARK = ' из Стандарта';
+	/**
+	 * Clean pages of this request: the checked option, then the answers of warm().
+	 *
+	 * @var array<string, Slice>|null
+	 */
+	private static ?array $clean = null;
 
 	// --- Filter values ----------------------------------------------------------------
 
@@ -190,8 +200,8 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		if ( false !== $window ) {
 			return (string) array_keys( self::PERIODS )[ $window ];
 		}
-		// Other names, such as a one-off mode, are not a period of the meta.
-		return 1 === preg_match( '/^(?:patch_[0-9][0-9.]{0,15}|[a-z][a-z0-9_]{0,46}_(?:nerf|buff|ban|hotfix|balance))$/D', $period ) ? $period : '';
+		// Other names, such as a one-off mode, are not a period of the meta. An expansion window has no common ending.
+		return 1 === preg_match( '/^(?:patch_[0-9][0-9.]{0,15}|black_empire|[a-z][a-z0-9_]{0,46}_(?:nerf|buff|ban|hotfix|balance))$/D', $period ) ? $period : '';
 	}
 
 	// --- Slices -----------------------------------------------------------------------
@@ -201,7 +211,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 *
 	 * @param string                $format  Public format value.
 	 * @param array<string, string> $filters Validated filters.
-	 * @return Slice|null Null while the clean page has not been imported.
+	 * @return Slice|null Null while the clean page has not been imported for the current balance change.
 	 */
 	public static function slice( string $format, array $filters ): ?array {
 		if ( self::is_default( $format, $filters ) ) {
@@ -216,6 +226,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * @return bool Whether any of them changed.
 	 */
 	public static function refresh(): bool {
+		self::forget(); // The import before this call may have moved the catalogue to another balance change.
 		$stored = self::stored();
 		$fresh  = $stored;
 		foreach ( array_keys( self::FORMATS ) as $format ) {
@@ -225,39 +236,75 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 				$fresh[ $format ] = $slice;
 			}
 		}
-		return $fresh !== $stored && update_option( self::OPTION, $fresh, false );
+		return $fresh !== $stored && self::store( $fresh );
 	}
 
 	/**
-	 * Import once when the first visitor comes before the hourly task. The client backs off after a failure.
+	 * Ask for a clean page that nothing can answer: the first visitor came before the hourly task, or the balance
+	 * change has just moved. Parallel visitors do not wait for the same answer.
 	 *
-	 * @param string $format Public format value.
+	 * @param string                $format  Public format value.
+	 * @param array<string, string> $filters Validated filters.
+	 * @return bool Whether the page can be built again: the source answered, even with an empty slice.
 	 */
-	public static function warm( string $format ): void {
-		if ( ! isset( self::stored()[ $format ] ) ) {
-			self::refresh();
+	public static function warm( string $format, array $filters ): bool {
+		if ( ! self::is_default( $format, $filters ) || isset( self::stored()[ $format ] ) || get_transient( self::LOCK . $format ) ) {
+			return false;
 		}
+		set_transient( self::LOCK . $format, 1, self::LOCK_TTL );
+		$slice = self::fetch( $format, $filters );
+		delete_transient( self::LOCK . $format );
+		if ( 'error' === $slice['state'] ) {
+			return false;
+		}
+		$clean = array( $format => $slice ) + self::stored();
+		if ( 'ok' === $slice['state'] ) {
+			self::store( $clean );
+		}
+		self::$clean = $clean;
+		return true;
+	}
+
+	/** Read the option again. */
+	public static function forget(): void {
+		self::$clean = null;
 	}
 
 	/**
-	 * Stored clean pages by format.
+	 * Save the clean pages.
+	 *
+	 * @param array<string, Slice> $slices Slices by format.
+	 */
+	private static function store( array $slices ): bool {
+		self::forget();
+		return update_option( self::OPTION, $slices, false );
+	}
+
+	/**
+	 * Stored clean pages by format. A page about a previous balance change is not the current patch any more.
 	 *
 	 * @return array<string, Slice>
 	 */
 	private static function stored(): array {
+		if ( null !== self::$clean ) {
+			return self::$clean;
+		}
 		$option = get_option( self::OPTION, array() );
 		$stored = array();
 		foreach ( array_keys( self::FORMATS ) as $format ) {
-			$slice = is_array( $option ) ? ( $option[ $format ] ?? null ) : null;
-			if ( is_array( $slice ) && is_array( $slice['rows'] ?? null ) && is_array( $slice['options'] ?? null ) ) {
+			$slice  = is_array( $option ) ? ( $option[ $format ] ?? null ) : null;
+			$period = self::api_value( $format, 'period', HS_Meta_Data::defaults( $format )['period'] );
+			if ( is_array( $slice ) && '' !== $period && ( $slice['period'] ?? '' ) === $period && is_array( $slice['rows'] ?? null ) && is_array( $slice['options'] ?? null ) ) {
 				$stored[ $format ] = array(
 					'state'   => 'ok',
+					'period'  => $period,
 					'fetched' => (int) ( $slice['fetched'] ?? 0 ),
 					'rows'    => array_filter( $slice['rows'], 'is_array' ),
 					'options' => array_filter( $slice['options'], 'is_array' ),
 				);
 			}
 		}
+		self::$clean = $stored;
 		return $stored;
 	}
 
@@ -290,6 +337,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		$slice  = is_array( $result ) ? self::parse( $result['data'] ?? null, $format, $query ) : null;
 		return $slice ?? array(
 			'state'   => 'error',
+			'period'  => $query['period'],
 			'fetched' => 0,
 			'rows'    => array(),
 			'options' => array(),
@@ -319,6 +367,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		$ready   = true === ( $data['available'] ?? null ) && array() !== $rows && $fetched > 0;
 		return array(
 			'state'   => $ready ? 'ok' : 'empty',
+			'period'  => $query['period'],
 			'fetched' => $fetched,
 			'rows'    => $ready ? $rows : array(),
 			'options' => self::options( $format, $data['dimensions'] ),
@@ -386,86 +435,11 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 			foreach ( is_array( $dimensions[ $name ] ?? null ) ? array_slice( $dimensions[ $name ], 0, 60 ) : array() as $entry ) {
 				$api   = is_array( $entry ) ? self::text_at( $entry, 'value' ) : '';
 				$value = 'period' === $filter ? self::public_period( $format, $api ) : ( $known[ $api ] ?? null );
-				if ( null !== $value && ( '' !== $value || 'period' !== $filter ) ) {
+				if ( '' !== $api && null !== $value && ( '' !== $value || 'period' !== $filter ) ) {
 					$options[ $filter ][ $value ] = true === ( $entry['available'] ?? null );
 				}
 			}
 		}
 		return $options;
-	}
-
-	// --- Archetypes -------------------------------------------------------------------
-
-	/**
-	 * Archetype behind a provider name: its catalogue entry and page, or a readable name without a link.
-	 *
-	 * The Brawl has no catalogue. Its decks have Wild pages, and decks legal in Standard («STD …») can have theirs there.
-	 *
-	 * @param string $format  Public format value.
-	 * @param string $english Provider name.
-	 * @return array{slug: string, name: string, class: string, art: string, path: string}
-	 */
-	public static function archetype( string $format, string $english ): array {
-		$brawl = 'brawl' === $format;
-		$home  = $brawl ? 'wild' : $format;
-		$short = str_starts_with( $english, 'STD ' ) ? substr( $english, 4 ) : '';
-		$found = self::listed( $home, $english );
-		if ( null === $found && $brawl ) {
-			$found = self::listed( 'standard', '' !== $short ? $short : $english );
-			if ( null !== $found && '' !== $short ) {
-				$found['name'] .= self::STANDARD_MARK;
-			}
-		}
-		return $found ?? array(
-			'slug'  => self::slug( $english ),
-			'name'  => self::russian( $english, '' !== $short ),
-			'class' => self::class_of( $english ),
-			'art'   => $home,
-			'path'  => '',
-		);
-	}
-
-	/**
-	 * An archetype with a page.
-	 *
-	 * @param string $format  Catalogue format.
-	 * @param string $english Provider name.
-	 * @return array{slug: string, name: string, class: string, art: string, path: string}|null
-	 */
-	private static function listed( string $format, string $english ): ?array {
-		$slug = self::slug( $english );
-		$item = HS_Archetypes_Data::item( $format, $slug );
-		return null === $item ? null : array(
-			'slug'  => $slug,
-			'name'  => (string) $item['name'],
-			'class' => (string) $item['class'],
-			'art'   => $format,
-			'path'  => HS_Archetypes_Page::detail_path( $format, $slug ),
-		);
-	}
-
-	/**
-	 * Name from the site dictionary, from Morph, which drops the Standard mark, or from the class.
-	 *
-	 * @param string $english  Provider name.
-	 * @param bool   $standard Marked as a Standard deck.
-	 */
-	private static function russian( string $english, bool $standard ): string {
-		$slug  = self::slug( $english );
-		$entry = array(
-			'en'   => $english,
-			'name' => $english,
-		);
-		$name  = HS_Archetypes_Data::display_name( $slug, (string) HS_Archetypes_Links::translate( array( $slug => $entry ) )[ $slug ]['name'] );
-		if ( $name !== $english ) {
-			return $name;
-		}
-		$name = HS_Archetypes_Data::morph_label( $english );
-		if ( '' === $name && preg_match( '/^(?:STD )?(XL )?(DH|DK|[A-Z][a-z]+(?: [A-Z][a-z]+)?)$/D', $english, $match ) ) {
-			// Other decks of a class carry its name alone; XL decks have forty cards.
-			$class = 2 === strlen( $match[2] ) ? self::class_of( $match[2] ) : self::normalize_class( $match[2] );
-			$name  = '' === $class ? '' : ( '' === $match[1] ? '' : 'Ренатал ' ) . self::CLASSES[ $class ];
-		}
-		return '' === $name ? $english : $name . ( $standard ? self::STANDARD_MARK : '' );
 	}
 }

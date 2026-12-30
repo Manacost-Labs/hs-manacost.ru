@@ -159,7 +159,7 @@ final class HS_Meta_Data {
 			$fetched = $slice['fetched'];
 			foreach ( $slice['rows'] as $row ) {
 				if ( self::enough( $row, $filters['min'] ) ) {
-					$row = HS_Meta_Source::archetype( $format, (string) $row['en'] ) + $row;
+					$row = HS_Meta_Archetypes::find( $format, (string) $row['en'] ) + $row;
 					if ( '' === $filters['class'] || $row['class'] === $filters['class'] ) {
 						$rows[] = $row;
 					}
@@ -182,7 +182,7 @@ final class HS_Meta_Data {
 			'fetched' => $fetched,
 			'rows'    => $rows,
 			'options' => $options,
-			'failed'  => 0 === $fetched && 'error' === ( $slice['state'] ?? '' ),
+			'failed'  => 0 === $fetched && 'error' === ( $slice['state'] ?? 'error' ), // No source has answered yet.
 		);
 	}
 

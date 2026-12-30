@@ -175,10 +175,15 @@ final class HS_Meta_Page {
 			wp_safe_redirect( self::url( $format, $filters ), 301, 'Manacost' );
 			exit;
 		}
-		HS_Meta_Source::warm( $format );
 		$view = HS_Meta_Data::view( $format, $filters );
+		if ( $view['failed'] && HS_Meta_Source::warm( $format, $filters ) ) {
+			self::purge();
+			$view = HS_Meta_Data::view( $format, $filters );
+		}
 		if ( $view['failed'] ) {
-			nocache_headers(); // An outage is over in minutes; no cache may keep the message longer.
+			// An outage is over in minutes; neither a browser, an edge nor WP Rocket may keep the message longer.
+			nocache_headers();
+			add_filter( 'do_rocket_generate_caching_files', '__return_false' );
 		}
 		self::$body = HS_Meta_Render::page( $view );
 		HS_Meta_Seo::register( $view, array() !== $query );

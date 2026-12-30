@@ -848,7 +848,8 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
 	:is(#hs-bar, .hs-bar) label:has(select[name="rank"]):nth-child(n) { flex: 1 1 172px; }
 	:is(#hs-bar, .hs-bar) label:has(select[name="period"]):has(~ .hs-bar__more) { flex-grow: 4; }
 	:is(#hs-bar, .hs-bar) nav li > a { padding-inline: 9px; }
-	:is(#hs-bar, .hs-bar) form select:nth-child(n) { padding-inline: 8px; }
+	:is(#hs-bar, .hs-bar) form select { padding-inline: 8px; }
+	:is(#hs-bar, .hs-bar) form:has(.hs-bar__more) select { padding-inline: 8px; }
 	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
 }
 /* Three formats share one line down to the narrowest phone, where their pictures step aside. */
