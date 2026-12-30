@@ -81,7 +81,7 @@ check(await page.locator('ul.sf-menu, ul.td-mobile-main-menu').count() === 0, 'T
 check(await page.locator('link#hs-manacost-site-header-css[data-no-minify]').count() === 1, 'Header stylesheet is enqueued, kept out of minification');
 check(/site-header\.css\?ver=\d+\.\d+\.\d+-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
 check(await page.locator('head script#hs-site-header').count() === 1, 'Header script is inlined in <head>');
-check(await page.locator('.hs-hdr__section').count() === 6 && await page.locator('.hs-hdr__caret').count() === 5 && await page.locator('[data-hs-section="news"] > *').count() === 1, 'Six sections, «Новости» is a plain link');
+check(await page.locator('.hs-hdr__section').count() === 5 && await page.locator('.hs-hdr__caret').count() === 5, 'Five sections, each with an arrow');
 check(!(await page.content()).includes('Трекер'), 'No tracker button');
 const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
 check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
@@ -93,9 +93,10 @@ check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__car
 	return (s.maskImage || s.webkitMaskImage || '').startsWith('url("data:image/svg+xml') && i.offsetWidth >= 18;
 })), 'Bar controls are drawn as masks');
 
-// The bar: under a mouse a colour picture stands before every name and the arrow waits for keyboard focus; touch screens
-// keep the arrows, with the pictures from 1320px; the narrow bar has the trophy alone. Nothing overlaps at any width.
-for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200, false], [1440, false], [1280, true], [1319, true], [1320, true], [1366, true]]) {
+// The bar: every dropdown shows its arrow at any width. A colour picture stands before every name from 1141px; the
+// narrower bar has the trophy alone. Nothing overlaps at any width. The stand's bar is as wide as the window, the site's
+// box is 1124px from 1141px on: `need` is the room that the bar takes there, with the cabinet button (46px) added.
+for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1199, false], [1440, false], [1024, true], [1141, true], [1280, true], [1366, true]]) {
 	const barContext = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
 	const barPage = await barContext.newPage();
 	await barPage.route('**/*.{png,jpg,jpeg}', route => route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' }));
@@ -104,19 +105,19 @@ for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1200
 		const parts = [...document.querySelectorAll('.hs-hdr__home, .hs-hdr__sections > li, .hs-hdr__tools > *')].map(el => el.getBoundingClientRect());
 		const box = document.querySelector('.hs-hdr__bar').getBoundingClientRect();
 		const pictures = [...document.querySelectorAll('.hs-hdr__sections .hs-hdr__i-color')].filter(el => el.offsetWidth);
-		const caret = document.querySelector('.hs-hdr__caret');
-		const before = getComputedStyle(caret).opacity;
+		const carets = [...document.querySelectorAll('.hs-hdr__caret')];
+		const last = document.querySelector('.hs-hdr__sections > li:last-child').getBoundingClientRect().right;
 		return {
+			need: Math.round(box.width - document.querySelector('.hs-hdr__tools').getBoundingClientRect().left + last + (document.querySelector('.hs-hdr__account') ? 0 : 46)),
 			apart: parts.every((r, i) => i === 0 || r.left >= parts[i - 1].right - 0.5), inside: parts.every(r => r.left >= box.left && r.right <= box.right + 0.5),
-			pictures: pictures.length, drawn: pictures.every(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml') && el.offsetWidth >= 22), caret: before,
+			pictures: pictures.length, drawn: pictures.every(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml') && el.offsetWidth === 28), carets: carets.filter(el => getComputedStyle(el).opacity === '1' && el.offsetWidth >= 18 && el.querySelector('.hs-hdr__i').offsetWidth === 18).length,
 		};
 	});
-	const full = width > 1140 && !touch;
-	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (full || width >= 1320 ? 7 : 1) && bar.caret === (full ? '0' : '1'), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
-	if (full) {
+	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (width >= 1141 ? 6 : 1) && bar.carets === 5 && (width < 1141 || bar.need <= 1124), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
+	if (width >= 1141 && !touch) {
 		await barPage.locator('.hs-hdr__section .hs-hdr__label').first().focus();
 		await barPage.keyboard.press('Tab');
-		check(await barPage.evaluate(() => document.activeElement.matches('.hs-hdr__caret') && getComputedStyle(document.activeElement).opacity === '1'), `The arrow shows on keyboard focus at ${width}px`);
+		check(await barPage.evaluate(() => document.activeElement.matches('.hs-hdr__caret') && getComputedStyle(document.activeElement).outlineStyle !== 'none'), `The arrow takes keyboard focus at ${width}px`);
 	}
 	await barPage.screenshot({ path: `${shots}/bar-${width}${touch ? '-touch' : ''}.png`, clip: { x: 0, y: 0, width, height: 420 } });
 	await barContext.close();
@@ -199,8 +200,8 @@ await page.mouse.move(decksBox.x + decksBox.width - 20, decksBox.y + decksBox.he
 await page.waitForTimeout(300);
 check(await openOnes(page) === 'decks', 'A diagonal into the open dropdown does not switch to the next section');
 // A name without a dropdown closes the open one instead of leaving it over the page.
-await page.hover('[data-hs-section="news"] .hs-hdr__label');
-check(await settles(page, ''), 'Resting on «Новости» closes the open dropdown');
+await page.hover('.hs-hdr__lead .hs-hdr__label');
+check(await settles(page, ''), 'Resting on «Лента колод» closes the open dropdown');
 await page.hover('[data-hs-section="decks"] .hs-hdr__label');
 await settles(page, 'decks');
 const bgLabel = await page.locator('[data-hs-section="bg"] .hs-hdr__label').boundingBox();
@@ -228,7 +229,7 @@ await context.close();
 	await counted.evaluate(() => document.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }));
 	await counted.evaluate(() => document.addEventListener('auxclick', e => e.preventDefault()));
 	for (const [open, selector, place, to] of [
-		['', '[data-hs-section="news"] .hs-hdr__label', 'bar', '/category/novosti/'],
+		['', '.hs-hdr__lead .hs-hdr__label', 'bar', '/hearthstone-top-decks/'],
 		['', '.hs-hdr__secondary a[href$="/library/"]', 'second-row', '/library/'],
 		['decks', '#hs-hdr-dd-decks .hs-hdr__crest[href$="/mag/"]', 'dropdown-decks', '/hearthstone-top-decks/mag/'],
 		['meta', '#hs-hdr-dd-meta a[href$="/patches/"]', 'dropdown-meta', '/patches/'],
@@ -459,10 +460,10 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 	({ context, page } = await open(`${base}/`, w, h, m));
 	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
 	if (m) {
-		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 4 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5)), `All four quick links are in view at ${w}px`);
+		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 3 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5)), `All three quick links are in view at ${w}px`);
 	}
 	if (!m) {
-		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the six sections must end before VIP.
+		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the five sections must end before VIP.
 		check(await page.evaluate(() => {
 			// This WordPress has no reader's cabinet; its button takes room on the live site.
 			const row = document.querySelector('#hs-hdr .hs-hdr__tools');
@@ -471,7 +472,7 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 			}
 			const tools = row.getBoundingClientRect();
 			const items = [...document.querySelectorAll('#hs-hdr .hs-hdr__sections > li')].map(li => li.getBoundingClientRect());
-			return items.length === 7 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
+			return items.length === 6 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
 		}), `The bar fits in one row before the tools at ${w}px`);
 	}
 	await page.screenshot({ path: `${shots}/closed-${w}.png` });

@@ -21,7 +21,7 @@ final class HS_Manacost_Site_Header_Render {
 	public const LINE_ICONS = array( 'home', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun' );
 
 	/** Pages and sections: colour pictures (ops/site-header/build-color-icons.py). */
-	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'category', 'compare', 'crown', 'deck', 'dice', 'feed', 'grid', 'groups', 'hero', 'house', 'infinity', 'library', 'map', 'medal', 'mug', 'news', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'shield', 'sprout', 'star', 'sword', 'trend', 'trophy', 'video' );
+	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'category', 'compare', 'crown', 'deck', 'dice', 'feed', 'grid', 'groups', 'hero', 'house', 'infinity', 'library', 'map', 'medal', 'minion', 'mug', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'sprout', 'star', 'sword', 'trend', 'trophy', 'video' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;
@@ -135,7 +135,7 @@ final class HS_Manacost_Site_Header_Render {
 		$id     = sanitize_key( (string) ( $section['id'] ?? '' ) );
 		$label  = (string) ( $section['label'] ?? '' );
 		$groups = self::groups( $section, 'desktop' );
-		$html   = '<li class="hs-hdr__section' . ( $groups ? '' : ' hs-hdr__section--link' ) . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
+		$html   = '<li class="hs-hdr__section' . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
 			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
 		if ( ! $groups ) {
 			return $html . '</li>';

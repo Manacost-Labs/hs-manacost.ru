@@ -30,7 +30,7 @@ ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
 
 def rule(file: Path) -> str:
     source = file.read_text(encoding="utf-8").strip()
-    if "\n" in source or "<?" in source or "<!" in source:
+    if any(mark in source for mark in ("\n", "\\", "<?", "<!")) or source.count("xmlns") != 1:
         raise SystemExit(f"{file.name}: expected one line with the <svg> element alone")
     nodes = list(ET.fromstring(source).iter())
     gradients = {node.get("id") for node in nodes if node.tag.endswith("linearGradient")}
