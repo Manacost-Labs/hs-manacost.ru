@@ -533,16 +533,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function morph_rows( array $rows ): array {
-		$names = array();
-		foreach ( array( 'standard', 'wild' ) as $format ) {
-			$file = __DIR__ . '/morph-' . $format . '.json';
-			$data = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
-			if ( is_array( $data ) ) {
-				$names = array_replace( $names, $data );
-			}
-		}
 		foreach ( $rows as $index => $row ) {
-			$label = self::morph_label( (string) ( $row['en'] ?? '' ), $names );
+			$label = self::morph_label( (string) ( $row['en'] ?? '' ) );
 			if ( '' !== $label && $label !== $row['name'] ) {
 				$rows[ $index ]['alias'] = $row['name'];
 				$rows[ $index ]['name']  = $label;
@@ -552,12 +544,33 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * Both Morph dictionaries, read once per request.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function morph_names(): array {
+		static $names = null;
+		if ( null === $names ) {
+			$names = array();
+			foreach ( array( 'standard', 'wild' ) as $format ) {
+				$file = __DIR__ . '/morph-' . $format . '.json';
+				$data = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
+				if ( is_array( $data ) ) {
+					$names = array_replace( $names, $data );
+				}
+			}
+		}
+		return $names;
+	}
+
+	/**
+	 * Morph name of an archetype, '' when the dictionary does not know it.
 	 * Spellings from data/renames.json and Wild modifiers from data/formats.json.
 	 *
-	 * @param string               $english Provider name.
-	 * @param array<string, mixed> $names   Morph dictionary.
+	 * @param string $english Provider name.
 	 */
-	private static function morph_label( string $english, array $names ): string {
+	public static function morph_label( string $english ): string {
+		$names     = self::morph_names();
 		$plan      = strtr(
 			$english,
 			array(

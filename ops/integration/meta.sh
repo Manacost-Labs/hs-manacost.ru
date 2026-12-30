@@ -26,7 +26,8 @@ plugins="$site/wp-content/mu-plugins"
 cp -a wordpress/mu-plugins/hs-meta{,.php} "$plugins/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$plugins/hs-manacost-site-header/"
 cp tests/archetypes/head-plugin.php "$plugins/zz-meta-head-fixture.php"
-chmod -R a+rX "$plugins/hs-meta" "$plugins/hs-meta.php" "$plugins/zz-meta-head-fixture.php" "$plugins/hs-manacost-site-header/tree.php" "$site/.integration"
+cp tests/meta/api-fixture.php "$plugins/zz-meta-api-fixture.php"
+chmod -R a+rX "$plugins/hs-meta" "$plugins/hs-meta.php" "$plugins/zz-meta-head-fixture.php" "$plugins/zz-meta-api-fixture.php" "$plugins/hs-manacost-site-header/tree.php" "$site/.integration"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 cli() { "${compose[@]}" run --rm -T cli "$@"; }
 cli option update hs_manacost_site_header 1 --quiet
@@ -48,9 +49,11 @@ audit() {
 }
 audit /meta/ standard primary
 audit /meta/wild/ wild primary
+audit /meta/brawl/ brawl primary
 audit /meta/ standard-mirror mirror
 audit /meta/wild/ wild-mirror mirror
 audit '/meta/?rank=legend' filtered primary --expect-noindex
+audit '/meta/?vs=mage' opponent primary --expect-noindex
 cli option update blog_public 0 --quiet
 audit /meta/ hidden staging
 cli option update blog_public 1 --quiet

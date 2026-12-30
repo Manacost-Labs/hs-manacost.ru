@@ -172,7 +172,7 @@ html[data-hs-theme="dark"] {
 [data-hs-modes] [data-hs-mode="wild"] { --hs-mode-position: 50%; }
 [data-hs-modes] [data-hs-mode="bg"] { --hs-mode-position: 100%; }
 
-[data-hs-modes] :is([data-hs-mode="standard"], [data-hs-mode="standart"], [data-hs-mode="wild"], [data-hs-mode="volnyj"], [data-hs-mode="bg"])::before {
+[data-hs-modes] :is([data-hs-mode="standard"], [data-hs-mode="standart"], [data-hs-mode="wild"], [data-hs-mode="volnyj"], [data-hs-mode="brawl"], [data-hs-mode="bg"])::before {
 	content: "";
 	width: 26px;
 	height: 26px;
@@ -180,6 +180,7 @@ html[data-hs-theme="dark"] {
 	background: url("modes.webp") var(--hs-mode-position) 50% / 300% 100% no-repeat;
 	pointer-events: none;
 }
+[data-hs-modes] [data-hs-mode="brawl"]::before { background: url("mode-brawl.webp") 50% / contain no-repeat; }
 
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] label:hover input:not(:checked) + [data-hs-mode],
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] a[data-hs-mode]:not([aria-current]):hover {
@@ -783,6 +784,52 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
 :is(#hs-bar, .hs-bar) label[hidden] { display: none; }
 :is(#hs-bar, .hs-bar) :is(.hs-decks-view-switch, [data-hs-swap-nav="view"]) { margin: 0 0 0 auto; }
 :is(#hs-bar, .hs-bar) form:has(.hs-bar__second) ~ [data-hs-swap-nav="view"] { margin-left: 0; }
+/* Lists of HS_Tool_Controls::more(): a row of equal columns, folded under a button on phones. A browser without
+   ::details-content keeps the button on every width. */
+:is(#hs-bar, .hs-bar) label:has(~ .hs-bar__more) { flex: 1 1 140px; }
+:is(#hs-bar, .hs-bar) .hs-bar__more { flex: 1 0 100%; min-width: 0; margin: 0; }
+:is(#hs-bar, .hs-bar) .hs-bar__more > div { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(#hs-bar, .hs-bar) .hs-bar__more label { flex: 1 1 120px; }
+:is(#hs-bar, .hs-bar) .hs-bar__more > summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 0 12px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: var(--hs-tool-radius);
+	background: var(--hs-field, #fff);
+	color: var(--hs-filter-text);
+	font: 400 16px/1.2 Roboto, Arial, sans-serif;
+	list-style: none;
+	cursor: pointer;
+}
+:is(#hs-bar, .hs-bar) .hs-bar__more > summary::-webkit-details-marker { display: none; }
+:is(#hs-bar, .hs-bar) .hs-bar__more > summary::after {
+	content: "";
+	width: 7px;
+	height: 7px;
+	margin: -4px 3px 0;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+:is(#hs-bar, .hs-bar) .hs-bar__more[open] > summary { margin-bottom: 8px; }
+:is(#hs-bar, .hs-bar) .hs-bar__more[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+:is(#hs-bar, .hs-bar) .hs-bar__more > summary:focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 1px; }
+@supports selector(::details-content) {
+	@media (min-width: 768px) {
+		:is(#hs-bar, .hs-bar) .hs-bar__more > summary { display: none; }
+		:is(#hs-bar, .hs-bar) .hs-bar__more::details-content { content-visibility: visible; }
+	}
+}
+@media (max-width: 1018px) {
+	:is(#hs-bar, .hs-bar) .hs-bar__more label { flex-basis: 30%; }
+	:is(#hs-bar, .hs-bar) label:has(select[name="rank"]):has(~ .hs-bar__more) { flex-basis: 172px; }
+	:is(#hs-bar, .hs-bar) label:has(~ .hs-bar__more) select:nth-child(n) { padding-inline: 8px; }
+}
+
 /* One choice printed twice: links where they fit, a list of the form on phones. */
 @media (min-width: 768px) { :is(#hs-bar, .hs-bar) label.hs-bar__phone { display: none; } }
 :is(#hs-bar, .hs-bar) label:has(input) { flex: 1 1 200px; max-width: 320px; }
@@ -795,10 +842,23 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
 	:is(#hs-bar, .hs-bar) nav[data-hs-swap-nav="class"] li > a:is(a, :has(img)) { min-width: 0; padding: 0; }
 	:is(#hs-bar, .hs-bar) label:has(input) { flex-basis: 100%; max-width: none; }
 	:is(#hs-bar, .hs-bar) label:has(select):nth-child(n) { order: 0; flex: 1 1 120px; margin: 0; }
+	/* The button shares a row with a list before it until it opens. */
+	:is(#hs-bar, .hs-bar) .hs-bar__more:not([open]) { flex: 1 1 120px; }
+	:is(#hs-bar, .hs-bar) .hs-bar__more label:nth-child(n) { flex-basis: calc(50% - 4px); }
 	:is(#hs-bar, .hs-bar) label:has(select[name="rank"]):nth-child(n) { flex: 1 1 172px; }
+	:is(#hs-bar, .hs-bar) label:has(select[name="period"]):has(~ .hs-bar__more) { flex-grow: 4; }
 	:is(#hs-bar, .hs-bar) nav li > a { padding-inline: 9px; }
-	:is(#hs-bar, .hs-bar) form select { padding-inline: 8px; }
+	:is(#hs-bar, .hs-bar) form select:nth-child(n) { padding-inline: 8px; }
 	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
+}
+/* Three formats share one line down to the narrowest phone, where their pictures step aside. */
+@media (max-width: 460px) {
+	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode] { gap: 3px; padding-inline: 3px; font-size: 14px; }
+	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode]::before { width: 20px; height: 20px; }
+}
+@media (max-width: 359px) {
+	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode]::before { display: none; }
+	:is(#hs-bar, .hs-bar) .hs-bar__more label:nth-child(n) { flex-basis: 100%; }
 }
 
 :is(#hs-sec, .hs-sec) {

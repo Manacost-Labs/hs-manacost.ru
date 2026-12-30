@@ -148,6 +148,13 @@ if ($scenario === 'success') {
     foreach ([['base' => '../'], ['card' => ['BE_044']], ['format' => 'arena'], ['base' => 0], ['other' => 1]] as $bad) {
         check(is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $bad + $query)), 'Reject invalid selection');
     }
+    $slice = ['format' => 'brawl', 'rank' => 'top_5k', 'period' => 'patch_37.2.2', 'coin' => 'on_coin', 'opponent_class' => 'MAGE', 'region' => 'EU', 'mode' => 'fresh', 'min_games' => '10'];
+    check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', $slice)), 'Meta slice is readable');
+    foreach ([['format' => 'arena'], ['rank' => 'top_9000'], ['period' => '../x'], ['period' => ['past_day']], ['coin' => ''], ['opponent_class' => 'mage'], ['region' => 'XX'], ['mode' => 'raw'], ['min_games' => '1'], ['limit' => '9']] as $bad) {
+        check(is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', $bad + $slice)), 'Reject an unknown filter of the slice');
+    }
+    check(is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', array_diff_key($slice, ['region' => 1]))), 'A slice names every filter');
+    check(is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice/x', $slice)), 'No other route below the slice');
 }
 if ($scenario === 'success') {
     foreach (['hsreplay_cards_legend_7d', 'hsreplay_cards_diamond_7d', 'hsreplay_cards_wild_legend_7d', 'hsreplay_cards_wild_diamond_7d'] as $dataset) {

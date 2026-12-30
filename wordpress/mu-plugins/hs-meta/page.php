@@ -13,6 +13,7 @@ final class HS_Meta_Page {
 	public const PATHS = array(
 		'standard' => '/meta/',
 		'wild'     => '/meta/wild/',
+		'brawl'    => '/meta/brawl/',
 	);
 
 	private const DISABLE_OPTION = 'hs_meta_disabled';
@@ -49,17 +50,21 @@ final class HS_Meta_Page {
 	}
 
 	/**
-	 * Invalidate public HTML when a new catalogue or slice was committed.
+	 * Refresh the clean pages with the hourly import. Invalidate public HTML when a catalogue or slice changed.
 	 *
 	 * @param array<string,mixed> $stats Import counters.
 	 */
 	public static function synced( array $stats ): void {
-		if ( ! empty( $stats['updated'] ) && ! self::disabled() ) {
+		if ( self::disabled() ) {
+			return;
+		}
+		$changed = HS_Meta_Source::refresh();
+		if ( $changed || ! empty( $stats['updated'] ) ) {
 			self::purge();
 		}
 	}
 
-	/** Purge only the two meta lists on the primary and mirror. */
+	/** Purge only the meta lists on the primary and mirror. */
 	public static function purge(): void {
 		HS_Archetypes_Page::purge( array_values( self::PATHS ) );
 	}
@@ -71,7 +76,7 @@ final class HS_Meta_Page {
 	 * @param array<string,string> $filters Validated filters.
 	 */
 	public static function url( string $format, array $filters = array() ): string {
-		$args = array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS );
+		$args = array_diff_assoc( $filters, HS_Meta_Data::defaults( $format ) );
 		if ( 'name' === ( $args['sort'] ?? '' ) ) {
 			$args['order'] = $filters['order']; // Names run from A by default, the other columns from the largest.
 		}
@@ -86,7 +91,7 @@ final class HS_Meta_Page {
 	 */
 	public static function request( $vars ) {
 		$path = strtolower( HS_Archetypes_Page::request_path() );
-		if ( ! preg_match( '#^/(?:standard/)?meta(?:/(standard|wild))?/?$#D', $path, $match ) ) {
+		if ( ! preg_match( '#^/(?:standard/)?meta(?:/(standard|wild|brawl))?/?$#D', $path, $match ) ) {
 			return self::legacy_detail( $path, $vars );
 		}
 		if ( self::disabled() ) {
@@ -141,7 +146,7 @@ final class HS_Meta_Page {
 	}
 
 	/**
-	 * Override the theme attachment check for our two lists.
+	 * Override the theme attachment check for our lists.
 	 *
 	 * @param mixed    $handled Previous decision.
 	 * @param WP_Query $query   WordPress query.
@@ -165,12 +170,16 @@ final class HS_Meta_Page {
 			exit;
 		}
 		$query   = wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public read-only filters.
-		$filters = HS_Meta_Data::selection( $query );
+		$filters = HS_Meta_Data::selection( $query, $format );
 		if ( HS_Archetypes_Page::request_path() !== self::PATHS[ $format ] || isset( $query['format'] ) ) {
 			wp_safe_redirect( self::url( $format, $filters ), 301, 'Manacost' );
 			exit;
 		}
-		$view       = HS_Meta_Data::view( $format, $filters );
+		HS_Meta_Source::warm( $format );
+		$view = HS_Meta_Data::view( $format, $filters );
+		if ( $view['failed'] ) {
+			nocache_headers(); // An outage is over in minutes; no cache may keep the message longer.
+		}
 		self::$body = HS_Meta_Render::page( $view );
 		HS_Meta_Seo::register( $view, array() !== $query );
 		add_filter( 'template_include', static fn(): string => __DIR__ . '/template.php', 100 );

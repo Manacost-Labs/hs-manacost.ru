@@ -289,11 +289,12 @@ final class HS_Card_Library_Render {
 	 * @param array<int|string, string> $options Value => label; '' is «all».
 	 * @param string                    $value   Selected value.
 	 * @param string                    $fallback Value left out of the address.
+	 * @param string[]                  $disabled Values without data; the selected one is never disabled.
 	 */
-	public static function select( string $name, string $label, array $options, string $value, string $fallback = '' ): string {
+	public static function select( string $name, string $label, array $options, string $value, string $fallback = '', array $disabled = array() ): string {
 		$html = '<label class="hscl-field"><span>' . esc_html( $label ) . '</span><select name="' . esc_attr( $name ) . '" data-default="' . esc_attr( $fallback ) . '">';
 		foreach ( $options as $key => $text ) {
-			$html .= '<option value="' . esc_attr( (string) $key ) . '"' . ( (string) $key === $value ? ' selected' : '' ) . '>' . esc_html( $text ) . '</option>';
+			$html .= '<option value="' . esc_attr( (string) $key ) . '"' . ( (string) $key === $value ? ' selected' : ( in_array( (string) $key, $disabled, true ) ? ' disabled' : '' ) ) . '>' . esc_html( $text ) . '</option>';
 		}
 		return $html . '</select></label>';
 	}

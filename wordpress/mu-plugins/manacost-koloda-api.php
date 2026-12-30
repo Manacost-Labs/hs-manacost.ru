@@ -174,7 +174,7 @@ final class Manacost_Koloda_API {
 		$routes  = array(
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
-			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/minions/stats|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/minions/stats|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta(?:/slice)?|archetypes(?:/(?:history|analysis))?))$#D',
 			'#^/v1/hsguru/mulligan(?:/(?:slices|coverage))?$#D',
 			'#^/datasets/hsguru_fun_decks$#D',
 			'#^/v1/leaderboards(?:/(?:seasons|stats|player|players))?$#D',
@@ -218,6 +218,9 @@ final class Manacost_Koloda_API {
 		}
 		if ( str_starts_with( $path, '/v1/hsreplay/assemble' ) ) {
 			return self::assemble_query( $path, $query );
+		}
+		if ( '/v1/hsguru/meta/slice' === $path ) {
+			return self::slice_query( $query );
 		}
 		if ( '/v1/battlegrounds/minions/stats' === $path ) {
 			return 3 === count( $query ) && '500' === ( $query['limit'] ?? null ) && 'TOP_50_PERCENT' === ( $query['mmr'] ?? null ) && 'LAST_7_DAYS' === ( $query['period'] ?? null );
@@ -323,6 +326,33 @@ final class Manacost_Koloda_API {
 		}
 		return 3 === count( $query ) && is_string( $query['card'] ?? null ) && is_string( $query['base'] ?? null )
 			&& preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $query['card'] ) && preg_match( '/^(?:top|[1-9][0-9]{0,11})$/D', $query['base'] );
+	}
+
+	/**
+	 * A meta slice always names every filter, so equal selections share one cached answer.
+	 *
+	 * @param array<string, mixed> $query Exact resource parameters.
+	 */
+	private static function slice_query( array $query ): bool {
+		$rules = array(
+			'format'         => 'standard|wild|brawl',
+			'rank'           => 'all|bronze_plat|diamond_4to1|diamond_to_legend|legend|top_(?:5k|legend|500|100)',
+			'period'         => '[a-z][a-z0-9_.]{1,39}',
+			'coin'           => 'any_player|going_first|on_coin',
+			'opponent_class' => 'any|DEATHKNIGHT|DEMONHUNTER|DRUID|HUNTER|MAGE|PALADIN|PRIEST|ROGUE|SHAMAN|WARLOCK|WARRIOR',
+			'region'         => 'any|EU|AM|AP|CN|unknown',
+			'mode'           => 'aggregated|fresh',
+			'min_games'      => '10',
+		);
+		if ( count( $query ) !== count( $rules ) ) {
+			return false;
+		}
+		foreach ( $rules as $name => $rule ) {
+			if ( ! is_string( $query[ $name ] ?? null ) || ! preg_match( '/^(?:' . $rule . ')$/D', $query[ $name ] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

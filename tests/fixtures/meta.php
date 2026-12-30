@@ -5,6 +5,26 @@ define('ABSPATH', '/');
 define('DAY_IN_SECONDS', 86400);
 define('HOUR_IN_SECONDS', 3600);
 $options = $hooks = $purges = [];
+// The meta slice endpoint: answers by format, or null for an outage.
+final class Manacost_Koloda_API {
+    public static array $asked = [], $answers = [];
+    public static function get(string $path, array $query, int $keep) {
+        check($path === '/v1/hsguru/meta/slice', 'Only the slice endpoint is read');
+        self::$asked[] = $query;
+        $answer = self::$answers[$query['format']] ?? null;
+        if (null === $answer) { return new WP_Error(); }
+        return ['data' => ['data' => ($answer['data'] ?? []) + $query, 'meta' => ['fetched_at' => $answer['at']]]];
+    }
+}
+class WP_Error {}
+/** Dimensions of the provider: value => has data beside the other filters. */
+function dimensions(array $values) {
+    return array_map(static fn($list) => array_map(static fn($value, $ready) => ['value' => $value, 'available' => $ready], array_keys($list), $list), $values);
+}
+function deck($name, $wr, $pop, $games) { return ['archetype' => $name, 'winrate' => $wr, 'games' => $games, 'popularity' => $pop, 'turns' => 9.1, 'duration_minutes' => 7.2, 'climbing_speed' => 0.4]; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function wp_json_file_decode($file, $options = []) { return json_decode((string) file_get_contents($file), !empty($options['associative'])); }
+function nocache_headers() { $GLOBALS['nocache'] = ($GLOBALS['nocache'] ?? 0) + 1; }
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$priority][] = $callback; }
 function add_action(...$args) { add_filter(...$args); }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
@@ -44,7 +64,7 @@ function check_redirect($from, $to) {
     }
 }
 function meta_sitemap() {
-    return array_values(array_intersect(HS_Manacost_SEO_Sections_Sitemap::section_urls(), [home_url('/meta/'), home_url('/meta/wild/')]));
+    return array_values(array_intersect(HS_Manacost_SEO_Sections_Sitemap::section_urls(), array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/'])));
 }
 $plugins = __DIR__ . '/../../wordpress/mu-plugins/';
 require $plugins . 'hs-archetypes.php';
@@ -57,20 +77,20 @@ $renameHooks = ['edited_deck_archetype', 'hs_archetypes_lookup_updated'];
 $registered = $hooks;
 check(in_array(['HS_Meta_Page', 'pre_handle_404'], $hooks['pre_handle_404'][20], true), 'after Newspaper');
 $tables = $hooks['hs_meta_table_paths'][10][0] ?? null;
-check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/'] === $tables([]), 'Expose both public tables to report archives');
+check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/', 'brawl' => '/meta/brawl/'] === $tables([]), 'Expose the public tables to report archives');
 foreach (['hs_meta_disabled', 'hs_archetypes_disabled'] as $option) {
     $options[$option] = true;
     check([] === $tables([]), "Hide table links when $option is enabled");
     unset($options[$option]);
 }
-foreach (['/meta/' => 'standard', '/meta/wild/' => 'wild', '/standard/meta/' => 'standard',
+foreach (['/meta/' => 'standard', '/meta/wild/' => 'wild', '/meta/brawl/' => 'brawl', '/standard/meta/' => 'standard',
           '/standard/meta/wild' => 'wild', '/META' => 'standard'] as $path => $format) {
     $_SERVER['REQUEST_URI'] = $path;
     check(HS_Meta_Page::request([])['hs_meta'] === $format, "route $path");
 }
 $_SERVER['REQUEST_URI'] = '/category/meta-game/';
 check(HS_Meta_Page::request(['old']) === ['old'], 'leave unrelated paths alone');
-foreach (['/meta/unknown/', '/meta/wild/unknown/', '/meta/wild/extra/path/'] as $path) {
+foreach (['/meta/unknown/', '/meta/wild/unknown/', '/meta/wild/extra/path/', '/meta/brawl/unknown/'] as $path) {
     $_SERVER['REQUEST_URI'] = $path;
     check(HS_Meta_Page::request(['attachment' => 'unknown']) === ['error' => '404'], "404 for $path");
 }
@@ -122,8 +142,10 @@ $options[HS_Archetypes_Assets::ART_OPTION] = [
 ];
 $html = HS_Meta_Render::page($view);
 check(!str_contains($html, '<ul class="hs-cat-head__stats"></ul>'), 'No empty stats in banner');
-check(!str_contains($html, '<details') && substr_count($html, 'class="hs-bar"') === 1, 'One open filter panel');
-check(str_contains($html, '<select name="rank"') && str_contains($html, '<select name="period"') && str_contains($html, '<select name="min"') && str_contains($html, 'name="sort" value="popularity"') === false, 'Lists of the panel form');
+check(substr_count($html, 'class="hs-bar"') === 1 && str_contains($html, '<details class="hs-bar__more"><summary>'), 'One panel, the rare filters stay folded on phones');
+preg_match_all('/<select name="([a-z]+)"/', $html, $lists);
+check($lists[1] === ['rank', 'period', 'sort', 'vs', 'coin', 'region', 'data', 'min'], 'Lists of the panel form');
+check(str_contains($html, '<option value="legend" selected') && str_contains($html, 'name="sort" value="popularity"') === false, 'The form shows the active choice');
 check(str_contains($html, '/archetypes/wild/ramp-druid/') && str_contains($html, 'Рамп &lt;Друид&gt;'), 'link and escaping');
 check(str_contains($html, 'data-hs-swap="meta"') && str_contains($html, 'data-hs-swap-nav'), 'soft navigation');
 check(!preg_match('/hs_tooltip_img|hearthpulse|hsguru|[?&]format=|https:\/\/hs-manacost\.ru\/wp-content/i', $html), 'clean render');
@@ -146,7 +168,7 @@ foreach (['asc', 'desc'] as $order) {
     parse_str((string) parse_url(HS_Meta_Page::url('standard', HS_Meta_Data::selection(['sort' => 'name', 'order' => $order])), PHP_URL_QUERY), $query);
     check(HS_Meta_Data::selection($query)['order'] === $order, "The address of names keeps its direction ($order)");
 }
-$rising = (new ReflectionMethod(HS_Meta_Render::class, 'controls'))->invoke(null, 'standard', HS_Meta_Data::selection(['sort' => 'winrate', 'order' => 'asc']));
+$rising = (new ReflectionMethod(HS_Meta_Render::class, 'controls'))->invoke(null, ['format' => 'standard', 'filters' => HS_Meta_Data::selection(['sort' => 'winrate', 'order' => 'asc']), 'options' => []]);
 check((bool) preg_match('/<option value="winrate-asc"[^>]*selected/', $rising) && str_contains($rising, '<option value="games"') && !str_contains($rising, 'name="order"'), 'Another column does not inherit the direction');
 $options[HS_Archetypes_Assets::ART_OPTION]['files']['EX1_001']['tile'] = true;
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
@@ -197,10 +219,105 @@ unset($options['hs_meta_disabled']);
 HS_Meta_Page::synced(['updated' => 0]);
 check(!$purges, 'unchanged sync');
 HS_Meta_Page::synced(['updated' => 1]);
-check($purges === [[home_url('/meta/'), home_url('/meta/wild/')]], 'targeted purge');
+$lists = [array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/'])];
+check($purges === $lists, 'targeted purge');
 foreach ($renameHooks as $event) {
     $purges = [];
     foreach ($registered[$event][10] ?? [] as $callback) { $callback(); }
-    check($purges === [[home_url('/meta/'), home_url('/meta/wild/')]], "purge on $event");
+    check($purges === $lists, "purge on $event");
 }
+
+// --- Filters of the slice endpoint ---------------------------------------------------
+$api = Manacost_Koloda_API::class;
+$choice = ['vs' => 'mage', 'coin' => 'second', 'region' => 'asia', 'data' => 'fresh', 'rank' => 'top100', 'period' => '6h', 'min' => '10'];
+check(array_diff_assoc(HS_Meta_Data::selection($choice), HS_Meta_Data::DEFAULTS) == $choice, 'Every new filter is accepted');
+foreach (['vs' => 'MAGE', 'coin' => 'on_coin', 'region' => ['EU'], 'data' => 'aggregated', 'rank' => 'top_100', 'period' => 'patch_99', 'min' => '99'] as $filter => $value) {
+    check(HS_Meta_Data::selection([$filter => $value]) == HS_Meta_Data::DEFAULTS, "Unknown value of $filter is ignored");
+}
+check(HS_Meta_Data::selection([], 'brawl') == ['rank' => 'all', 'period' => 'week'] + HS_Meta_Data::DEFAULTS && HS_Meta_Page::url('brawl', HS_Meta_Data::selection([], 'brawl')) === '/meta/brawl/', 'The Brawl opens on its week at all ranks');
+check(HS_Meta_Page::url('brawl', HS_Meta_Data::selection(['rank' => 'diamond', 'period' => 'patch'], 'brawl')) === '/meta/brawl/?rank=diamond&period=patch', 'Values away from the Brawl defaults stay in the address');
+
+// An outage before the first import: a message for people, nothing for search engines and caches.
+$options['hs_meta_slices'] = [];
+$outage = HS_Meta_Data::view('standard', HS_Meta_Data::selection($choice));
+check($outage['failed'] && str_contains(HS_Meta_Render::page($outage), 'Статистика временно недоступна') && str_contains(HS_Meta_Render::page($outage), 'href="/meta/">Сбросить фильтры</a>'), 'An outage is not an empty sample');
+check(!HS_Meta_Source::refresh() && !$options['hs_meta_slices'], 'An outage stores nothing');
+function status_header($code) {}
+$_SERVER['REQUEST_URI'] = '/meta/wild/?vs=mage';
+$_GET = ['vs' => 'mage'];
+$wp_query = new class { function get($name) { return 'hs_meta' === $name ? 'wild' : ''; } };
+HS_Meta_Page::prepare();
+check(1 === ($nocache ?? 0) && str_contains(HS_Meta_Page::body(), 'временно недоступна'), 'The message of an outage is not cached');
+$_GET = [];
+
+// The clean page of every format is stored with the import. The Brawl has no catalogue behind it.
+$now = strtotime('2026-12-30T10:00:00Z');
+$at = static fn(int $time): string => gmdate('Y-m-d\TH:i:s\Z', $time);
+$known = dimensions([
+    'rank' => ['all' => true, 'diamond_to_legend' => true, 'top_100' => false, 'top_9000' => true],
+    'period' => ['patch_37' => true, 'patch_36.6' => true, 'black_empire_ban' => true, 'brawl' => true, 'past_3_hours' => false, 'past_week' => true],
+    'coin' => ['any_player' => true, 'going_first' => true, 'on_coin' => false], 'opponent_class' => ['any' => true, 'MAGE' => true, 'DRUID' => false],
+    'region' => ['any' => true, 'EU' => true, 'CN' => false], 'mode' => ['aggregated' => true, 'fresh' => true],
+]);
+$answer = static fn(int $time, array $decks): array => ['at' => $at($time), 'data' => ['available' => true, 'items' => $decks, 'dimensions' => $known]];
+$decks = [deck('Fire Mage', 58, 12, 900), deck('Ramp Druid', 51, 9, 30), deck('STD Ramp Druid', 53, 3, 800), deck('XL Deckless Warlock', 56, 2, 700), deck('Tiny Rogue', 90, 0.1, 9), deck('', 50, 1, 500)];
+foreach (['standard', 'wild', 'brawl'] as $format) { $api::$answers[$format] = $answer($now, $decks); }
+$purges = [];
+HS_Meta_Page::synced(['updated' => 0]);
+check($purges === $lists && $autoload['hs_meta_slices'] === false, 'New numbers purge the lists and stay out of autoload');
+check(array_map(static fn($slice) => count($slice['rows']), $options['hs_meta_slices']) === ['standard' => 4, 'wild' => 4, 'brawl' => 4], 'Rows without a name or below ten games are dropped');
+HS_Meta_Page::synced(['updated' => 0]);
+check($purges === $lists, 'The same numbers purge nothing');
+$stored = $options['hs_meta_slices'];
+foreach ([['wild', $answer($now - 60, $decks)], ['wild', null], ['wild', ['at' => $at($now + 60), 'data' => ['rank' => 'legend'] + $answer($now, $decks)['data']]], ['wild', ['at' => $at($now + 60), 'data' => ['available' => false] + $answer($now, [])['data']]]] as [$format, $bad]) {
+    $api::$answers[$format] = $bad;
+    check(!HS_Meta_Source::refresh() && $options['hs_meta_slices'] === $stored, 'An older, failed, foreign or empty answer keeps the stored numbers');
+}
+$api::$answers['wild'] = $answer($now, $decks);
+
+// The newer source wins: the archetype snapshot is from 10 December here.
+$api::$asked = [];
+$newer = HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS);
+check($newer['fetched'] === $now && array_column($newer['rows'], 'en')[0] === 'Fire Mage' && !$api::$asked, 'A fresher slice replaces the snapshot without a request');
+$options[$key]['fetched'] = $now + 60;
+$options[$key]['rows']['ramp-druid']['pop'] = 5.0;
+HS_Archetypes_Data::forget();
+check(HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS)['fetched'] === $now + 60, 'A fresher snapshot is not replaced');
+check(array_column(HS_Meta_Data::view('standard', HS_Meta_Data::selection(['min' => '10']))['rows'], 'games') === [900, 700, 800, 30], 'Small samples come from the slice, the snapshot starts from a hundred');
+
+// Another combination asks for exactly that slice; the threshold and the class do not split the cached answer.
+$filtered = HS_Meta_Data::view('standard', HS_Meta_Data::selection(['class' => 'druid', 'min' => '20', 'period' => 'patch'] + $choice));
+check($api::$asked === [['format' => 'standard', 'min_games' => '10', 'rank' => 'top_100', 'period' => 'patch_37', 'coin' => 'on_coin', 'opponent_class' => 'MAGE', 'region' => 'AP', 'mode' => 'fresh']], 'One request with the names of the provider');
+check(array_column($filtered['rows'], 'games') === [800, 30], 'Class and threshold are applied to the slice');
+$page = HS_Meta_Render::page($filtered);
+foreach (['Топ-100', 'Против мага', 'Второй ход', 'Азия', 'Свежие данные'] as $fact) {
+    check(str_contains(strstr($page, '<main', true), $fact), "$fact is named in the head");
+}
+check((bool) preg_match('/<details class="hs-bar__more" open>/', $page), 'Active rare filters are unfolded');
+check(str_contains($page, 'name="class" value="druid"'), 'The form keeps the class');
+
+// Values without data beside the other filters are visible and cannot be chosen; the active one always can.
+$panel = HS_Meta_Render::page($newer);
+foreach (['value="top100" disabled>Топ-100', 'value="3h" disabled>3 часа', 'value="second" disabled>Второй ход', 'value="druid" disabled>Против друида', 'value="china" disabled>Китай', 'value="mage">Против мага', 'value="fresh">Свежие данные'] as $option) {
+    check(str_contains($panel, '<option ' . $option), "Option $option");
+}
+check(!preg_match('/<option[^>]* selected disabled/', $page) && str_contains($page, '<option value="top100" selected>'), 'The active choice is never disabled');
+check(str_contains($panel, '<option value="patch_36.6">') && str_contains($panel, '<option value="black_empire_ban">') && !str_contains($panel, 'value="brawl"') && !str_contains($panel, 'value="patch_37"'), 'Earlier patches and events follow the windows, the current one is not repeated');
+check(HS_Meta_Data::selection(['period' => 'patch_36.6'])['period'] === 'patch_36.6', 'An earlier patch can be chosen');
+
+// The Brawl: Wild pages first, then Standard ones for decks marked STD, a plain name for the rest.
+$brawl = HS_Meta_Data::view('brawl', HS_Meta_Data::defaults('brawl'));
+check(array_column($brawl['rows'], 'path', 'en') === ['Fire Mage' => '/archetypes/wild/fire-mage/', 'XL Deckless Warlock' => '', 'STD Ramp Druid' => '/archetypes/ramp-druid/', 'Ramp Druid' => '/archetypes/wild/ramp-druid/'], 'Pages of the Brawl archetypes');
+foreach (['XL Warlock' => 'Ренатал Чернокнижник', 'STD Warrior' => 'Воин из Стандарта', 'XL DK' => 'Ренатал Рыцарь смерти', 'XL Deckless Warlock' => 'Ренатал Чернокнижник без колоды', 'Drilling Rogue' => 'Drilling Rogue'] as $english => $name) {
+    check(HS_Meta_Source::archetype('brawl', $english)['name'] === $name, "Name of $english");
+}
+foreach (['tiers', 'table'] as $look) {
+    $markup = HS_Meta_Render::page(['filters' => ['view' => $look] + $brawl['filters']] + $brawl);
+    check(str_contains($markup, 'Мета Потасовки') && str_contains($markup, 'data-hs-mode="brawl"') && str_contains($markup, 'Рамп &lt;Друид&gt; из Стандарта'), "Brawl as $look");
+    check(!str_contains($markup, 'href=""') && !preg_match('/hearthpulse|hsguru|phoenix/i', $markup), "No empty links or source names in $look");
+}
+check(meta_sitemap() === array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/']), 'Sitemap with the Brawl');
+$hooks = [];
+HS_Meta_Seo::register($brawl, false);
+check(!isset($hooks['wp_robots']) && $hooks['indexpilot_canonical'][20][0]() === 'https://hs-manacost.ru/meta/brawl/', 'The clean Brawl page can be indexed');
 echo "PASS\n";

@@ -15,6 +15,7 @@ final class HS_Tool_Controls {
 	public const MODES = array(
 		'standard' => 'Стандарт',
 		'wild'     => 'Вольный',
+		'brawl'    => 'Потасовка',
 		'bg'       => 'Поля сражений',
 	);
 
@@ -103,6 +104,16 @@ final class HS_Tool_Controls {
 			// Enter in a form with several fields needs a submit button; it is not painted while lists submit themselves.
 			. '<button class="hs-bar__send" type="submit" tabindex="-1">Показать</button><noscript><button type="submit">Показать</button></noscript></form>';
 		return '<div class="hs-bar">' . $before . $form . $after . '</div>';
+	}
+
+	/**
+	 * Lists of the panel form that take their own row on wide screens and fold under a button on phones.
+	 *
+	 * @param string $fields Escaped fields.
+	 * @param bool   $open   Unfold: one of the lists differs from its default.
+	 */
+	public static function more( string $fields, bool $open ): string {
+		return '<details class="hs-bar__more"' . ( $open ? ' open' : '' ) . '><summary>Ещё фильтры</summary><div>' . $fields . '</div></details>';
 	}
 
 	/**

@@ -24,37 +24,45 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 * @phpstan-param View $view
 	 */
 	public static function page( array $view ): string {
-		$format = $view['format'];
-		$title  = 'wild' === $format ? 'Мета Вольного формата' : 'Мета Hearthstone';
-		$facts  = array( HS_Archetypes_Data::FORMATS[ $format ][1], HS_Archetypes_Data::RANKS[ $view['filters']['rank'] ][1] );
+		$format  = $view['format'];
+		$filters = $view['filters'];
+		$facts   = array( HS_Meta_Source::FORMATS[ $format ][1], HS_Meta_Source::RANKS[ $filters['rank'] ][1] );
+		foreach ( HS_Meta_Data::extras( $filters ) as $key => $value ) {
+			$facts[] = HS_Meta_Source::labels( $key )[ $value ];
+		}
 		if ( $view['rows'] ) {
 			$facts[] = HS_Section_Masthead::updated( (int) $view['fetched'] );
 		}
-		$html  = self::masthead( $title, HS_Meta_Seo::trail( $format ), self::list_art( $format ), '', '', $facts );
+		$html  = self::section_head( HS_Meta_Seo::TEXTS[ $format ][0], HS_Meta_Seo::TEXTS[ $format ][3], HS_Meta_Seo::trail( $format ), '', $facts );
 		$html .= '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-meta">' . self::controls( $format, $view['filters'] ) . self::body( $view ) . '</main>'
+			. '<main id="hs-meta">' . self::controls( $view ) . self::body( $view ) . '</main>'
 			. HS_Section_Links::html( 'Ещё по мете', array( array( '/matchups/', 'Матчапы' ), array( '/archetypes/', 'Архетипы' ), array( '/hearthstone-top-decks/', 'Лента колод' ), array( '/library/', 'Библиотека карт' ) ) ) . '</div></div></div></div>';
 		return class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::region( 'meta', $html ) : $html;
 	}
 
 	/**
-	 * Links and lists that retain the other active filters. Ranks are links on a desktop and a list on phones.
+	 * Lists and links that retain the other active filters.
 	 *
-	 * @param string               $format Format.
-	 * @param array<string,string> $filters Active filters.
+	 * @param array<string,mixed> $view Selected snapshot.
+	 * @phpstan-param View $view
 	 */
-	private static function controls( string $format, array $filters ): string {
-		$ranks    = array_map( static fn( array $rank ): string => $rank[1], HS_Archetypes_Data::RANKS );
-		$periods  = array_map( static fn( array $period ): string => $period[1], HS_Archetypes_Data::PERIODS );
-		$minimums = array( 'auto' => 'Доля от ' . self::pct( HS_Meta_Data::MIN_SHARE ) ) + array_combine( HS_Meta_Data::MINIMUMS, array_map( static fn( int $games ): string => 'Игр от ' . self::number( $games ), HS_Meta_Data::MINIMUMS ) );
-		$formats  = array();
-		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $key ) {
-			$formats[ $key ] = HS_Meta_Page::url( $key, $filters );
+	private static function controls( array $view ): string {
+		$format   = $view['format'];
+		$filters  = $view['filters'];
+		$defaults = HS_Meta_Data::defaults( $format );
+		$changed  = array_diff_assoc( $filters, $defaults );
+		$minimums = array( 'auto' => 'Доля от ' . self::pct( HS_Meta_Data::MIN_SHARE ) );
+		foreach ( HS_Meta_Data::MINIMUMS as $games ) {
+			$minimums[ $games ] = 'Игр от ' . self::number( $games );
+		}
+		$formats = array();
+		foreach ( array_keys( HS_Meta_Page::PATHS ) as $key ) {
+			$formats[ $key ] = HS_Meta_Page::url( $key, $changed + HS_Meta_Data::defaults( $key ) );
 		}
 		$links  = static function ( string $key, array $names ) use ( $format, $filters ): array {
 			$options = array();
 			foreach ( $names as $value => $name ) {
-				$options[ $value ] = array( $name, HS_Meta_Page::url( $format, HS_Meta_Data::selection( array( $key => (string) $value ) + $filters ) ) );
+				$options[ $value ] = array( $name, HS_Meta_Page::url( $format, HS_Meta_Data::selection( array( $key => (string) $value ) + $filters, $format ) ) );
 			}
 			return $options;
 		};
@@ -62,10 +70,10 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 		foreach ( $crests as $class => $option ) {
 			$crests[ $class ][] = '' === $class ? '' : self::crest_url( $class );
 		}
-		$place  = static fn( string $css, string $select ): string => str_replace( 'class="', 'class="' . $css . ' ', $select );
-		$fields = $place( 'hs-bar__phone', self::select( 'rank', 'Ранг', $ranks, $filters ) )
-			. self::select( 'period', 'Период', $periods, $filters ) . $place( 'hs-bar__second', self::select( 'min', 'Порог отбора', $minimums, $filters ) );
-		$shown  = array( 'rank', 'period', 'min' );
+		$list   = static fn( string $key, string $label ): string => self::select( $key, $label, HS_Meta_Source::labels( $key ), $view );
+		$fields = $list( 'rank', 'Ранг' ) . $list( 'period', 'Период' );
+		$more   = array( 'vs', 'coin', 'region', 'data', 'min' );
+		$shown  = array( 'rank', 'period', ...$more );
 		if ( 'table' === $filters['view'] ) {
 			// Phones print two columns of numbers, so the other orders are in this list.
 			$columns = array();
@@ -77,33 +85,45 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 				}
 				$columns[ $key ] = $name;
 			}
-			$fields .= $place( 'hs-bar__phone', self::select( 'sort', 'Сортировка', $columns, $sorted ) );
+			$fields .= str_replace( 'class="', 'class="hs-bar__phone ', self::select( 'sort', 'Сортировка', $columns, array( 'filters' => $sorted ) + $view ) );
 			array_push( $shown, 'sort', 'order' );
 		}
-		$hidden = array_diff_key( array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS ), array_flip( $shown ) );
+		$fields .= HS_Tool_Controls::more(
+			$list( 'vs', 'Противник' ) . $list( 'coin', 'Монетка' ) . $list( 'region', 'Регион' ) . $list( 'data', 'Режим данных' ) . self::select( 'min', 'Минимум игр', $minimums, $view ),
+			array() !== array_intersect_key( $changed, array_flip( $more ) )
+		);
 		return HS_Tool_Controls::bar(
-			HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $formats, $format ) ) . HS_Tool_Controls::filter( 'rank', 'Ранг', $links( 'rank', $ranks ), $filters['rank'], 'page', 'hs-bar__wide' ),
+			HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $formats, $format ) ),
 			HS_Meta_Page::PATHS[ $format ],
-			$fields . HS_Card_Library_Render::hidden( $hidden ),
+			$fields . HS_Card_Library_Render::hidden( array_diff_key( $changed, array_flip( $shown ) ) ),
 			HS_Tool_Controls::crests( $crests, $filters['class'], 'page' ) . HS_Tool_Controls::filter( 'view', 'Вид', $links( 'view', HS_Meta_Data::VIEWS ), $filters['view'] )
 		);
 	}
 
 	/**
-	 * A list of the panel form. The default choice sends an empty value, which stays out of the address.
+	 * A list of the panel form. The default choice sends an empty value, which stays out of the address. A value
+	 * without data beside the other filters cannot be chosen.
 	 *
-	 * @param string                  $key     Filter.
-	 * @param string                  $label   Accessible name.
-	 * @param array<array-key,string> $names   Value => name.
-	 * @param array<string,string>    $filters Active filters.
+	 * @param string                  $key   Filter.
+	 * @param string                  $label Accessible name.
+	 * @param array<array-key,string> $names Value => name.
+	 * @param array<string,mixed>     $view  Selected snapshot.
+	 * @phpstan-param View $view
 	 */
-	private static function select( string $key, string $label, array $names, array $filters ): string {
-		$default = HS_Meta_Data::DEFAULTS[ $key ];
-		$options = array();
+	private static function select( string $key, string $label, array $names, array $view ): string {
+		$default  = HS_Meta_Data::defaults( $view['format'] )[ $key ];
+		$known    = $view['options'][ $key ] ?? array();
+		$options  = array();
+		$disabled = array();
 		foreach ( $names as $value => $name ) {
-			$options[ (string) $value === $default ? '' : (string) $value ] = $name;
+			$sent             = (string) $value === $default ? '' : (string) $value;
+			$options[ $sent ] = $name;
+			if ( $known && empty( $known[ $value ] ) ) {
+				$disabled[] = $sent;
+			}
 		}
-		return HS_Card_Library_Render::select( $key, $label, $options, $filters[ $key ] === $default ? '' : $filters[ $key ] );
+		$current = $view['filters'][ $key ];
+		return HS_Card_Library_Render::select( $key, $label, $options, $current === $default ? '' : $current, '', $disabled );
 	}
 
 	/**
@@ -114,7 +134,9 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function body( array $view ): string {
 		if ( ! $view['rows'] ) {
-			return '<div class="hm-empty" role="status">Нет данных для этой выборки</div>';
+			$clean = HS_Meta_Page::url( $view['format'] );
+			$reset = array_diff_assoc( $view['filters'], HS_Meta_Data::defaults( $view['format'] ) ) ? ' <a data-hs-soft href="' . esc_url( $clean ) . '">Сбросить фильтры</a>' : '';
+			return '<p class="hm-empty" role="status">' . ( $view['failed'] ? 'Статистика временно недоступна. Попробуйте через несколько минут.' : 'Нет данных для этой выборки.' ) . $reset . '</p>';
 		}
 		return 'table' === $view['filters']['view'] ? self::table( $view ) : self::tiers( $view );
 	}
@@ -133,10 +155,11 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 			$key   = strtolower( $tier );
 			$items = '';
 			foreach ( $rows as $row ) {
-				$items .= '<li><a href="' . esc_url( HS_Archetypes_Page::detail_path( $view['format'], (string) $row['slug'] ) ) . '">'
-					. self::thumb( $view['format'], (string) $row['slug'], (string) $row['class'], ++$shown <= 9, 80 )
+				$tag    = '' === $row['path'] ? 'span' : 'a';
+				$items .= '<li><' . $tag . ( '' === $row['path'] ? '' : ' href="' . esc_url( $row['path'] ) . '"' ) . '>'
+					. self::thumb( (string) $row['art'], (string) $row['slug'], (string) $row['class'], ++$shown <= 9, 80 )
 					. '<span class="hm-tile__name">' . esc_html( $row['name'] ) . '</span>'
-					. '<span class="hm-tile__rate"><b><span class="screen-reader-text">Винрейт </span>' . esc_html( self::pct( $row['wr'] ) ) . '</b> <small><span class="screen-reader-text">популярность </span>' . esc_html( self::pct( $row['pop'] ) ) . '</small></span></a></li>';
+					. '<span class="hm-tile__rate"><b><span class="screen-reader-text">Винрейт </span>' . esc_html( self::pct( $row['wr'] ) ) . '</b> <small><span class="screen-reader-text">популярность </span>' . esc_html( self::pct( $row['pop'] ) ) . '</small></span></' . $tag . '></li>';
 			}
 			$html .= '<section class="hm-tier hm-tier--' . $key . '" aria-labelledby="hm-tier-' . $key . '"><h2 id="hm-tier-' . $key . '"><img src="' . esc_url( $letters . $key . '.webp' ) . '" width="58" height="58" alt="Тир ' . $tier . '" data-no-lazy="1"><small>'
 				. esc_html( HS_Meta_Data::TIERS[ $tier ][1] ) . '</small></h2><ul>' . $items . '</ul></section>';
@@ -170,26 +193,25 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 		$html   = '<table class="hm-table hm-table--' . esc_attr( $second ) . '"><caption>Статистика архетипов</caption><thead><tr>' . $html . '</tr></thead><tbody>';
 		$leader = max( 0.0, ...array_map( static fn( array $row ): float => (float) $row['pop'], $view['rows'] ) );
 		foreach ( $view['rows'] as $index => $row ) {
-			$html .= self::row( $view['format'], $row, $index + 1, $leader );
+			$html .= self::row( $row, $index + 1, $leader );
 		}
 		return $html . '</tbody></table>';
 	}
 
 	/**
-	 * Link archetype artwork and name to the local detail page.
+	 * Link archetype artwork and name to the local detail page, if there is one.
 	 *
-	 * @param string              $format Format.
 	 * @param array<string,mixed> $row    Archetype and rank metrics.
 	 * @param int                 $number Position in the sorted selection.
 	 * @param float               $leader Largest popularity of the list.
 	 */
-	private static function row( string $format, array $row, int $number, float $leader ): string {
+	private static function row( array $row, int $number, float $leader ): string {
 		$class = (string) $row['class'];
-		$art   = self::thumb( $format, (string) $row['slug'], $class, $number <= 6 );
-		$url   = HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] );
+		$art   = self::thumb( (string) $row['art'], (string) $row['slug'], $class, $number <= 6 );
+		$tag   = '' === $row['path'] ? 'div' : 'a';
 		$games = self::number( $row['games'] );
-		return '<tr><th scope="row"><a href="' . esc_url( $url ) . '"><span class="hm-place">' . $number . '</span>' . $art
-			. '<span>' . esc_html( $row['name'] ) . '<small>' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ?? '' ) . '<span class="hm-games">' . esc_html( $games . ' ' . self::plural( $row['games'], 'игра', 'игры', 'игр' ) ) . '</span></small></span></a></th>'
+		return '<tr><th scope="row"><' . $tag . ( '' === $row['path'] ? '' : ' href="' . esc_url( $row['path'] ) . '"' ) . '><span class="hm-place">' . $number . '</span>' . $art
+			. '<span>' . esc_html( $row['name'] ) . '<small>' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ?? '' ) . '<span class="hm-games">' . esc_html( $games . ' ' . self::plural( $row['games'], 'игра', 'игры', 'игр' ) ) . '</span></small></span></' . $tag . '></th>'
 			. self::winrate( $row['wr'] )
 			. '<td>' . self::bar( 'popularity', $row['pop'], 0, $leader > 0 ? 100 * (float) $row['pop'] / $leader : 0 ) . '</td>'
 			. '<td>' . esc_html( $games ) . '</td>'

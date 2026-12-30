@@ -28,7 +28,8 @@ html[data-hs-theme="dark"] #hs-meta {
 }
 /* The generic dark zebra colours cells only, so the archetype column would stay out of it. */
 html[data-hs-theme="dark"] #hs-meta tbody td { background-color: transparent !important; }
-#hs-meta .hm-empty { padding-block: 24px; }
+#hs-meta .hm-empty { margin: 0; padding-block: 24px; }
+#hs-meta .hm-empty a { color: var(--hs-filter-focus); font-weight: 700; white-space: nowrap; }
 
 /* Tiers. A row of tiles shares three lines: portraits, names and numbers. */
 #hs-meta .hm-tiers { display: grid; gap: 10px; }
@@ -74,7 +75,7 @@ html[data-hs-theme="dark"] #hs-meta .hm-tier--c { --hm-tier-ink: #74d6a1; }
 	list-style: none;
 }
 #hs-meta .hm-tier li { display: grid; grid-row: span 3; grid-template-rows: subgrid; margin: 0; padding: 0; list-style: none; line-height: inherit; }
-#hs-meta .hm-tier li a {
+#hs-meta .hm-tier li > :is(a, span) {
 	--hs-thumb: 80px;
 	--hs-thumb-radius: 22px;
 	--hs-thumb-ring: var(--hm-tier);
@@ -110,10 +111,10 @@ html[data-hs-theme="dark"] #hs-meta .hm-tier--c { --hm-tier-ink: #74d6a1; }
 #hs-meta caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #hs-meta :is(th, td) { padding: 6px 12px; border: 0; border-bottom: 1px solid var(--hm-line); color: inherit; text-align: right; vertical-align: middle; }
 #hs-meta th:first-child { width: 34%; padding-left: 8px; text-align: left; }
-#hs-meta table a { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; font-weight: 700; text-decoration: none; }
+#hs-meta :is(table a, tbody th > div) { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; font-weight: 700; text-decoration: none; }
 #hs-meta tbody a:hover { text-decoration: underline; text-decoration-color: var(--hm-gold); text-underline-offset: 4px; }
 #hs-meta tbody tr:hover { background: var(--hm-tint); }
-#hs-meta tbody a { overflow-wrap: anywhere; }
+#hs-meta tbody th > * { overflow-wrap: anywhere; }
 #hs-meta thead th { padding-block: 0; font-size: 14px; white-space: nowrap; }
 #hs-meta thead th:nth-child(2), #hs-meta thead th:nth-child(3) { width: 18%; }
 #hs-meta thead th:not(:first-child) a { justify-content: flex-end; gap: 6px; }
@@ -160,12 +161,12 @@ html[data-hs-theme="dark"] #hs-meta .hm-tier--c { --hm-tier-ink: #74d6a1; }
 	}
 	#hs-meta .hm-tier h2 img { width: 34px; height: 34px; }
 	#hs-meta .hm-tier ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2px; padding: 6px 4px; }
-	#hs-meta .hm-tier li a { --hs-thumb: 76px; }
+	#hs-meta .hm-tier li > :is(a, span) { --hs-thumb: 76px; }
 
 	/* Winrate and one more number stay beside the name; the games move under it. */
 	#hs-meta :is(th, td) { padding: 6px 4px; }
 	#hs-meta th:first-child { width: auto; padding-left: 0; }
-	#hs-meta table a { gap: 8px; }
+	#hs-meta :is(table a, tbody th > div) { gap: 8px; }
 	#hs-meta table { --hs-thumb: 38px; }
 	#hs-meta thead th { font-size: 12px; letter-spacing: -.02em; }
 	#hs-meta thead th:nth-child(n) { width: 84px; }

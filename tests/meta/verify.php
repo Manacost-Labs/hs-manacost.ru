@@ -8,6 +8,11 @@ foreach ( array( 'standard', 'wild' ) as $format ) {
 		throw new RuntimeException( 'Missing or autoloaded snapshot for ' . $format );
 	}
 }
+// The import also stores the clean page of the Brawl, which the archetype catalogue does not have.
+$brawl = HS_Meta_Data::view( 'brawl', HS_Meta_Data::defaults( 'brawl' ) );
+if ( count( $brawl['rows'] ) < 5 || isset( $autoload[ HS_Meta_Source::OPTION ] ) ) {
+	throw new RuntimeException( 'Missing or autoloaded Brawl slice' );
+}
 if ( ! wp_next_scheduled( 'hs_archetypes_sync' ) ) {
 	throw new RuntimeException( 'Missing hourly importer' );
 }
@@ -22,8 +27,8 @@ if ( is_wp_error( $term ) ) {
 try {
 	$GLOBALS['meta_purges'] = array();
 	$renamed = wp_update_term( $term['term_id'], 'deck_archetype', array( 'name' => 'Проверка переименования' ) );
-	if ( is_wp_error( $renamed ) || ! in_array( array( home_url( '/meta/' ), home_url( '/meta/wild/' ) ), $GLOBALS['meta_purges'], true ) ) {
-		throw new RuntimeException( 'Archetype rename did not purge both meta lists' );
+	if ( is_wp_error( $renamed ) || ! in_array( array_map( 'home_url', array( '/meta/', '/meta/wild/', '/meta/brawl/' ) ), $GLOBALS['meta_purges'], true ) ) {
+		throw new RuntimeException( 'Archetype rename did not purge the meta lists' );
 	}
 } finally {
 	wp_delete_term( $term['term_id'], 'deck_archetype' );
