@@ -27,17 +27,17 @@
 #hs-leaderboards :is(.lb-back, .lb-remember, [data-lb-season]):hover,
 #hs-leaderboards [data-lb-season][aria-pressed="true"] { border-color: transparent; background: var(--hs-filter-current); color: #fff; }
 
-/* The career arrives later: its two columns take places around the decks without moving them. */
-#hs-leaderboards .lb-player { display: grid; grid-template: "charts side" auto "decks side" 1fr / minmax(0, 1fr) 330px; gap: 0 36px; }
+/* The career arrives later: charts take their place above the decks, neighbours and seasons below them. */
+#hs-leaderboards .lb-player { display: grid; grid-template: "charts" auto "decks" auto "side" auto / minmax(0, 1fr); }
 #hs-leaderboards :is(.lb-career, .lb-career__in) { display: contents; }
 #hs-leaderboards :is(.lb-charts, .lb-wait, .lb-career > p) { grid-area: charts; min-width: 0; }
 #hs-leaderboards .lb-side { grid-area: side; min-width: 0; }
-#hs-leaderboards .lb-decks { grid-area: decks; min-width: 0; scroll-margin-top: 70px; }
+#hs-leaderboards .lb-decks { grid-area: decks; min-width: 0; }
 #hs-leaderboards .lb-career > p { z-index: 1; align-self: start; margin-block: 24px 0; }
-#hs-leaderboards .lb-wait { min-height: 840px; }
+#hs-leaderboards .lb-wait { min-height: 800px; }
 #hs-leaderboards [hidden] { display: none; }
 #hs-leaderboards .lb-player .hs-sec { margin-block: 22px 10px; }
-#hs-leaderboards .lb-places { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-block: 16px 0; }
+#hs-leaderboards .lb-places { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 28px; margin-block: 6px 0; }
 #hs-leaderboards .lb-places .lb-strip { margin: 0; }
 #hs-leaderboards :is(.lb-sum, .lb-note) { margin: 0 0 14px; }
 #hs-leaderboards .lb-none { margin: 24px 0 0; }
@@ -46,15 +46,15 @@
 /* Charts: places on the left, dates below. */
 #hs-leaderboards .lb-plot { position: relative; padding: 8px 12px 0 52px; }
 #hs-leaderboards :is(.lb-plot__box, .lb-plot__grid) { height: 260px; }
-#hs-leaderboards .lb-history :is(.lb-plot__box, .lb-plot__grid) { height: 180px; }
 #hs-leaderboards .lb-plot__grid { position: absolute; inset: 8px 12px auto 0; color: var(--hs-muted); font-size: 13px; }
 #hs-leaderboards .lb-plot__grid span { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: flex-end; line-height: 1; font-variant-numeric: tabular-nums; transform: translateY(-50%); }
 #hs-leaderboards .lb-plot__grid span::after { flex: none; width: calc(100% - 52px); height: 1px; margin-left: 10px; background: var(--hs-line); content: ""; }
 #hs-leaderboards .lb-plot__box { position: relative; touch-action: pan-y; }
 #hs-leaderboards .lb-plot svg { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; }
 #hs-leaderboards .lb-plot polyline { fill: none; stroke: var(--hs-filter-focus); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-#hs-leaderboards .lb-plot polygon { fill: var(--hs-filter-focus); opacity: .1; }
+#hs-leaderboards .lb-plot polygon { fill: var(--hs-filter-focus); opacity: .14; }
 #hs-leaderboards .lb-plot i { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--hs-filter-focus); pointer-events: none; transform: translate(-50%, -50%); }
+#hs-leaderboards .lb-history .lb-plot i { width: 5px; height: 5px; }
 #hs-leaderboards .lb-plot i:is(.is-on, :last-of-type) { width: 13px; height: 13px; background: var(--hs-tool-action); }
 #hs-leaderboards .lb-plot__tip { position: absolute; z-index: 2; padding: 6px 10px; border-radius: 4px; background: #072035; color: #fff; font: 700 14px/1.3 Roboto, Arial, sans-serif; white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); }
 #hs-leaderboards .lb-plot__tip.is-below { transform: translate(-50%, 14px); }
@@ -85,10 +85,21 @@
 #hs-leaderboards .lb-feed.hs-view-cards .hs-decks-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; }
 
 @media (min-width: 1020px) {
-	#hs-leaderboards .lb-feed.hs-view-deckview { --hs-deckview-columns: 2; }
+	#hs-leaderboards .lb-feed.hs-view-deckview { --hs-deckview-columns: 3; }
+	/* Both charts, then the decks: everything about the player starts on the first screens. */
+	#hs-leaderboards .lb-wait { min-height: 460px; }
+	#hs-leaderboards :is(.lb-charts, .lb-side) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 36px; align-items: start; }
+	#hs-leaderboards .lb-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	#hs-leaderboards .lb-charts > :is(.lb-places, .lb-note, .lb-none, section:only-of-type) { grid-column: 1 / -1; }
+	#hs-leaderboards .lb-side > section:only-of-type { grid-column: 1 / -1; }
+	#hs-leaderboards .lb-charts > .lb-note { margin-block: 14px 0; }
+	/* Months stand on the line of the heading. */
+	#hs-leaderboards .lb-daily { position: relative; }
+	#hs-leaderboards .lb-daily .lb-strip { position: absolute; top: 8px; right: 0; flex-wrap: nowrap; gap: 4px; margin: 0; }
+	#hs-leaderboards .lb-daily [data-lb-season] { padding: 4px 10px; border-color: transparent; font-size: 14px; }
+	#hs-leaderboards .lb-history .lb-plot { margin-top: 46px; }
 }
 @media (max-width: 1019px) {
-	#hs-leaderboards .lb-player { grid-template: "charts" auto "decks" auto "side" auto / minmax(0, 1fr); }
 	.lb-page .hs-cat-head__in:has(.lb-facts) { flex-direction: column; align-items: stretch; }
 	.lb-facts { margin: 0; }
 	.lb-facts dl { justify-content: space-between; gap: 0 12px; }
@@ -102,4 +113,10 @@
 	#hs-leaderboards :is(.lb-plot__box, .lb-plot__grid) { height: 200px; }
 	#hs-leaderboards :is(.lb-back, .lb-remember) { flex: 1 1 auto; justify-content: center; margin: 0; padding-inline: 10px; }
 	#hs-leaderboards .hs-bar:has(.lb-back) label { flex: 1 1 100%; order: 1; }
+	#hs-leaderboards .lb-daily .lb-strip { flex-wrap: nowrap; overflow-x: auto; gap: 6px; }
+	#hs-leaderboards .lb-daily [data-lb-season] { flex: 1 0 auto; justify-content: center; padding-inline: 8px; font-size: 14px; }
+	#hs-leaderboards .lb-history :is(.lb-plot__box, .lb-plot__grid) { height: 170px; }
+	/* Pictures of decks turn sideways: the next one peeks out, neighbours and seasons stay near. */
+	#hs-leaderboards .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid { display: flex; overflow-x: auto; gap: 12px; padding-bottom: 10px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+	#hs-leaderboards .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid > * { flex: 0 0 86%; min-width: 0; margin: 0; scroll-snap-align: start; }
 }
