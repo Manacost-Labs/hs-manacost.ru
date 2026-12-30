@@ -214,8 +214,12 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 		foreach ( $hits as $hit ) {
 			$region = $hit['region'] ?? null;
 			if ( ( $hit['name'] ?? null ) === $args['player'] && is_string( $region ) ) {
-				$ranks            = array_column( is_array( $hit['current'] ?? null ) ? $hit['current'] : array(), 'rank', 'mode' );
-				$found[ $region ] = (int) ( $ranks[ $args['mode'] ] ?? 0 );
+				$found[ $region ] = 0;
+				foreach ( is_array( $hit['current'] ?? null ) ? $hit['current'] : array() as $place ) {
+					if ( ( $place['mode'] ?? null ) === $args['mode'] && is_int( $place['rank'] ?? null ) ) {
+						$found[ $region ] = $place['rank'];
+					}
+				}
 			}
 		}
 		$regions = array();
@@ -263,14 +267,14 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 			return '';
 		}
 		$open    = in_array( $args['season'], array_column( $shown, 'season_id' ), true ) ? $args['season'] : $shown[0]['season_id'];
-		$rated   = ! empty( $shown[0]['rated'] );
+		$rated   = ! array_filter( $shown, static fn( array $item ): bool => empty( $item['rated'] ) || in_array( null, array_column( $item['days'], 'rating' ), true ) );
 		$buttons = '';
 		$panels  = '';
 		foreach ( $shown as $item ) {
 			$id       = (int) $item['season_id'];
 			$label    = HS_Leaderboards_Board::season( (string) $args['mode'], $id );
 			$buttons .= '<button type="button" data-lb-season="' . $id . '" aria-pressed="' . ( $id === $open ? 'true' : 'false' ) . '">' . esc_html( $label ) . '</button>';
-			$panels  .= '<div data-lb-panel="' . $id . '"' . ( $id === $open ? '' : ' hidden' ) . '>' . self::season_plot( $item, $label ) . '</div>';
+			$panels  .= '<div data-lb-panel="' . $id . '"' . ( $id === $open ? '' : ' hidden' ) . '>' . self::season_plot( $item, $label, $rated ) . '</div>';
 		}
 		return '<section class="lb-daily">' . HS_Tool_Controls::section( $rated ? 'Рейтинг по дням' : 'Место по дням', self::mode( $args ) )
 			. ( count( $shown ) > 1 ? '<div class="lb-strip" role="group" aria-label="Сезон">' . $buttons . '</div>' : '' ) . $panels . '</section>';
@@ -281,10 +285,10 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 	 *
 	 * @param array<string,mixed> $item  Season with at least two days.
 	 * @param string              $label Season name.
+	 * @param bool                $rated Every day has a rating.
 	 */
-	private static function season_plot( array $item, string $label ): string {
+	private static function season_plot( array $item, string $label, bool $rated ): string {
 		$days   = $item['days'];
-		$rated  = ! empty( $item['rated'] ) && ! in_array( null, array_column( $days, 'rating' ), true );
 		$points = array();
 		$rows   = '';
 		$best   = $days[0];

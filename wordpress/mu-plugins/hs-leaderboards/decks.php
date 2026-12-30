@@ -28,13 +28,14 @@ final class HS_Leaderboards_Decks {
 		return mb_strlen( $key ) < 2 || in_array( $key, self::NOBODY, true ) ? '' : $key;
 	}
 
-	/** Read the authors of all published feed decks, newest first. True when the list has changed. */
+	/** Read the authors of all decks the feed shows, newest first. True when the list has changed. */
 	public static function refresh(): bool {
 		global $wpdb;
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One bounded read an hour; the result is the stored index.
 			"SELECT p.ID AS id, m.meta_value AS name FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id
 			WHERE m.meta_key IN ('_deck_player', '_deck_streamer') AND m.meta_value <> ''
 			AND p.post_type = 'hs_deck' AND p.post_status = 'publish' AND p.post_password = ''
+			AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} h WHERE h.post_id = p.ID AND h.meta_key IN ('_hide_from_feed', '_hs_deck_archived') AND h.meta_value = '1')
 			ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT 30000",
 			ARRAY_A
 		);
@@ -112,6 +113,10 @@ final class HS_Leaderboards_Decks {
 			_prime_post_caches( $ids );
 		}
 		foreach ( $ids as $id ) {
+			// A deck may have left the feed since the last import.
+			if ( '1' === get_post_meta( $id, '_hide_from_feed', true ) || '1' === get_post_meta( $id, '_hs_deck_archived', true ) ) {
+				continue;
+			}
 			$post = get_post( $id );
 			$code = trim( (string) get_post_meta( $id, '_deck_code', true ) );
 			$data = HS_Archetypes_Data::decode( $code );

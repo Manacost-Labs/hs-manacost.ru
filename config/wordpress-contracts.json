@@ -1055,7 +1055,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 116
+        "line": 121
       },
       {
         "name": "_deck_code",
@@ -1321,7 +1321,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 132
+        "line": 137
       },
       {
         "name": "_deck_losses",
@@ -1377,7 +1377,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 130
+        "line": 135
       },
       {
         "name": "_deck_peak",
@@ -1580,7 +1580,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 131
+        "line": 136
       },
       {
         "name": "_deck_wins",
@@ -1742,6 +1742,13 @@
         "api": "delete_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 275
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 117
       },
       {
         "name": "_hide_from_feed",
@@ -1924,6 +1931,13 @@
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-activity-log.php",
         "line": 157
+      },
+      {
+        "name": "_hs_deck_archived",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 117
       },
       {
         "name": "_hs_deck_archived",
@@ -5936,14 +5950,14 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 52
+        "line": 53
       },
       {
         "name": "hs_leaderboards_decks",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 61
+        "line": 62
       },
       {
         "name": "hs_leaderboards_disabled",

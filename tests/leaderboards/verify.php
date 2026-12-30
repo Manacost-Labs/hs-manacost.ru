@@ -36,7 +36,8 @@ final class Feed_Database {
     public string $postmeta = 'wp_postmeta';
     public array $rows = [];
     public function get_results($sql, $type) {
-        check(str_contains($sql, "post_status = 'publish'") && str_contains($sql, "post_password = ''"), 'Only public decks');
+        check(str_contains($sql, "post_status = 'publish'") && str_contains($sql, "post_password = ''")
+            && 1 === preg_match("~NOT EXISTS .*'_hide_from_feed', '_hs_deck_archived'~", $sql), 'Only decks the feed shows');
         return $this->rows;
     }
 }
@@ -218,6 +219,10 @@ check(!str_contains($full, 'rank=55000') && !str_contains($full, 'season=99') &&
 $rated = HS_Leaderboards_Player::seasons(['seasons'=>[['mode'=>'battlegrounds','season_id'=>20,'rated'=>true,'last_rank'=>1,'best_rank'=>1,'last_rating'=>20047,'is_latest'=>true,'series'=>[$day('2026-12-01', 9, 9200), $day('2026-12-02', 1, 20047)]]]]);
 $rated = HS_Leaderboards_Player::career(HS_Leaderboards_Data::selection(['mode'=>'battlegrounds','player'=>'Alpha']), $rated, [], [], false);
 check(str_contains($rated, 'Рейтинг по дням') && 1 === preg_match('~<dt>Рейтинг</dt><dd>20\D+047</dd>~', $rated), 'Rating chart and number');
+
+$partial = HS_Leaderboards_Player::seasons(['seasons'=>[['mode'=>'battlegrounds','season_id'=>20,'rated'=>true,'last_rank'=>1,'series'=>[$day('2026-12-01', 9), $day('2026-12-02', 1, 20047)]]]]);
+$partial = HS_Leaderboards_Player::career(HS_Leaderboards_Data::selection(['mode'=>'battlegrounds','player'=>'Alpha']), $partial, [['region'=>'EU','name'=>'Alpha','current'=>[['mode'=>['broken'],'rank'=>[]], 'broken']]], [], false);
+check(str_contains($partial, 'Место по дням') && !str_contains($partial, 'Рейтинг по дням'), 'Without all ratings the chart and its title are about places');
 
 // A refusal is «no such player»; silence is a retry.
 $responses['/v1/leaderboards/player'] = new WP_Error('koloda_http_404');

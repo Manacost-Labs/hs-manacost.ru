@@ -122,7 +122,7 @@ final class HS_Leaderboards_Page {
 			HS_Category_Archive::enqueue_style();
 		}
 		wp_enqueue_style( 'hs-leaderboards', plugin_dir_url( __FILE__ ) . 'leaderboards.css', array(), hs_static_asset_version( __DIR__ . '/leaderboards.css', '1' ) );
-		if ( self::$player ) {
+		if ( '' !== self::$player ) {
 			HS_Card_Tile::enqueue();
 			wp_enqueue_style( 'hs-leaderboards-player', plugin_dir_url( __FILE__ ) . 'player.css', array( 'hs-leaderboards' ), hs_static_asset_version( __DIR__ . '/player.css', '1' ) );
 		}
