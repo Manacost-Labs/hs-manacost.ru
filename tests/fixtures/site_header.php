@@ -321,6 +321,23 @@ foreach ( array_merge( HS_Manacost_Site_Header_Render::LINE_ICONS, HS_Manacost_S
 	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
 }
 
+// Banners: «Колоды» and «Гайды» have a row of pictures under the crests, «Мета» four tiles like «Поля сражений»; phones
+// show the same pictures two a row. Each one has its own art.
+foreach ( array(
+	'decks'  => array( 'banners', array( 'wild', 'collections', 'fun-decks', 'streamers' ), array( 'wild', 'collections', 'fun-decks', 'streamers' ) ),
+	'meta'   => array( 'tiles', array( 'meta', 'archetypes', 'library', 'expansions' ), array( 'meta', 'archetypes', 'library', 'expansions' ) ),
+	'guides' => array( 'banners', array( 'newbies', 'brawls', 'authors', 'guides' ), array( 'newbies', 'authors', 'guides' ) ),
+) as $id => $expected ) {
+	foreach ( array( 'dd' => array( $expected[0], $expected[1] ), 'lv' => array( 'tiles', $expected[2] ) ) as $where => $menu_art ) {
+		$art = array();
+		foreach ( $xp->query( '//*[@id="hs-hdr-' . $where . '-' . $id . '"]//ul[@class="hs-hdr__' . $menu_art[0] . '"]/li/a[@class="hs-hdr__tile"]//img[@loading="lazy"][@alt=""]' ) as $img ) {
+			$art[] = basename( (string) wp_parse_url( $img->getAttribute( 'src' ), PHP_URL_PATH ), '.webp' );
+		}
+		check( $menu_art[1] === $art, 'Pictures of «' . $id . '» in ' . $where . ': ' . implode( ', ', $art ) );
+	}
+}
+check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[@href="https://hs-manacost.ru/avtory/"]' )->length, 'The authors page is in «Гайды»' );
+
 // Compare the actual masks across all columns of each dropdown and its phone level.
 // Picture tiles and class crests use their own artwork. Ignore trailing navigation arrows.
 preg_match_all( '/\.hs-hdr__i--([a-z]+) \{ --hh-i: url\("([^"]+)"\)/', $css, $rules );

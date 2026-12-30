@@ -46,11 +46,23 @@ final class HS_Manacost_Nav_Menu {
 
 	/** Pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at about half size, sharp on 2x screens). */
 	public const TILE_ARTS = array(
-		'heroes'     => array( 480, 210 ),
-		'timewarp'   => array( 480, 210 ),
-		'games'      => array( 480, 210 ),
-		'seasons'    => array( 480, 210 ),
-		'strategies' => array( 480, 210 ),
+		'heroes'      => array( 480, 210 ),
+		'timewarp'    => array( 480, 210 ),
+		'games'       => array( 480, 210 ),
+		'seasons'     => array( 480, 210 ),
+		'strategies'  => array( 480, 210 ),
+		'wild'        => array( 480, 210 ),
+		'collections' => array( 480, 210 ),
+		'fun-decks'   => array( 480, 210 ),
+		'streamers'   => array( 480, 210 ),
+		'meta'        => array( 480, 210 ),
+		'archetypes'  => array( 480, 210 ),
+		'library'     => array( 480, 210 ),
+		'expansions'  => array( 480, 210 ),
+		'newbies'     => array( 480, 210 ),
+		'brawls'      => array( 480, 210 ),
+		'authors'     => array( 480, 210 ),
+		'guides'      => array( 480, 210 ),
 	);
 
 	/** Icons drawn by the menu stylesheets; an unknown name renders no icon rather than an empty square. */

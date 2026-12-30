@@ -41,6 +41,7 @@ class SiteHeaderTest(unittest.TestCase):
         good = box % ('<defs><linearGradient id="a"><stop stop-color="#fff"/></linearGradient></defs>' + shape % "url(#a)")
         bad = [box % (shape % paint) for paint in ("url(#b)", "url(http://x.test/a)", "URL(http://x.test/a)", r"u\72l(http://x.test/a)")]
         bad += [box % body for body in ("<script/>", '<path onload="a"/>', '<path style="fill:red"/>', '<use href="#a"/>', "text", "\n", '<g xmlns:x="http://x.test/a"/>', '<path d="M0 0\\"/>')]
+        bad += [good.replace('xmlns="http://www.w3.org/2000/svg"', space) for space in ("xmlns='http://www.w3.org/2000/svg\" onload=\"a'", 'xmlns="http://x.test/a"')]
         bad += ['<?xml-stylesheet href="http://x.test/a.css"?>' + good]
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "icon.svg"

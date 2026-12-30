@@ -23,6 +23,7 @@ TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "defs", "linearGradient
 GEOMETRY = {"viewBox", "d", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "transform", "offset", "id"}
 STROKES = {"stroke-width", "stroke-linecap", "stroke-linejoin"}
 PAINT = {"fill", "stroke", "stop-color"}
+OPENING = '<svg xmlns="http://www.w3.org/2000/svg" '
 PLAIN = re.compile(r"[\w .,%()-]*", re.ASCII)
 COLOUR = re.compile(r"none|#[0-9a-f]{3}(?:[0-9a-f]{3})?|url\(#([a-z])\)")
 ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
@@ -30,7 +31,7 @@ ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
 
 def rule(file: Path) -> str:
     source = file.read_text(encoding="utf-8").strip()
-    if any(mark in source for mark in ("\n", "\\", "<?", "<!")) or source.count("xmlns") != 1:
+    if any(mark in source for mark in ("\n", "\\", "<?", "<!")) or source.count("xmlns") != 1 or not source.startswith(OPENING):
         raise SystemExit(f"{file.name}: expected one line with the <svg> element alone")
     nodes = list(ET.fromstring(source).iter())
     gradients = {node.get("id") for node in nodes if node.tag.endswith("linearGradient")}

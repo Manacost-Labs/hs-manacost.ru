@@ -12,11 +12,11 @@
  * and `also` (pages that belong to the section without a link in it). A section without groups is a plain link.
  * A group: title, layout and items. Layouts `list`, `tiles` (pictures) and `classes` (crests in columns) stand side by
  * side; `heroes` (class pictures of hs-manacost-site-header/classes/, built by ops/site-header/build-class-art.py),
- * `crests` (one row of class crests) and `line` (links in a row) take the dropdown's whole width above them. The phone
- * panel shows `crests` as `classes` and `line` as `list`.
+ * `crests` (one row of class crests), `banners` (pictures in one row) and `line` (links in a row) take the dropdown's
+ * whole width above them. The phone panel shows `crests` as `classes`, `banners` as `tiles` and `line` as `list`.
  * `only` on a group or an item (`phone` or `desktop`) keeps it out of the other menu.
  * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
- * art (tile picture of hs-manacost-nav-menu/tiles/, or a class picture in a `heroes` group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
+ * art (tile or banner picture of hs-manacost-nav-menu/tiles/, or a class picture in a `heroes` group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
  * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
  * shows a «НОВОЕ» plate for 7 days, until the reader opens its page; a new version shows again.
  *
@@ -120,30 +120,30 @@ return array(
 					),
 				),
 				array(
-					'layout' => 'line',
+					'layout' => 'banners',
 					'items'  => array(
 						array(
 							'label' => 'Вольный формат',
 							'url'   => '/volnyj/',
-							'icon'  => 'infinity',
+							'art'   => 'wild',
 						),
 						array(
 							'label' => 'Подборки колод',
 							'url'   => '/category/top-decks-article/',
-							'icon'  => 'grid',
+							'art'   => 'collections',
 						),
 						...( get_option( 'hs_fun_decks_disabled' ) ? array() : array(
 							array(
 								'label' => 'Фан-колоды',
 								'url'   => '/fun-decks/',
-								'icon'  => 'dice',
+								'art'   => 'fun-decks',
 							),
 						) ),
 						...( get_option( 'hs_streamers_disabled' ) ? array() : array(
 							array(
 								'label' => 'Колоды стримеров',
 								'url'   => '/streamers/',
-								'icon'  => 'video',
+								'art'   => 'streamers',
 							),
 						) ),
 					),
@@ -159,23 +159,41 @@ return array(
 			'also'   => array( '/vs-radar/' ),
 			'groups' => array(
 				array(
-					'title'  => 'Статистика',
-					'layout' => 'list',
+					'title'  => 'Главное',
+					'layout' => 'tiles',
 					'items'  => array(
 						...( ! $hs_header_meta ? array() : array(
 							array(
 								'label' => 'Мета Hearthstone',
 								'url'   => '/meta/',
-								'icon'  => 'trend',
+								'art'   => 'meta',
 							),
 						) ),
 						...( ! $hs_header_archetypes ? array() : array(
 							array(
 								'label' => 'Архетипы',
 								'url'   => '/archetypes/',
-								'icon'  => 'category',
+								'art'   => 'archetypes',
 							),
 						) ),
+						...( $hs_header_off( 'HS_Card_Library_Page' ) ? array() : array(
+							array(
+								'label' => 'Библиотека карт',
+								'url'   => '/library/',
+								'art'   => 'library',
+							),
+						) ),
+						array(
+							'label' => 'Дополнения',
+							'url'   => '/expansions/',
+							'art'   => 'expansions',
+						),
+					),
+				),
+				array(
+					'title'  => 'Статистика и обновления',
+					'layout' => 'list',
+					'items'  => array(
 						...( ! $hs_header_archetypes || ! class_exists( 'HS_Matchups_Page' ) || HS_Matchups_Page::disabled() ? array() : array(
 							array(
 								'label' => 'Матчапы',
@@ -202,24 +220,6 @@ return array(
 								'icon'  => 'build',
 							),
 						) ),
-					),
-				),
-				array(
-					'title'  => 'Карты и обновления',
-					'layout' => 'list',
-					'items'  => array(
-						...( $hs_header_off( 'HS_Card_Library_Page' ) ? array() : array(
-							array(
-								'label' => 'Библиотека карт',
-								'url'   => '/library/',
-								'icon'  => 'library',
-							),
-						) ),
-						array(
-							'label' => 'Дополнения',
-							'url'   => '/expansions/',
-							'icon'  => 'star',
-						),
 						...( $hs_header_off( 'HS_Expansions_Page' ) ? array() : array(
 							array(
 								'label' => 'Патчи',
@@ -406,23 +406,28 @@ return array(
 					),
 				),
 				array(
-					'layout' => 'line',
+					'layout' => 'banners',
 					'items'  => array(
 						array(
 							'label' => 'Раздел новичков',
 							'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
-							'icon'  => 'sprout',
+							'art'   => 'newbies',
 						),
 						array(
 							'label' => 'Потасовки',
 							'url'   => '/category/pot/',
-							'icon'  => 'mug',
+							'art'   => 'brawls',
 							'only'  => 'desktop',
+						),
+						array(
+							'label' => 'Авторы',
+							'url'   => '/avtory/',
+							'art'   => 'authors',
 						),
 						array(
 							'label' => 'Все гайды',
 							'url'   => '/category/gajdy-hearthstone/',
-							'icon'  => 'book',
+							'art'   => 'guides',
 						),
 					),
 				),

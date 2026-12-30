@@ -21,16 +21,17 @@ final class HS_Manacost_Site_Header_Render {
 	public const LINE_ICONS = array( 'home', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun' );
 
 	/** Pages and sections: colour pictures (ops/site-header/build-color-icons.py). */
-	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'category', 'compare', 'crown', 'deck', 'dice', 'feed', 'grid', 'groups', 'hero', 'house', 'infinity', 'library', 'map', 'medal', 'minion', 'mug', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'sprout', 'star', 'sword', 'trend', 'trophy', 'video' );
+	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'compare', 'crown', 'deck', 'feed', 'grid', 'groups', 'hero', 'house', 'library', 'map', 'medal', 'minion', 'mug', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'sword', 'trend', 'trophy' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;
 
 	/** Group layouts that take a dropdown's whole width, above its columns; value: the layout in the phone panel. */
 	private const WIDE = array(
-		'heroes' => 'heroes',
-		'crests' => 'classes',
-		'line'   => 'list',
+		'heroes'  => 'heroes',
+		'crests'  => 'classes',
+		'banners' => 'tiles',
+		'line'    => 'list',
 	);
 
 	/** Release dates in tree.php are Moscow dates. */
@@ -181,7 +182,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * A group of links, titled or not: list rows, picture tiles, class crests or class pictures.
+	 * A group of links, titled or not: list rows, picture tiles or banners, class crests or class pictures.
 	 *
 	 * @param array<string, mixed> $group Group.
 	 * @param string               $key   Unique id part.
@@ -189,7 +190,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
 	 */
 	private static function group( array $group, string $key, string $here, string $where ): string {
-		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes', 'crests', 'line' ), true ) ? (string) $group['layout'] : 'list';
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes', 'crests', 'banners', 'line' ), true ) ? (string) $group['layout'] : 'list';
 		$title  = (string) ( $group['title'] ?? '' );
 		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
 		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
@@ -214,7 +215,7 @@ final class HS_Manacost_Site_Header_Render {
 		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? HS_Manacost_Site_Header_Posts::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
 		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>' . self::badge( $item );
 		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
-		if ( 'tiles' === $layout ) {
+		if ( in_array( $layout, array( 'tiles', 'banners' ), true ) ) {
 			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
 		}
 		if ( 'heroes' === $layout ) {
@@ -357,7 +358,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Phone second row: four links always in view.
+	 * Phone second row: a few links always in view.
 	 *
 	 * @param array<int, array<string, string>> $items Links.
 	 * @param string                            $here  Request path.

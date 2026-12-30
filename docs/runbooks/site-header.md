@@ -23,15 +23,17 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   2.0, `icons-LICENSE.txt`). The page carries no icon markup. Class crests and tile pictures stay those of
   `hs-manacost-nav-menu`.
 - Every section with a dropdown has an arrow by its name at any width (the owner's request, 30 December 2026: without it
-  nothing says that there is a list). The pictures, 28px, join it from 1141px. Under a mouse alone the arrow is 18px
-  wide; on a device with any touch screen, a laptop's too, it is a tap area of 24px. Narrower bars have the arrows alone.
+  nothing says that there is a list). The pictures, 28px, join it from 1141px, where the arrow is a target of
+  24px; narrower bars have the arrows alone, 30px.
 - «Новости» is not in the menu, by the owner's request (30 December 2026): the footer links the category, the second row
   has «Все публикации».
 - Groups of a dropdown come in two kinds. `list`, `tiles` and `classes` stand side by side as columns; `heroes` (class
-  pictures), `crests` (eleven class crests in one row) and `line` (links in a row) take the whole width above them. The
-  phone panel shows `crests` in two columns and `line` as a list. `only: phone|desktop` keeps a group or an item out of
-  the other menu: phones, where a section name opens its level, get the section's own page as a line inside it («Лента
-  колод», «Обзор Арены»).
+  pictures), `crests` (eleven class crests in one row), `banners` (pictures in one row) and `line` (links in a row) take
+  the whole width above them. The phone panel shows `crests` in two columns, `banners` two a row and `line` as a list.
+  «Колоды», «Мета» and «Гайды» got pictures like those of «Поля сражений» at the owner's request (30 December 2026):
+  card art, WebP files of 480×210 and at most 18 KB in `hs-manacost-nav-menu/tiles/`, made by the same script as the
+  class pictures below. `only: phone|desktop` keeps a group or an item out of the other menu: phones, where a section
+  name opens its level, get the section's own page as a line inside it («Лента колод», «Обзор Арены»).
 - The Arena dropdown and phone level open with twelve class pictures (`layout: heroes` in `tree.php`): eleven classes
   and «Нейтральные», each linking to its `/arena/card-tier-list/<class>/` page, left out while that page is switched
   off. The pictures are local WebP files in `classes/` (288×144, at most 6 KB each), cut from the class hero art by
@@ -93,7 +95,7 @@ A new picture is a 32×32 SVG in `ops/site-header/icons/` and its name in `ICONS
 `ICONS` of `build-icons.py` and in `LINE_ICONS` of `class-render.php`; rebuild that block with the command in the
 script's header (fonttools in a throwaway venv, never on the server).
 After a release that changes the menu, purge the page caches as for any menu change (the header is in every cached
-page). A changed class picture: edit `ART` in `build-class-art.py`, run it, view the files, run it with `--check`.
+page). A changed class picture or banner: edit `CLASSES` or `BANNERS` in `build-class-art.py`, run it, view the files, run it with `--check`.
 A section's footer link (`more`) is left out when a group above already links to the same page, so a menu never
 lists one page twice.
 
