@@ -106,6 +106,16 @@ final class HS_Tool_Controls {
 	}
 
 	/**
+	 * Lists of the panel form that take their own row on wide screens and fold under a button on phones.
+	 *
+	 * @param string $fields Escaped fields.
+	 * @param bool   $open   Unfold: one of the lists differs from its default.
+	 */
+	public static function more( string $fields, bool $open ): string {
+		return '<details class="hs-bar__more"' . ( $open ? ' open' : '' ) . '><summary>Ещё фильтры</summary><div>' . $fields . '</div></details>';
+	}
+
+	/**
 	 * Class filter drawn as crests; an option without a picture shows its name.
 	 *
 	 * @param array<array-key,array{0:string,1:string,2:string,3?:string,4?:bool}> $options Name, URL, crest URL, tooltip and «nothing here» by class key.

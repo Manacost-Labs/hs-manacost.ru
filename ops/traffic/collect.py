@@ -85,7 +85,7 @@ def bounds(day):
 
 RANK_KEYS = {
     "/leaderboards": {"region", "season", "rank", "player"},
-    "/meta": {"class", "min", "period", "rank", "sort", "view", "order"},
+    "/meta": {"class", "min", "period", "rank", "sort", "view", "order", "vs", "coin", "region", "data"},
 }
 RANK_KEYS["/meta/wild"] = RANK_KEYS["/meta"]
 RANK_AGENT = re.compile(r"Mozilla/5\.0 \(X11; Linux x86_64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/([1-9]\d{2,3})\.0\.0\.0 Safari/537\.36")

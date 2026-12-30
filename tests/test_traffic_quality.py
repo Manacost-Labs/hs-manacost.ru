@@ -438,11 +438,12 @@ class RequestsTest(unittest.TestCase):
 class DayTest(unittest.TestCase):
     def test_rank_filters_are_specific_to_the_page(self):
         for path in ("/meta", "/meta/wild"):
+            self.assertIsNotNone(collect.rank_filters(path, "vs=mage&coin=first&data=fresh"))
             self.assertEqual(collect.rank_filters(path, "min=2&class=mage&period=day&utm_source=x"),
                              collect.rank_filters(path, "period=day&min=2&class=mage"))
             self.assertIsNotNone(collect.rank_filters(path, "period=day&min=2&class=mage"))
             self.assertIsNone(collect.rank_filters(path, "period=day&min=2&min=4&class=mage"))
-            self.assertIsNone(collect.rank_filters(path, "region=eu&season=1&rank=1"))
+            self.assertIsNone(collect.rank_filters(path, "region=asia&season=1&rank=all"))
         self.assertIsNone(collect.rank_filters("/leaderboards", "rank=1&season=1&utm_source=x"))
 
     def test_ranking_wave_requires_many_distinct_filters_and_passive_visits(self):

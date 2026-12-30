@@ -65,21 +65,22 @@ final class HS_Meta_Seo {
 		foreach ( $trail as $i => $step ) {
 			$trail[ $i ][1] = 'https://hs-manacost.ru' . $step[1];
 		}
-		$crumb = HS_Archetypes_Seo::breadcrumbs( $canonical . '#breadcrumb', $trail );
-		$page  = array(
+		$crumb  = HS_Archetypes_Seo::breadcrumbs( $canonical . '#breadcrumb', $trail );
+		$page   = array(
 			'@id'        => $canonical . '#webpage',
 			'@type'      => 'CollectionPage',
 			'url'        => $canonical,
 			'name'       => $title,
 			'breadcrumb' => array( '@id' => $crumb['@id'] ),
 		);
-		$items = array();
-		foreach ( array_slice( $view['rows'], 0, 10 ) as $i => $row ) {
+		$items  = array();
+		$linked = array_values( array_filter( $view['rows'], static fn( array $row ): bool => '' !== $row['path'] ) );
+		foreach ( array_slice( $linked, 0, 10 ) as $i => $row ) {
 			$items[] = array(
 				'@type'    => 'ListItem',
 				'position' => $i + 1,
 				'name'     => $row['name'],
-				'url'      => 'https://hs-manacost.ru' . HS_Archetypes_Page::detail_path( $view['format'], $row['slug'] ),
+				'url'      => 'https://hs-manacost.ru' . $row['path'],
 			);
 		}
 		if ( $items ) {

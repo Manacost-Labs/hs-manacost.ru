@@ -166,6 +166,7 @@
         }
     }
     HS_Archetypes_Data::forget();
+    require_once dirname(__DIR__, 3) . '/wordpress/mu-plugins/hs-meta/source.php';
     require_once dirname(__DIR__, 3) . '/wordpress/mu-plugins/hs-meta/data.php';
     require_once dirname(__DIR__, 3) . '/wordpress/mu-plugins/hs-matchups/data.php';
     $duel = ['archmage-paladin' => ['pure-paladin' => 51.3], 'pure-paladin' => ['archmage-paladin' => 48.7]];

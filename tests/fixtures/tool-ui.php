@@ -30,6 +30,7 @@ check( str_contains( $crests, 'class="is-empty"' ) && str_contains( $crests, 'ti
 $bar = HS_Tool_Controls::bar( $rank, '/a/', '<input name="q">', $crests );
 check( str_contains( $bar, 'method="get" action="/a/" data-hs-soft' ) && str_contains( $bar, '<noscript><button type="submit">' ) && str_contains( $bar, 'class="hs-bar__send" type="submit"' ), 'Fields work with and without the script' );
 check( ! str_contains( HS_Tool_Controls::bar( $rank, '', '' ), '<form' ), 'No form without fields' );
+check( '<details class="hs-bar__more"><summary>Ещё фильтры</summary><div><select></select></div></details>' === HS_Tool_Controls::more( '<select></select>', false ) && str_contains( HS_Tool_Controls::more( '', true ), 'hs-bar__more" open>' ), 'Rare filters fold until one of them is chosen' );
 $cover = HS_Tool_Controls::cover( '/art.webp', '<strong>Имя</strong>', '/x/', '/spare.webp' );
 check( str_contains( $cover, '<a class="hs-cover" href="/x/">' ) && str_contains( $cover, 'loading="lazy"' ) && str_contains( $cover, '/spare.webp' ) && str_contains( $cover, 'is-broken' ), 'Cover link with a spare picture' );
 check( ! str_contains( HS_Tool_Controls::cover( '', 'Имя' ), '<img' ), 'No picture, plain navy' );
@@ -84,6 +85,8 @@ header button { font: inherit; background: var(--hs-filter-panel); color: var(--
 <?php
 	$crest = static fn( string $key ): string => 'data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-manacost-category-archive/crests/' . $key . '.webp' ) );
 	echo HS_Tool_Controls::bar( HS_Tool_Controls::filter( 'kind', 'Раздел', array( 'a' => array( 'Облики', '/a/' ), 'b' => array( 'Монеты', '/b/' ) ), 'a' ), '/a/', '<label><span>Поиск</span><input type="search" name="q" placeholder="Герой"></label><label><span>Редкость</span><select name="r"><option value="">Любая редкость</option><option value="1">Легендарная</option></select></label>', str_replace( array( 'src="/mage"', 'src="/druid"' ), array( 'src="' . $crest( 'mage' ) . '"', 'src="' . $crest( 'druid' ) . '"' ), HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), 'mage' => array( 'Маг', '/m/', '/mage' ), 'druid' => array( 'Друид', '/d/', '/druid', 'Друид — нет колод', true ) ), '' ) ) );
+	$list = static fn( string $label, string ...$options ): string => '<label><span>' . $label . '</span><select name="' . md5( $label ) . '"><option value="">' . implode( '</option><option>', $options ) . '</option></select></label>';
+	echo HS_Tool_Controls::bar( HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( array( 'standard' => '/s/', 'wild' => '/w/' ), 'wild' ) ), '/a/', $list( 'Ранг', 'Все ранги', 'Легенда' ) . $list( 'Период', 'Неделя', '3 дня' ) . HS_Tool_Controls::more( $list( 'Противник', 'Против всех', 'Против мага' ) . $list( 'Монетка', 'Любой ход', 'Первый ход' ) . $list( 'Регион', 'Все регионы', 'Европа' ), false ) );
 	echo HS_Tool_Controls::section( 'Декабрь 2026', '9 обликов' );
 	echo HS_Section_Links::html( 'Ещё по мете', array( array( '/meta/', 'Мета' ), array( '/archetypes/', 'Архетипы' ), array( '/matchups/', 'Матчапы' ) ) );
 	echo '<div style="height:180px;max-width:240px;display:grid">' . HS_Tool_Controls::cover( '', '<strong>Арт не пришёл</strong><small>Маг</small>' ) . '</div>';

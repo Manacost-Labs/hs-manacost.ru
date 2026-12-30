@@ -25,6 +25,8 @@ const otherView = page.locator('#hs-meta [data-hs-swap-nav="view"] a:not([aria-c
 const sort = field => page.locator('#hs-meta thead a[href*="sort=' + field + '"]');
 const rows = page.locator('#hs-meta tbody tr');
 const field = name => page.locator('#hs-meta .hs-bar select[name="' + name + '"]');
+const more = page.locator('#hs-meta .hs-bar__more > summary');
+const rare = ['vs', 'coin', 'region', 'data', 'min'];
 const marks = () => performance.getEntriesByName('hs-soft-nav:end').length;
 async function swap(link, input = 'pointer') {
 	const url = await link.evaluate(a => a.href);
@@ -40,11 +42,32 @@ async function swap(link, input = 'pointer') {
 	assert(await page.evaluate(() => window.sameDocument));
 }
 
+// Like clickForSwap() for a list of the panel form: choose inside the page and wait for the navigation mark.
+const chooseForSwap = (list, value) => new Promise((resolve, reject) => {
+	const observer = new PerformanceObserver(entries => {
+		if (!entries.getEntriesByName('hs-soft-nav:end').length) return;
+		observer.disconnect();
+		clearTimeout(timer);
+		resolve();
+	});
+	observer.observe({ type: 'mark' });
+	const timer = setTimeout(() => {
+		observer.disconnect();
+		reject(new Error('Missing hs-soft-nav:end after a choice'));
+	}, 10000);
+	performance.mark('swap:start');
+	list.value = value;
+	list.dispatchEvent(new Event('change', { bubbles: true }));
+});
 // A list of the panel leads where a link with the same choice would.
-async function choose(name, value) {
-	const before = await page.evaluate(marks);
-	await field(name).selectOption(value);
-	await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, before);
+async function choose(name, value, input = 'pointer') {
+	if (input === 'measure') {
+		await field(name).evaluate(chooseForSwap, value);
+	} else {
+		const before = await page.evaluate(marks);
+		await field(name).selectOption(value);
+		await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, before);
+	}
 	assert.equal(new URL(page.url()).searchParams.get(name) ?? '', value);
 	assert(await page.evaluate(() => window.sameDocument));
 }
@@ -78,7 +101,7 @@ assert.equal(await page.locator('#hs-meta .hm-tier li a[href^="/archetypes/"]').
 assert.equal(await page.locator('#hs-meta .hm-tier li .hs-arch-thumb picture img').count(), fixture.standard, 'every archetype has a picture');
 assert.equal(await page.locator('#hs-meta .hs-arch-thumb--crest').count(), 0, 'no bare class crest');
 assert.equal(await page.locator('#hs-meta table').count(), 0);
-assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 4);
+assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 3);
 assert.equal(await page.locator('#hs-meta .hs-bar').count(), 1);
 for (const width of [1440, 1100, 1024, 880, 768, 540, 390, 320]) {
 	await page.setViewportSize({ width, height: 900 });
@@ -92,9 +115,13 @@ await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto('/meta/?view=table');
 assert.equal(await rows.count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta thead a').count(), 7);
-assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 4);
+assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 3);
 assert.equal(await field('min').locator('option:checked').textContent(), 'Доля от 0,5%');
-assert.equal(await field('min').locator('option').count(), 7);
+assert.equal(await field('min').locator('option').count(), 15);
+// A value without data beside the other filters is shown and cannot be chosen.
+assert.deepEqual(await page.locator('#hs-meta .hs-bar option:disabled').allTextContents(), ['3 часа', 'Китай', 'Неизвестный регион']);
+// The current change of the catalogue (37.2.2 here) is «Текущий патч» and is not repeated.
+assert.deepEqual(await field('period').locator('option').allTextContents(), ['Текущий патч', '3 часа', '6 часов', 'Сутки', '3 дня', 'Неделя', '14 дней', '30 дней', 'Запреты Чёрной империи', 'Патч 37.2']);
 assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);
 const art = '#hs-meta tbody .hs-arch-thumb picture img[src*="/hs-archetypes/art/"]';
@@ -119,11 +146,12 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	});
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
 		[...document.querySelectorAll('#hs-meta nav a, #hs-meta td, #hs-meta th')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'overflow at ' + width);
-	// Ranks are links where they fit and a list on phones; both never show together.
-	assert.equal(await field('rank').isVisible(), width < 768);
-	assert.equal(await nav('rank', 'rank=top').isVisible(), width >= 768);
+	// The rank and the period are always at hand, the rare filters fold under a button on phones.
+	assert(await field('rank').isVisible() && await field('period').isVisible());
 	assert.equal(await field('sort').isVisible(), width < 768);
-	assert(await field('period').isVisible() && await field('min').isVisible());
+	assert.equal(await more.isVisible(), width < 768);
+	for (const name of rare) assert.equal(await field(name).isVisible(), width >= 768, name + ' at ' + width);
+	assert(await page.locator('#hs-meta [data-hs-swap-nav="format"] ul').evaluate(list => list.scrollWidth <= list.clientWidth), 'formats in one line at ' + width);
 	if (width < 768) {
 		assert.equal(await rows.first().locator('td:visible').count(), 2, 'winrate and one more number beside the name');
 	}
@@ -135,7 +163,7 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 		const selected = page.locator('#hs-meta [data-hs-swap-nav="class"] a[aria-current]');
 		for (const theme of ['light', 'dark']) {
 			await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
-			await field('sort').focus();
+			await more.focus();
 			for (const key of ['Tab', 'Shift+Tab']) {
 				await page.keyboard.press(key);
 				assert(await selected.evaluate(link => {
@@ -168,7 +196,22 @@ assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta nav')].
 await page.locator('#hs-meta table').scrollIntoViewIfNeeded();
 await page.screenshot({ path: out + '/dark.png' });
 await swap(page.locator('#hs-meta [data-hs-swap-nav="class"] a').first());
+// Folded filters open with the button and stay open while one of them is chosen.
+await more.click();
+for (const name of rare) assert(await field(name).isVisible(), name + ' under the button');
+assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 await choose('min', '100');
+await choose('min', '250');
+assert(await field('vs').isVisible(), 'an active filter keeps the list open');
+await choose('vs', 'mage');
+assert.match(await page.locator('.hs-cat-head__stats').textContent(), /Против мага/);
+assert.deepEqual(await field('coin').locator('option:disabled').allTextContents(), ['Первый ход', 'Второй ход'], 'no data for a turn order against one class');
+await page.screenshot({ path: out + '/mobile-more.png' });
+await choose('min', '');
+await field('vs').focus();
+await choose('vs', '');
+assert(await field('vs').isVisible(), 'the list in use stays unfolded without active filters');
+assert.equal(await page.evaluate(() => document.activeElement.name), 'vs');
 await choose('min', '250');
 await choose('sort', 'games');
 assert.equal(await page.locator('#hs-meta th[aria-sort="descending"]').textContent(), 'Игры');
@@ -183,11 +226,26 @@ await swap(nav('format', '/meta/wild/'));
 assert.match(await page.locator('h1').textContent(), /Вольного/);
 assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://hs-manacost.ru/meta/wild/');
 assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
-await choose('period', 'day');
-assert(await page.locator('#hs-meta .hm-empty').isVisible());
+await choose('region', 'europe');
+assert(await rows.count(), 'a region has its own sample');
+// An empty sample offers the way back.
+await page.goto('/meta/wild/?view=table&region=china');
+await page.evaluate(() => { window.sameDocument = true; });
+await swap(page.locator('#hs-meta .hm-empty a'));
+assert.equal(page.url(), base + '/meta/wild/');
+const visited = await page.evaluate(marks);
 await page.goBack();
-await page.waitForSelector('#hs-meta tbody a[href^="/archetypes/wild/"]');
+await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, visited);
+assert(await page.locator('#hs-meta .hm-empty').isVisible());
 assert(await page.evaluate(() => window.sameDocument));
+// An archetype without a page is plain text of the same look.
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto('/meta/?vs=mage&min=10');
+assert(await page.locator('#hs-meta .hm-tier li > span').count() > 0);
+assert(await page.locator('#hs-meta .hm-tier li > a').count() > 0);
+assert.equal(await page.locator('#hs-meta a[href=""], #hs-meta a:not([href])').count(), 0);
+assert.deepEqual(await page.evaluate(unevenTiles), []);
+await page.screenshot({ path: out + '/opponent.png' });
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');
@@ -201,7 +259,7 @@ await plain.locator('#hs-meta select[name="min"]').selectOption('100');
 await plain.locator('#hs-meta .hs-bar noscript button').click();
 await plain.waitForURL(target => target.searchParams.get('min') === '100');
 await plain.goto('/meta/?view=table');
-for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"]', 'thead a[href*="sort=duration"]', 'nav a[href*="class=mage"]']) {
+for (const selector of ['nav a[href*="/meta/wild/"]', 'thead a[href*="sort=duration"]', 'nav a[href*="class=mage"]']) {
 	const link = plain.locator('#hs-meta ' + selector);
 	const href = await link.getAttribute('href');
 	await link.click();
@@ -285,11 +343,12 @@ await frameBudget(async () => {
 	await page.goto('/meta/?view=table');
 	await painted();
 	await page.evaluate(observe);
-	await swap(nav('rank', 'rank=all'), 'measure');
+	await choose('rank', 'all', 'measure');
 	await painted();
 	const swaps = [];
-	for (const link of [nav('rank', 'rank=legend'), nav('rank', 'rank=top'), sort('games'), otherView, otherView, nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
-		await swap(link, 'measure');
+	for (const step of [['rank', 'legend'], ['rank', 'top'], sort('games'), otherView, otherView, ['vs', 'mage'], nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
+		if (Array.isArray(step)) await choose(...step, 'measure');
+		else await swap(step, 'measure');
 		await painted();
 		const result = await page.evaluate(() => {
 			const click = performance.getEntriesByName('swap:start').at(-1);

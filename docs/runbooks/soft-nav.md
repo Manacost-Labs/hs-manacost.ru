@@ -23,6 +23,8 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
 - `pushState` with the real address, `popstate` for Back/Forward (hash-only entries are left to the page),
   `document.title`, canonical, robots, description and `og:` tags follow; the new title is read out through a polite
   status line. The scroll position is kept per entry; `history.scrollRestoration` stays `auto`.
+- Focus returns to the same link or list. A `<details>` unfolded in a `data-hs-soft` form
+  stays unfolded, so its list can take the focus.
 - A newer click cancels an older request (one history entry); a click (or Back) to the page still shown while a swap
   is on its way calls the swap off and undoes the dimming, and the address bar returns to that page. Back while a
   click's swap is still on its way goes to the entry before the page shown (the clicked page has no entry yet); a

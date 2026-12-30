@@ -49,12 +49,16 @@ final class HS_Meta_Page {
 	}
 
 	/**
-	 * Invalidate public HTML when a new catalogue or slice was committed.
+	 * Refresh the clean pages with the hourly import. Invalidate public HTML when a catalogue or slice changed.
 	 *
 	 * @param array<string,mixed> $stats Import counters.
 	 */
 	public static function synced( array $stats ): void {
-		if ( ! empty( $stats['updated'] ) && ! self::disabled() ) {
+		if ( self::disabled() ) {
+			return;
+		}
+		$changed = HS_Meta_Source::refresh();
+		if ( $changed || ! empty( $stats['updated'] ) ) {
 			self::purge();
 		}
 	}
@@ -170,7 +174,19 @@ final class HS_Meta_Page {
 			wp_safe_redirect( self::url( $format, $filters ), 301, 'Manacost' );
 			exit;
 		}
-		$view       = HS_Meta_Data::view( $format, $filters );
+		$view = HS_Meta_Data::view( $format, $filters );
+		if ( $view['failed'] && HS_Meta_Source::warm( $format, $filters ) ) {
+			$view = HS_Meta_Data::view( $format, $filters );
+			// The answer can be an empty slice, which is not stored and would clear the cache on every visit.
+			if ( $view['fetched'] > 0 ) {
+				self::purge();
+			}
+		}
+		if ( $view['failed'] ) {
+			// An outage is over in minutes: no page cache keeps the message, only an open tab for up to ten of them.
+			nocache_headers();
+			add_filter( 'do_rocket_generate_caching_files', '__return_false' );
+		}
 		self::$body = HS_Meta_Render::page( $view );
 		HS_Meta_Seo::register( $view, array() !== $query );
 		add_filter( 'template_include', static fn(): string => __DIR__ . '/template.php', 100 );
