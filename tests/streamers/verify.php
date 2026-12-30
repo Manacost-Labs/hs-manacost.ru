@@ -422,7 +422,7 @@ check( 'https://hs-manacost.ru/streamers/snow_ice/' === ( $faces['snowice']['url
 // A ladder player gets the decks of the feed and of the channel, without repeats, the viewed mode first.
 function _prime_post_caches( $ids ) {}
 function get_post( $id ) {
-	return (object) array( 'ID' => $id, 'post_status' => 12 === $id ? 'draft' : 'publish', 'post_password' => 13 === $id ? 'secret' : '' );
+	return (object) array( 'ID' => $id, 'post_title' => 'Колода ' . $id, 'post_status' => 12 === $id ? 'draft' : 'publish', 'post_password' => 13 === $id ? 'secret' : '' );
 }
 function get_post_time( $format, $gmt, $post ) { return 1700000000 + $post->ID; }
 function get_the_title( $post ) { return 'Колода ' . $post->ID; }
@@ -433,7 +433,7 @@ function get_post_meta( $id, $key, $single ) {
 		return ( array( 16 => '_hide_from_feed', 17 => '_hs_deck_archived' )[ $id ] ?? '' ) === $key ? '1' : '0';
 	}
 	$meta = array( '_deck_peak' => '#3 Legend', '_deck_wins' => '30', '_deck_losses' => '10' );
-	return '_deck_code' === $key ? $GLOBALS['feed_codes'][ $id ] : $meta[ $key ];
+	return '_deck_code' === $key ? $GLOBALS['feed_codes'][ $id ] : ( $meta[ $key ] ?? '' );
 }
 $own        = HS_Streamers_Data::view( 'snow_ice', array() )['filtered'];
 $feed_codes = array_fill( 11, 7, 'AAEBAf0EAA8BAgMEBQYHCAkKCwwNDg8A' );
@@ -466,6 +466,11 @@ $version = static fn( string $code, string $label, int $day, int $games ): array
 	'wins'   => $games,
 	'losses' => 0,
 );
+$shared = array(
+	array( 'name' => 'Archmage Paladin', 'class' => 'paladin' ) + $version( 'p1', 'Чистый Паладин', 1, 5 ),
+	array( 'name' => 'Pure Paladin', 'class' => 'paladin' ) + $version( 'p2', 'Чистый Паладин', 2, 8 ),
+);
+check( 2 === count( ( new ReflectionMethod( HS_Leaderboards_Decks::class, 'main' ) )->invoke( null, $shared ) ), 'Shared public names must not merge player archetypes' );
 $versions = static fn(): array => array( $version( 'new', 'Дракон Воин', 1, 5 ), $version( 'main', 'Дракон Воин', 3, 40 ), $version( 'old', 'Дракон Воин', 60, 900 ), $version( 'a', 'Воин', 2, 1 ), $version( 'b', 'Воин', 4, 9 ) );
 $hooks_before = $hooks['hs_leaderboards_player_decks'] ?? array();
 add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versions' === $slug ? $versions() : $decks, 99, 2 );
@@ -599,6 +604,13 @@ $history = array_map( $played, array( 'A', 'B', 'C', 'D', 'E' ) );
 $stored  = array( $played( 'D' ), array( 'code' => 'C' ) + $known( 'deathknight' ), array( 'code' => 'E' ) + $known( 'deathknight' ) );
 $named   = $by_code->invoke( null, $history, $stored, 0 );
 check( array( 'Blood DK', 'Provider DK', 'Blood DK', 'Provider DK', 'Provider DK' ) === array_column( $named, 'name' ), 'Decks must be named after their codes, and lose a name the service took back' );
+$old_deck = array( 'name' => 'Burn Rogue', 'class' => 'rogue', 'label' => 'Берн Разбойник' );
+$directory_card = HS_Streamers_Parts::card( array(
+	'slug' => 'snow_ice', 'name' => 'Snow Ice', 'decks' => array( $old_deck + array( 'format' => 'standard', 'played' => time() ) ),
+), false );
+check( str_contains( $directory_card, 'Агро Разбойник' ) && ! str_contains( $directory_card, 'Берн Разбойник' ), 'Use Morph in the streamer directory' );
+check( 'Агро Разбойник' === HS_Streamers_Parts::display_label( $old_deck )
+	&& 'Берн Разбойник' === HS_Streamers_Parts::label( $old_deck ), 'Update chart and feed labels without merging stored groups' );
 check( 'Рыцарь смерти Крови' === HS_Streamers_Parts::label( $named[0] ) && 'Provider DK' === HS_Streamers_Parts::label( $named[1] ), 'The stored label goes first' );
 // Switched off, the module leaves no names behind.
 $answers              = array();

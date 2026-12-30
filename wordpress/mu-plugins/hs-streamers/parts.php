@@ -34,7 +34,7 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 				),
 				$url
 			);
-			$html .= '<li>' . self::crest( $deck['class'], 24 ) . '<a href="' . esc_url( $link . '#hs-stream-decks' ) . '">' . esc_html( self::label( $deck ) ) . '</a>'
+			$html .= '<li>' . self::crest( $deck['class'], 24 ) . '<a href="' . esc_url( $link . '#hs-stream-decks' ) . '">' . esc_html( self::display_label( $deck ) ) . '</a>'
 				. self::result( $deck, HS_Streamers_Charts::MIN_GAMES ) . self::ago( (int) $deck['played'] ) . '</li>';
 		}
 		return $html . '</ul></article>';
@@ -141,6 +141,16 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 	 */
 	public static function avatar( array $player, int $size ): string {
 		return HS_Card_Image::avatar( (string) ( $player['avatar'] ?? '' ), (string) ( $player['name'] ?? '' ), $size );
+	}
+
+	/**
+	 * Apply shared names after grouping decks by their original identities.
+	 *
+	 * @param array<string,mixed> $deck Deck.
+	 */
+	public static function display_label( array $deck ): string {
+		$label = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::label( HS_Archetypes_Data::slug( $deck['name'] ) ) : '';
+		return '' !== $label ? $label : self::label( $deck );
 	}
 
 	/**

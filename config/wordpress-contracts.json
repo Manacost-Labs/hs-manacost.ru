@@ -1055,7 +1055,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 282
+        "line": 283
       },
       {
         "name": "_deck_code",
@@ -1321,7 +1321,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 299
+        "line": 300
       },
       {
         "name": "_deck_losses",
@@ -1377,7 +1377,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 297
+        "line": 298
       },
       {
         "name": "_deck_peak",
@@ -1580,7 +1580,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 298
+        "line": 299
       },
       {
         "name": "_deck_wins",
@@ -1748,7 +1748,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 262
+        "line": 263
       },
       {
         "name": "_hide_from_feed",
@@ -1937,7 +1937,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
-        "line": 262
+        "line": 263
       },
       {
         "name": "_hs_deck_archived",
@@ -2105,7 +2105,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 248
+        "line": 256
       },
       {
         "name": "_hs_english_title_auto",
@@ -2168,7 +2168,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 246
+        "line": 259
       },
       {
         "name": "_hs_english_title_source",
@@ -3321,6 +3321,20 @@
         "line": 70
       },
       {
+        "name": "@constant:HS_Archetypes_Morph::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/morph-sync.php",
+        "line": 21
+      },
+      {
+        "name": "@constant:HS_Archetypes_Morph::OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/morph-sync.php",
+        "line": 47
+      },
+      {
         "name": "@constant:HS_Card_Library_Snapshot::BG_STATS_OPTION",
         "resolved": false,
         "api": "get_option",
@@ -3556,28 +3570,28 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 474
+        "line": 481
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 487
+        "line": 494
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 68
+        "line": 71
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 135
+        "line": 138
       },
       {
         "name": "@constant:self::SCHEMA_OPTION",
@@ -3682,7 +3696,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 112
+        "line": 115
       },
       {
         "name": "@dynamic:$indexpilot_option",
@@ -3794,21 +3808,21 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 157
+        "line": 160
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 263
+        "line": 266
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 266
+        "line": 269
       },
       {
         "name": "@dynamic:$name",
@@ -4088,7 +4102,7 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 209
+        "line": 212
       },
       {
         "name": "@dynamic:62ad7c042ad8",
@@ -4109,28 +4123,28 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 849
+        "line": 872
       },
       {
         "name": "@dynamic:6c1520cd72ab",
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 909
+        "line": 932
       },
       {
         "name": "@dynamic:705d9adde4be",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 350
+        "line": 357
       },
       {
         "name": "@dynamic:7c5e1fc64020",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 422
+        "line": 429
       },
       {
         "name": "@dynamic:90437f8c1ffa",
@@ -4158,14 +4172,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 441
+        "line": 448
       },
       {
         "name": "@dynamic:9c63594b6d14",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 107
+        "line": 110
       },
       {
         "name": "@dynamic:a644384bc4f4",
@@ -4823,14 +4837,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 160
+        "line": 175
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 326
+        "line": 356
       },
       {
         "name": "hs_archetypes_m_@dynamic:$format",
@@ -4854,6 +4868,20 @@
         "line": 110
       },
       {
+        "name": "hs_archetypes_morph_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/morph-sync.php",
+        "line": 18
+      },
+      {
+        "name": "hs_archetypes_morph_names",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/morph.php",
+        "line": 54
+      },
+      {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
@@ -4872,7 +4900,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 304
+        "line": 334
       },
       {
         "name": "hs_arena_card_tiers",
@@ -9780,7 +9808,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 149
+        "line": 151
       },
       {
         "name": "hs_arena_card_tiers_sync",

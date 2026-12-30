@@ -57,6 +57,7 @@ class Manacost_Koloda_API {
     }
 }
 $dir = dirname(__DIR__, 2) . '/wordpress/mu-plugins/';
+foreach (['values', 'parse', 'data'] as $module) require_once $dir . 'hs-archetypes/' . $module . '.php';
 if (file_exists($dir.'hs-leaderboards.php')) require $dir.'hs-leaderboards.php';
 check(($hooks['pre_handle_404']['HS_Leaderboards_Page'] ?? null) === 20, 'Leaderboard must handle 404 after Newspaper');
 $_SERVER['REQUEST_URI'] = '/leaderboards/?mode=wild';
@@ -121,6 +122,10 @@ $options['hs_leaderboards_players']['standard']['bravo']['deck'] = ['class'=>'ma
 $html = HS_Leaderboards_Render::table($args, $view);
 check(1 === preg_match('~<a class="lb-deck"[^>]*><img src="[^"]*crests/mage\.webp"[^>]*alt=""[^>]*><span>Маг &lt;Х&gt;</span>~', $html), 'The latest deck is named in the row');
 check(str_contains(HS_Leaderboards_Board::overview($args), 'crests/mage.webp') && !str_contains(HS_Leaderboards_Board::overview($args), '<span>Маг'), 'Three narrow tables show only the class');
+
+$options['hs_leaderboards_players']['standard']['bravo']['deck']['name'] = 'Summoner Mage';
+check(str_contains(HS_Leaderboards_Render::table($args, $view), 'Манашторм Маг'), 'Refresh an already cached player deck from Morph');
+unset($options['hs_leaderboards_players']['standard']['bravo']['deck']['name']);
 
 // The decks of the leaders are a view of the same board.
 $tabs = HS_Leaderboards_Board::controls($args, [158], true);

@@ -6,6 +6,9 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+if ( is_readable( __DIR__ . '/morph.php' ) ) {
+	require_once __DIR__ . '/morph.php';
+}
 if ( is_readable( __DIR__ . '/labels.php' ) ) {
 	require_once __DIR__ . '/labels.php';
 }
@@ -283,7 +286,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	public static function items( string $format ): array {
 		if ( ! isset( self::$display[ $format ] ) ) {
 			$items                    = self::index()['formats'][ $format ]['items'] ?? array();
-			self::$display[ $format ] = is_array( $items ) ? self::display_items( $items ) : array();
+			$items                    = is_array( $items ) ? self::display_items( $items ) : array();
+			self::$display[ $format ] = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::catalogue( $items ) : $items;
 		}
 		return self::$display[ $format ];
 	}
@@ -309,20 +313,23 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	public static function display_items( array $items ): array {
 		foreach ( self::label_keys() as $slug => $english ) {
 			if ( isset( $items[ $slug ]['name'] ) && 0 === strcasecmp( (string) ( $items[ $slug ]['en'] ?? '' ), $english ) ) {
-				$items[ $slug ]['name'] = self::display_name( $slug, $items[ $slug ]['name'] );
+				$items[ $slug ]['name'] = HS_Archetypes_Labels::resolve( $english, $items[ $slug ]['name'] );
 			}
 		}
 		return $items;
 	}
 
 	/**
-	 * Also used by the compact feed lookup, which contains no English names. A newer
-	 * editorial translation always wins over a correction of a known dictionary entry.
+	 * Compact feed lookup, using the local translation when Morph has no label.
 	 *
 	 * @param string $slug Archetype slug.
 	 * @param string $name Stored label.
 	 */
 	public static function display_name( string $slug, string $name ): string {
+		$label = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::label( $slug ) : '';
+		if ( '' !== $label ) {
+			return $label;
+		}
 		$english = self::label_keys()[ $slug ] ?? null;
 		return null === $english ? $name : HS_Archetypes_Labels::resolve( $english, $name );
 	}
@@ -519,75 +526,16 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			if ( null === $item || ( '' !== $class_slug && ( $numbers['class'] ?? $item['class'] ) !== $class_slug ) ) {
 				continue;
 			}
-			$rows[] = array_merge( $item, $numbers, array( 'en' => $item['en'] ) );
+			$rows[] = array_merge(
+				$item,
+				$numbers,
+				array(
+					'en'   => $item['en'],
+					'name' => $item['name'],
+				)
+			);
 		}
 		return $rows;
-	}
-
-	/**
-	 * Apply Morph labels only to the list, before filtering, searching and sorting.
-	 * Snapshots: Manacost-Labs/Morph@f620c5559819f807610bd5e9fbdb43f66c64083b data/names/{standard,wild}.json.
-	 * Like engine.py, combine both dictionaries and prefer a complete name over modifiers.
-	 *
-	 * @param list<array<string, mixed>> $rows Catalogue rows.
-	 * @return list<array<string, mixed>>
-	 */
-	private static function morph_rows( array $rows ): array {
-		$names = array();
-		foreach ( array( 'standard', 'wild' ) as $format ) {
-			$file = __DIR__ . '/morph-' . $format . '.json';
-			$data = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
-			if ( is_array( $data ) ) {
-				$names = array_replace( $names, $data );
-			}
-		}
-		foreach ( $rows as $index => $row ) {
-			$label = self::morph_label( (string) ( $row['en'] ?? '' ), $names );
-			if ( '' !== $label && $label !== $row['name'] ) {
-				$rows[ $index ]['alias'] = $row['name'];
-				$rows[ $index ]['name']  = $label;
-			}
-		}
-		return $rows;
-	}
-
-	/**
-	 * Spellings from data/renames.json and Wild modifiers from data/formats.json.
-	 *
-	 * @param string               $english Provider name.
-	 * @param array<string, mixed> $names   Morph dictionary.
-	 */
-	private static function morph_label( string $english, array $names ): string {
-		$plan      = strtr(
-			$english,
-			array(
-				'Bwomsamdi DK'   => 'Bwonsamdi DK',
-				'Death Knight'   => 'DK',
-				'Demon Hunter'   => 'DH',
-				'Shudderwock '   => 'Shudder ',
-				"Rock 'n' Roll " => "'n' Roll ",
-			)
-		);
-		$prefix    = '';
-		$modifiers = array(
-			'XL'  => 'Ренатал ',
-			'STD' => '',
-			'HL'  => 'Рено ',
-		);
-		while ( ! isset( $names[ $plan ] ) && str_contains( $plan, ' ' ) ) {
-			list( $mark, $rest ) = explode( ' ', $plan, 2 );
-			if ( ! isset( $modifiers[ $mark ] ) ) {
-				break;
-			}
-			$prefix .= $modifiers[ $mark ];
-			$plan    = $rest;
-		}
-		$label = $names[ $english ]['ru'] ?? null;
-		if ( is_string( $label ) && '' !== $label ) {
-			return $label;
-		}
-		$label = $names[ $plan ]['ru'] ?? null;
-		return is_string( $label ) && '' !== $label ? $prefix . $label : '';
 	}
 
 	/**
@@ -603,7 +551,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	public static function listing_rows( string $format, string $rank, string $period ): array {
 		$rows = self::rows( $format, $rank, $period );
 		if ( self::DEFAULT_RANK !== $rank || self::DEFAULT_PERIOD !== $period ) {
-			return self::morph_rows( $rows );
+			return $rows;
 		}
 		$by_slug = array_column( $rows, null, 'slug' );
 		foreach ( self::items( $format ) as $slug => $item ) {
@@ -611,7 +559,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				$by_slug[ $slug ] = $item;
 			}
 		}
-		return self::morph_rows( array_values( $by_slug ) );
+		return array_values( $by_slug );
 	}
 
 	/**

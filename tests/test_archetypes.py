@@ -74,7 +74,10 @@ class ArchetypesTest(unittest.TestCase):
                 self.assertEqual(re.findall(r"wp_(?:safe_)?remote_(?:get|post|request|head)\(", source), ["wp_safe_remote_get("])
                 self.assertIn("ART_SOURCE = 'https://art.hearthstonejson.com/v1/512x/'", source)
                 self.assertIn("self::ART_SOURCE . rawurlencode( $id ) . '.jpg'", source)
+            elif path.name == "morph-sync.php":
+                self.assertEqual(source.count("wp_safe_remote_get("), 1)
             else:
+                self.assertNotIn("wp_safe_remote_get(", source, path.name)
                 self.assertNotIn("wp_remote_", source, path.name)
             if path.name not in ("sync.php", "assets.php", "matchups.php"):
                 self.assertNotIn("Manacost_Koloda_API", source, path.name)

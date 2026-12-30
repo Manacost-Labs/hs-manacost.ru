@@ -60,6 +60,7 @@ function esc_url_raw( $value ) { return $value; }
 function untrailingslashit( $url ) { return rtrim( $url, '/' ); }
 function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
 function get_transient( $key ) { return $GLOBALS['cache'][ $key ] ?? false; }
+function get_option( $key, $default = false ) { return $default; }
 function absint( $value ) { return abs( (int) $value ); }
 function wp_json_encode( $value ) { return json_encode( $value ); }
 function wp_strip_all_tags( $value ) { return strip_tags( $value ); }
@@ -69,7 +70,7 @@ require $wp . 'mu-plugins/hs-manacost-category-archive/archive.php';
 require $wp . 'mu-plugins/hs-soft-nav.php';
 require $wp . 'plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php';
 $identity = apply_filters( 'hs_parses_graphs_archetype_labels', array( 'Beast Demon Hunter' => 'Beast Demon Hunter' ) );
-check( 'Охотник на демонов со зверями' === $identity['Beast Demon Hunter'], 'Replace an untranslated full class name as well as the DH abbreviation' );
+check( 'Бист Охотник на демонов' === $identity['Beast Demon Hunter'], 'Replace an untranslated full class name as well as the DH abbreviation' );
 $page = new WP_Post();
 $old_names = array(
 	'Pure Paladin' => 'Чистый Паладин', 'Archmage Paladin' => 'Чистый Паладин',
@@ -83,12 +84,14 @@ $response = hs_parses_graphs_rest_archetype_translations( new WP_REST_Request() 
 $data = $response->get_data();
 $names = hs_parses_graphs_archetype_names();
 check( $cached === $cache[ $cache_key ]['payload'], 'A warm response leaves the original dictionary intact' );
-check( 'Паладин с Пленным верховным магом' === $data['items']['Archmage Paladin'] && 'Чистый Паладин' === $data['items']['Pure Paladin'], 'Existing radar keys stay distinct' );
+check( 'Чистый Паладин' === $data['items']['Archmage Paladin'] && 'Чистый Паладин' === $data['items']['Pure Paladin'], 'Existing radar keys stay distinct' );
 check( 'Шаман на возвещении' === hs_parses_graphs_translate_archetype( 'Herald Shaman', $names )
-	&& 'Разбойник с Гароной' === hs_parses_graphs_translate_archetype( 'Garona Rogue', $names )
-	&& 'Охотник с Магмарем' === hs_parses_graphs_translate_archetype( 'Magmaw Hunter', $names ), 'Radar shares the catalogue translations' );
-check( 'Разбойник на прямом уроне' === hs_parses_graphs_translate_archetype( 'Burn Rogue', $names )
-	&& 'Звери Иллидана' === hs_parses_graphs_translate_archetype( 'Beast DH', $names ), 'New editorial names win, including full class names' );
+	&& 'Агро Разбойник' === hs_parses_graphs_translate_archetype( 'Garona Rogue', $names )
+	&& 'Магмарь Охотник' === hs_parses_graphs_translate_archetype( 'Magmaw Hunter', $names ), 'Radar shares the catalogue translations' );
+check( 'Агро Разбойник' === hs_parses_graphs_translate_archetype( 'Burn Rogue', $names )
+	&& 'Бист Охотник на демонов' === hs_parses_graphs_translate_archetype( 'Beast DH', $names ), 'Morph labels win, including full class names' );
+check( 'Агро Рыцарь смерти' === hs_parses_graphs_translate_archetype( 'Aggro DK', $names )
+	&& 'Агро Рыцарь смерти' === $data['items']['Aggro DK'], 'Morph also fills keys missing from the radar source' );
 check( 22 === $data['revision'] && count( $data['items'] ) === $data['count'] && $response->headers['ETag'] === hs_parses_graphs_build_archetype_etag( $data ), 'ETag and count describe the displayed dictionary' );
 check( has_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' ), 'Register radar assets on the frontend' );
 hs_parses_graphs_register_assets();

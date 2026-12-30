@@ -162,6 +162,6 @@ final class HS_Matchups_Data {
 		if ( '' !== $args['class'] && ( $item['class'] ?? '' ) !== $args['class'] ) {
 			return false;
 		}
-		return '' === $args['q'] || str_contains( mb_strtolower( $item['name'] . ' ' . ( $item['en'] ?? '' ) ), mb_strtolower( $args['q'] ) );
+		return '' === $args['q'] || str_contains( mb_strtolower( $item['name'] . ' ' . ( $item['alias'] ?? '' ) . ' ' . ( $item['en'] ?? '' ) ), mb_strtolower( $args['q'] ) );
 	}
 }
