@@ -118,7 +118,7 @@ function get_option($key, $default = false) { $GLOBALS['option_reads'][$key] = (
 function update_option($key, $value, $autoload = null) { $GLOBALS['writes'][] = $key; $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
 function delete_option($key) { unset($GLOBALS['options'][$key]); return true; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
-function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transient_ttl'][$key] = $ttl; $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
 function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $args[0] ?? 10; return true; }
 function add_action($hook, $callback, ...$args) { return add_filter($hook, $callback, ...$args); }
@@ -173,6 +173,7 @@ function wp_safe_remote_get($url, $args = []) { if (isset($GLOBALS['github']) &&
         return $GLOBALS['github'][$url] ?? new WP_Error('missing');
     }
     $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
+function wp_remote_retrieve_header($response, $header) { return $response[$header] ?? ''; }
 function wp_remote_retrieve_body($response) { return is_array($response) ? $response['body'] : ''; }
 function wp_remote_retrieve_response_code($response) { return is_array($response) ? $response['code'] : 0; }
 // The site card tooltip dictionary, keyed by dbf and card id, as hs-smart-tooltip serves it.

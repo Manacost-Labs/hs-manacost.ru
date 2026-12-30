@@ -422,7 +422,7 @@ check( 'https://hs-manacost.ru/streamers/snow_ice/' === ( $faces['snowice']['url
 // A ladder player gets the decks of the feed and of the channel, without repeats, the viewed mode first.
 function _prime_post_caches( $ids ) {}
 function get_post( $id ) {
-	return (object) array( 'ID' => $id, 'post_status' => 12 === $id ? 'draft' : 'publish', 'post_password' => 13 === $id ? 'secret' : '' );
+	return (object) array( 'ID' => $id, 'post_title' => 'Колода ' . $id, 'post_status' => 12 === $id ? 'draft' : 'publish', 'post_password' => 13 === $id ? 'secret' : '' );
 }
 function get_post_time( $format, $gmt, $post ) { return 1700000000 + $post->ID; }
 function get_the_title( $post ) { return 'Колода ' . $post->ID; }

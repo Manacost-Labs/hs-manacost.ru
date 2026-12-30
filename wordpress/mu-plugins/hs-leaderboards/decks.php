@@ -291,7 +291,7 @@ final class HS_Leaderboards_Decks {
 				'code'   => $code,
 				'class'  => $hero,
 				'format' => 1 === $data['format'] ? 'wild' : 'standard',
-				'name'   => class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::source( $id, (string) ( $post->post_title ?? '' ) ) : '',
+				'name'   => class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::source( $id, $post->post_title ) : '',
 				'label'  => get_the_title( $post ),
 				'url'    => (string) get_permalink( $post ),
 				'played' => (int) get_post_time( 'U', true, $post ),
