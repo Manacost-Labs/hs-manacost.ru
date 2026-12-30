@@ -45,6 +45,7 @@
 /* The latest deck is a link of its own above it; the nickname gives way last. */
 #hs-leaderboards .lb-list a:has(+ .lb-deck) { flex: 1 0 auto; max-width: 64%; }
 #hs-leaderboards .lb-list .lb-deck {
+	margin-left: auto;
 	display: flex;
 	flex: 0 1 auto;
 	align-items: center;
