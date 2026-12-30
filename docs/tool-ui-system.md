@@ -21,6 +21,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Список статей, рубрика, тег, хаб раздела | `HS_Category_Archive_View`, `HS_Category_Archive_Hubs` в [hs-manacost-category-archive](../wordpress/mu-plugins/hs-manacost-category-archive/) | `/category/novosti/`, `/category/polya-srazhenij/` |
 | Главная страница | [hs-new-home](../wordpress/mu-plugins/hs-new-home/): обложки, карточки статей, колода дня, панели сезона. Вид утверждён макетом владельца и действует только здесь, порядок в [описании](runbooks/new-home.md) | `/glavnaya/` |
 | Правая колонка статей, рубрик и поиска | [hs-sidebar](../wordpress/mu-plugins/hs-sidebar/): последние статьи, герои Полей сражений или колода дня, VIP-блок. VIP-блок отдельно: `HS_Sidebar::vip()`, порядок в [описании](runbooks/sidebar.md) | Любая статья, `/lenta-sajta-hearthstone/` |
+| Ролик о новинках: полоска вместо Telegram, окно в углу, плеер | [hs-site-trailer](../wordpress/mu-plugins/hs-site-trailer/): временный модуль с датой окончания, порядок в [описании](runbooks/site-trailer.md). Для нового ролика меняют файлы, части и дату здесь, второй плеер не нужен | Любая страница до 13 января 2027 |
 | Пункт меню, знак раздела, метка «НОВОЕ» | Одна запись в [tree.php](../wordpress/mu-plugins/hs-manacost-site-header/tree.php), порядок в [описании шапки](runbooks/site-header.md) | Верхнее меню и меню телефона |
 
 «Дополнения» и партии Полей сражений держат собственные копии шапки (`hs-exp-band`, `hs-bgg-head`). Они старше общей. Копировать их не нужно.

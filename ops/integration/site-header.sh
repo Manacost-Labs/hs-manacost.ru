@@ -27,6 +27,20 @@ integration_browsers 1 1
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/site-header/browser.mjs
+# The trailer under the new header (hs-site-trailer): without its videos the pages above had none of it.
+mkdir -p .artifacts/site-trailer
+cp tests/site-trailer/film.webm "$site/.integration/site-trailer-film.webm"
+cp tests/site-trailer/setup.php "$site/.integration/site-trailer-setup.php"
+cp tests/site-trailer/ends.php "$site/wp-content/mu-plugins/integration-site-trailer.php"
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/site-trailer-setup.php > .artifacts/site-trailer/fixture.json
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
+    -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/site-trailer/browser.mjs
+"${compose[@]}" run --rm -T cli option update hs_site_trailer_disabled 1
+"${docker_command[@]}" run --rm --network host -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/site-trailer/browser.mjs off
 # Rollback path: the same page with the option off.
 "${compose[@]}" run --rm -T cli option update hs_manacost_site_header 0
 "${docker_command[@]}" run --rm --network host -v "$ROOT_DIR:/work" -w /work \
