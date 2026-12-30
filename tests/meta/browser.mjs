@@ -71,6 +71,22 @@ async function choose(name, value, input = 'pointer') {
 	assert.equal(new URL(page.url()).searchParams.get(name) ?? '', value);
 	assert(await page.evaluate(() => window.sameDocument));
 }
+// Every cell of a row leads to the archetype of that row, and nothing beside the table does.
+const strayCells = () => [...document.querySelectorAll('#hs-meta tbody tr')].slice(0, 4).flatMap(row => {
+	row.scrollIntoView({ block: 'center', behavior: 'instant' });
+	const own = row.querySelector('a').getAttribute('href');
+	const target = (x, y) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href');
+	const table = row.closest('table').getBoundingClientRect();
+	const line = row.getBoundingClientRect();
+	const middle = line.top + line.height / 2;
+	return [
+		...[...row.cells].filter(cell => cell.offsetWidth).flatMap(cell => {
+			const box = cell.getBoundingClientRect();
+			return [[box.left + 3, box.top + 3], [box.left + box.width / 2, middle], [box.right - 3, box.bottom - 3]];
+		}).filter(point => target(...point) !== own),
+		...[[table.right + 3, middle], [table.left - 3, middle]].filter(point => target(...point) === own),
+	];
+});
 // Portraits, names and numbers of one row of tiles start on common lines, however long the names are.
 const unevenTiles = () => {
 	const tops = new Map();
@@ -145,7 +161,8 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 	});
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-		[...document.querySelectorAll('#hs-meta nav a, #hs-meta td, #hs-meta th')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'overflow at ' + width);
+		[...document.querySelectorAll('#hs-meta nav a, #hs-meta td, #hs-meta thead th, #hs-meta tbody th > *')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'overflow at ' + width);
+	assert.deepEqual(await page.evaluate(strayCells), [], 'the whole row is the link at ' + width);
 	// The rank and the period are always at hand, the rare filters fold under a button on phones.
 	assert(await field('rank').isVisible() && await field('period').isVisible());
 	assert.equal(await field('sort').isVisible(), width < 768);
@@ -238,14 +255,43 @@ await page.goBack();
 await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, visited);
 assert(await page.locator('#hs-meta .hm-empty').isVisible());
 assert(await page.evaluate(() => window.sameDocument));
-// An archetype without a page is plain text of the same look.
+// Every archetype opens its page, also one that is too rare for the catalogue.
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto('/meta/?vs=mage&min=10');
-assert(await page.locator('#hs-meta .hm-tier li > span').count() > 0);
+assert.equal(await page.locator('#hs-meta .hm-tier li > span').count(), 0);
 assert(await page.locator('#hs-meta .hm-tier li > a').count() > 0);
 assert.equal(await page.locator('#hs-meta a[href=""], #hs-meta a:not([href])').count(), 0);
 assert.deepEqual(await page.evaluate(unevenTiles), []);
 await page.screenshot({ path: out + '/opponent.png' });
+await page.locator('#hs-meta .hm-tile__name', { hasText: 'без колоды' }).click();
+await page.waitForURL(base + '/archetypes/xl-deckless-warlock/');
+assert.match(await page.locator('h1').textContent(), /без колоды/);
+assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
+assert.deepEqual((await page.locator('.hs-cat-head__stats li').allTextContents()).slice(0, 2), ['Все ранги', '30 дней']);
+assert.equal(await page.locator('#hs-archetypes .hs-arch-summary dt').first().textContent(), 'Винрейт');
+assert(await page.locator('#hs-archetypes .hs-arch-rows a').count() > 0, 'other archetypes of the class');
+for (const width of [1440, 390]) {
+	await page.setViewportSize({ width, height: 900 });
+	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rare archetype overflow at ' + width);
+	await page.screenshot({ path: out + '/rare-' + width + '.png' });
+}
+assert.equal((await page.request.get('/archetypes/no-such-deck/', { maxRedirects: 0 })).status(), 404);
+// The numbers of a row are a part of its link, for the pointer and for the keyboard focus.
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto('/meta/?view=table');
+const second = rows.nth(1);
+const goal = await second.locator('a').getAttribute('href');
+await page.locator('#hs-meta thead a').last().focus();
+await page.keyboard.press('Tab');
+await page.keyboard.press('Tab');
+assert(await second.evaluate(row => {
+	const css = getComputedStyle(row.querySelector('a'), '::after');
+	return row.querySelector('a').matches(':focus-visible') && css.outlineStyle === 'solid' && Math.abs(parseFloat(css.width) - row.offsetWidth) < 2;
+}), 'the focus ring is around the whole row');
+await page.screenshot({ path: out + '/row-focus.png' });
+const number = await second.locator('td').last().boundingBox();
+await page.mouse.click(number.x + number.width / 2, number.y + number.height / 2);
+await page.waitForURL(base + goal);
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');

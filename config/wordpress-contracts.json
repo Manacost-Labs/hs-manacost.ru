@@ -3570,14 +3570,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 481
+        "line": 494
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 494
+        "line": 507
       },
       {
         "name": "@constant:self::OPTION",
@@ -4137,14 +4137,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 357
+        "line": 370
       },
       {
         "name": "@dynamic:7c5e1fc64020",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 429
+        "line": 442
       },
       {
         "name": "@dynamic:90437f8c1ffa",
@@ -4172,7 +4172,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 448
+        "line": 461
       },
       {
         "name": "@dynamic:9c63594b6d14",
@@ -6139,21 +6139,35 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-meta/page.php",
-        "line": 48
+        "line": 49
+      },
+      {
+        "name": "hs_meta_rare",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-meta/source.php",
+        "line": 252
+      },
+      {
+        "name": "hs_meta_rare",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-meta/source.php",
+        "line": 276
       },
       {
         "name": "hs_meta_slices",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-meta/source.php",
-        "line": 266
+        "line": 319
       },
       {
         "name": "hs_meta_slices",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-meta/source.php",
-        "line": 278
+        "line": 331
       },
       {
         "name": "hs_morph_backfill_state",

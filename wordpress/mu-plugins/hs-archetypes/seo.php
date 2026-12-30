@@ -51,7 +51,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 	 * @return array<string, mixed>|null
 	 */
 	private static function item(): ?array {
-		return HS_Archetypes_Page::is_detail() ? HS_Archetypes_Data::item( HS_Archetypes_Page::format(), HS_Archetypes_Page::slug() ) : null;
+		return HS_Archetypes_Page::is_detail() ? HS_Archetypes_Data::page_item( HS_Archetypes_Page::format(), HS_Archetypes_Page::slug() ) : null;
 	}
 
 	/** Canonical URL of the current page. */
@@ -170,7 +170,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 
 	/** Update time of the data shown. */
 	private static function modified(): int {
-		return HS_Archetypes_Data::modified( HS_Archetypes_Page::format(), HS_Archetypes_Page::slug() );
+		return (int) ( self::item()['fetched'] ?? HS_Archetypes_Data::modified( HS_Archetypes_Page::format(), HS_Archetypes_Page::slug() ) );
 	}
 
 	/**

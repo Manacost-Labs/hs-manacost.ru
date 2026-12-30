@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 
 	/**
-	 * Archetype behind a provider name: its catalogue entry and page, or a readable name without a link.
+	 * Archetype behind a provider name: its catalogue entry and page, or a readable name with a page of its own numbers.
 	 *
 	 * @param string $format  Public format value.
 	 * @param string $english Provider name.
@@ -24,12 +24,32 @@ final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 			'slug'  => $slug,
 			'name'  => self::russian( $english ),
 			'class' => self::class_of( $english ),
-			'path'  => '',
+			'path'  => isset( HS_Meta_Source::rare( $format )['rows'][ $slug ] ) ? HS_Archetypes_Page::detail_path( $format, $slug ) : '',
 		) : array(
 			'slug'  => $slug,
 			'name'  => (string) $item['name'],
 			'class' => (string) $item['class'],
 			'path'  => HS_Archetypes_Page::detail_path( $format, $slug ),
+		);
+	}
+
+	/**
+	 * Page of an archetype outside the catalogue. It has no decks or details, only the numbers of the widest sample.
+	 *
+	 * @param mixed  $item   Archetype another section has found.
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return mixed
+	 */
+	public static function page_item( $item, string $format, string $slug ) {
+		if ( null !== $item || HS_Meta_Page::disabled() ) {
+			return $item;
+		}
+		$rare = HS_Meta_Source::rare( $format );
+		$row  = $rare['rows'][ $slug ] ?? null;
+		return null === $row ? null : self::find( $format, (string) $row['en'] ) + $row + array(
+			'sample'  => array( HS_Meta_Source::RANKS[ HS_Meta_Source::WIDEST['rank'] ][1], HS_Meta_Source::PERIODS[ HS_Meta_Source::WIDEST['period'] ][1] ),
+			'fetched' => $rare['fetched'],
 		);
 	}
 

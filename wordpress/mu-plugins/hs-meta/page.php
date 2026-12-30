@@ -33,6 +33,7 @@ final class HS_Meta_Page {
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		add_filter( 'hs_meta_table_paths', static fn(): array => self::disabled() ? array() : self::PATHS, 10, 0 );
 		add_action( 'hs_archetypes_sync_result', array( self::class, 'synced' ) );
+		add_filter( 'hs_archetypes_page_item', array( HS_Meta_Archetypes::class, 'page_item' ), 10, 3 );
 		add_action( 'edited_deck_archetype', array( self::class, 'purge' ) );
 		add_action( 'hs_archetypes_lookup_updated', array( self::class, 'purge' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
