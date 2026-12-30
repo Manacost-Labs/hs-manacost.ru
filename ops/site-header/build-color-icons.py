@@ -20,18 +20,28 @@ ICONS = Path(__file__).resolve().parent / "icons"
 START, END = "/* color-icons:start", "/* color-icons:end */"
 # Shapes and gradients only: a picture in a stylesheet must not carry scripts, links or outside files.
 TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "defs", "linearGradient", "stop"}
+GEOMETRY = {"viewBox", "d", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "transform", "offset", "id"}
+STROKES = {"stroke-width", "stroke-linecap", "stroke-linejoin"}
+PAINT = {"fill", "stroke", "stop-color"}
+PLAIN = re.compile(r"[\w .,%()-]*", re.ASCII)
+COLOUR = re.compile(r"none|#[0-9a-f]{3}(?:[0-9a-f]{3})?|url\(#([a-z])\)")
 ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
 
 
 def rule(file: Path) -> str:
     source = file.read_text(encoding="utf-8").strip()
-    for node in ET.fromstring(source).iter():
+    if "\n" in source or "<?" in source or "<!" in source:
+        raise SystemExit(f"{file.name}: expected one line with the <svg> element alone")
+    nodes = list(ET.fromstring(source).iter())
+    gradients = {node.get("id") for node in nodes if node.tag.endswith("linearGradient")}
+    for node in nodes:
         tag = node.tag.rpartition("}")[2]
-        if tag not in TAGS or any(name.startswith("on") or "href" in name for name in node.attrib):
+        if tag not in TAGS or (node.text or "").strip() or (node.tail or "").strip():
             raise SystemExit(f"{file.name}: <{tag}> is not a plain shape")
-        # A fill may name a gradient of the same file and nothing else.
-        if any("url" in value and not re.fullmatch(r"url\(#[a-z]\)", value) for value in node.attrib.values()):
-            raise SystemExit(f"{file.name}: only url(#a) of the same file is allowed")
+        for name, value in node.attrib.items():
+            paint = COLOUR.fullmatch(value) if name in PAINT else None
+            if not (paint and paint[1] in gradients | {None}) and not (name in GEOMETRY | STROKES and PLAIN.fullmatch(value)):
+                raise SystemExit(f"{file.name}: {name}=\"{value}\" is not allowed")
     if not re.fullmatch(r"[a-z]+", file.stem) or 'viewBox="0 0 32 32"' not in source:
         raise SystemExit(f"{file.name}: expected a lowercase name and a 32x32 box")
     data = "".join(ESCAPES.get(char, char) for char in source)

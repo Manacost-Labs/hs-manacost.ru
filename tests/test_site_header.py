@@ -1,8 +1,10 @@
 """Site header: markup and link coverage (PHP fixture), scoped stylesheet, script syntax and the integration suite."""
+import importlib.util
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,6 +31,25 @@ class SiteHeaderTest(unittest.TestCase):
             for part in selector.split(","):
                 part = part.strip()
                 self.assertTrue((part + " ").startswith(SCOPES) or part == ".hs-hdr", f"Unscoped rule: {part}")
+
+    def test_colour_icons_refuse_anything_but_drawings(self):
+        spec = importlib.util.spec_from_file_location("build_color_icons", ROOT / "ops/site-header/build-color-icons.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        box = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">%s</svg>'
+        shape = '<path d="M0 0h9z" fill="%s"/>'
+        good = box % ('<defs><linearGradient id="a"><stop stop-color="#fff"/></linearGradient></defs>' + shape % "url(#a)")
+        bad = [box % (shape % paint) for paint in ("url(#b)", "url(http://x.test/a)", "URL(http://x.test/a)", r"u\72l(http://x.test/a)")]
+        bad += [box % body for body in ("<script/>", '<path onload="a"/>', '<path style="fill:red"/>', '<use href="#a"/>', "text", "\n")]
+        bad += ['<?xml-stylesheet href="http://x.test/a.css"?>' + good]
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "icon.svg"
+            file.write_text(good, encoding="utf-8")
+            self.assertIn("--icon", module.rule(file))
+            for source in bad:
+                file.write_text(source, encoding="utf-8")
+                with self.subTest(source=source), self.assertRaises(SystemExit):
+                    module.rule(file)
 
     def test_colour_icons_match_their_drawings(self):
         result = subprocess.run([sys.executable, "ops/site-header/build-color-icons.py", "--check"], cwd=ROOT, capture_output=True, text=True, timeout=15)
