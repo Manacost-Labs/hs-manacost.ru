@@ -8,6 +8,8 @@ function add_action(...$args) { add_filter(...$args); }
 function do_action(...$args) {}
 function apply_filters($key, $value) { return $GLOBALS['filtered'][$key] ?? $value; }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function admin_url($path) { return '/wp-admin/' . $path; }
+class HS_Soft_Nav { public static function region($key, $html) { return '<div data-hs-swap="' . $key . '">' . $html . '</div>'; } }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
 function esc_html($value) { return htmlspecialchars($value); }
@@ -15,19 +17,38 @@ function wp_unslash($s) { return $s; }
 function wp_parse_url($url, $component) { return parse_url($url, $component); }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 function update_option($key, $value, $autoload = null) {
-    check(false === $autoload && $key === 'hs_leaderboards_snapshot', 'Only own non-autoloaded option');
+    check(false === $autoload && in_array($key, ['hs_leaderboards_snapshot', 'hs_leaderboards_decks'], true), 'Only own non-autoloaded options');
     $GLOBALS['options'][$key] = $value;
     return true;
 }
 function get_transient($key) { return $GLOBALS['cache'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['cache'][$key] = $value; }
 function delete_transient($key) { unset($GLOBALS['cache'][$key]); }
-function is_wp_error($result) { return $result === false; }
+class WP_Error {
+    public function __construct(private string $code = 'koloda_unavailable') {}
+    public function get_error_code() { return $this->code; }
+}
+function is_wp_error($result) { return $result instanceof WP_Error; }
+function wp_date($format, $time) { return gmdate($format, $time); }
+/** Authors of the deck feed, newest first. */
+final class Feed_Database {
+    public string $posts = 'wp_posts';
+    public string $postmeta = 'wp_postmeta';
+    public array $rows = [];
+    public function get_results($sql, $type) {
+        check(str_contains($sql, "post_status = 'publish'") && str_contains($sql, "post_password = ''")
+            && 1 === preg_match("~NOT EXISTS .*'_hide_from_feed', '_hs_deck_archived'~", $sql), 'Only decks the feed shows');
+        return $this->rows;
+    }
+}
+const ARRAY_A = 'ARRAY_A';
+$wpdb = new Feed_Database();
+$wpdb->rows = [['id'=>'9','name'=>'Bravo_TV'],['id'=>'8','name'=>'Unknown'],['id'=>'7','name'=>'bravo'],['id'=>'7','name'=>'Bravo']];
 class Manacost_Koloda_API {
     public static function get($path, $query = [], $keep = null) {
         $GLOBALS['calls'][] = [$path, $query];
         $data = $GLOBALS['responses'][$path] ?? false;
-        return $data === false ? false : ['data' => ['data' => $data], 'stale' => false];
+        return $data === false || $data instanceof WP_Error ? ($data ?: new WP_Error()) : ['data' => ['data' => $data], 'stale' => false];
     }
 }
 $dir = dirname(__DIR__, 2) . '/wordpress/mu-plugins/';
@@ -44,6 +65,9 @@ $responses = require __DIR__.'/provider.php';
 $responses['/v1/leaderboards/stats'] = ['thresholds'=>[['rank'=>100,'reached'=>true,'rating'=>null]]];
 HS_Leaderboards_Sync::run();
 $initial = $options['hs_leaderboards_snapshot'];
+check($options['hs_leaderboards_decks'] === ['bravo'=>[9, 7]], 'Decks are indexed by nickname without channel endings, repeats and placeholders');
+$wpdb->rows = [];
+check(!HS_Leaderboards_Decks::refresh() && $options['hs_leaderboards_decks'], 'A failed feed query keeps the index');
 
 // Case-insensitive mode/region normalization and whitespace trimming.
 $norm = HS_Leaderboards_Data::selection(['mode'=>' WILD ', 'region'=>' us ', 'rank'=>' 49 ']);
@@ -55,6 +79,9 @@ $view = HS_Leaderboards_Data::local($args);
 $html = HS_Leaderboards_Render::table($args, $view);
 check(count($calls) === $count && str_contains($html, 'Alpha') && str_contains($html, '+2'), 'Offline first page with rank change');
 check(str_contains($html, '2.5') === false, 'Unrated board');
+check(1 === substr_count($html, 'lb-known') && 1 === preg_match('~>Bravo</a><small class="lb-known">~', $html), 'Players with decks are marked');
+check(!str_contains(HS_Leaderboards_Render::table(['mode'=>'arena'] + $args, $view), 'lb-known'), 'Decks belong to the constructed ladder');
+check(1 === preg_match('~<a href="[^"]*player=Alpha[^"]*">~', $html), 'A player page opens with its own styles, without a soft swap');
 
 // Distinguish genuine zero movement from unavailable daily data.
 $zero_vs_na = $view;
@@ -147,38 +174,64 @@ $empty_q = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['q'=>'
 check(str_contains($empty_q, 'По запросу «Nobody»') && str_contains($empty_q, 'Показать всю таблицу'), 'Empty search offers reset link');
 
 $responses = require __DIR__.'/provider.php';
-$profile = HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha']));
-check(str_contains($profile,'aria-label="Динамика места"'), 'Player rank chart');
-check(str_contains($profile,'2026-12-27 · №1') && str_contains($profile,'К месту в таблице'), 'Player details');
-check(str_contains($profile, 'К таблице') && !str_contains($profile, 'player=Alpha&amp;mode'), 'Return link to current table');
+$count = count($calls);
+$shell = HS_Leaderboards_Render::page(HS_Leaderboards_Data::selection(['player'=>'Alpha', 'q'=>'Al']), []);
+check(count($calls) === $count, 'The player page itself sends no requests');
+check(str_contains($shell, 'data-ladder=') && str_contains($shell, 'data-remember="Alpha"') && !str_contains($shell, 'lb-list'), 'Player page waits for the career and has no table under it');
+check(str_contains($shell, 'К результатам') && str_contains($shell, 'q=Al'), 'Return link keeps the search');
+check(!str_contains($shell, 'data-hs-swap'), 'A player page is left by a normal visit');
+check(!str_contains($shell, '#lb-decks'), 'No way to decks that do not exist');
 
-// Player profile sorts current mode first, filters dead season links, collapses overflow seasons, and returns to search.
-$multi_seasons = [
-    ['mode'=>'wild','season_id'=>157,'last_rank'=>12,'best_rank'=>10,'in_latest_snapshot'=>true],
-    ['mode'=>'standard','season_id'=>99,'last_rank'=>5,'best_rank'=>5,'in_latest_snapshot'=>true],
-    ['mode'=>'standard','season_id'=>157,'last_rank'=>8,'best_rank'=>4,'in_latest_snapshot'=>false],
-    ['mode'=>'standard','season_id'=>158,'last_rank'=>1,'best_rank'=>1,'in_latest_snapshot'=>true],
+$career = HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha']));
+check(str_contains($career, '<dt>Сейчас</dt><dd>№1</dd>') && str_contains($career, '<dt>Лучшее место</dt><dd>№1</dd>'), 'Main numbers');
+check(str_contains($career, 'Место по дням') && str_contains($career, '<div data-lb-panel="158">') && str_contains($career, '<div data-lb-panel="157" hidden>'), 'The latest daily chart is open from the start');
+check(str_contains($career, 'role="img"') && str_contains($career, 'Декабрь 2026: с №5 до №1'), 'The chart is described in words');
+check(str_contains($career, '27 December · №1') && str_contains($career, 'Места по дням списком'), 'Every point is also text');
+check(str_contains($career, 'Рядом в таблице') && str_contains($career, '>Bravo</a>'), 'Neighbours in the table');
+check(!str_contains($career, 'Место в конце сезона'), 'Two seasons need no history chart');
+
+// Several seasons, modes and regions.
+$day = static fn(string $date, int $rank, $rating = null): array => ['day'=>$date, 'rank'=>$rank, 'rating'=>$rating];
+$modes = HS_Leaderboards_Player::seasons(['seasons'=>[
+    ['mode'=>'wild','season_id'=>157,'last_rank'=>12,'best_rank'=>10],
+    ['mode'=>'standard','season_id'=>99,'last_rank'=>5,'best_rank'=>5],
+    ['mode'=>'standard','season_id'=>157,'last_rank'=>8,'best_rank'=>4,'in_latest_snapshot'=>false,'series'=>[$day('2026-11-02', 9), $day('2026-11-01', 4)]],
+    ['mode'=>'standard','season_id'=>158,'last_rank'=>55000,'best_rank'=>0,'is_latest'=>true,'series'=>[$day('2026-12-01', 7), $day('bad', 1), $day('2026-12-02', 0), $day('2026-12-03', 3)]],
+    ['mode'=>'chess','season_id'=>1,'last_rank'=>1], ['mode'=>'standard','season_id'=>1,'last_rank'=>0], 'broken',
+]]);
+check(array_column($modes['standard'], 'season_id') === [158, 157, 99] && !isset($modes['chess']), 'Valid seasons, newest first');
+check($modes['standard'][0]['best'] === 55000 && 2 === count($modes['standard'][0]['days']), 'No invented place or day');
+$hits = [
+    ['region'=>'EU','name'=>'Alpha','current'=>[['mode'=>'standard','rank'=>1]]],
+    ['region'=>'US','name'=>'Alpha','current'=>[['mode'=>'standard','rank'=>49]]],
+    ['region'=>'AP','name'=>'Alphabet','current'=>[['mode'=>'standard','rank'=>2]]],
 ];
-for ($i = 140; $i < 149; $i++) {
-    $multi_seasons[] = ['mode'=>'wild','season_id'=>$i,'last_rank'=>50,'best_rank'=>50];
-}
-$sorted_profile = HS_Leaderboards_Render::profile(
-    HS_Leaderboards_Data::selection(['mode'=>'standard','region'=>'EU','q'=>'Alpha','player'=>'Alpha']),
-    ['seasons'=>$multi_seasons]
-);
-$pos_std = strpos($sorted_profile, 'Стандарт · Декабрь 2026');
-$pos_wild = strpos($sorted_profile, 'Вольный · Ноябрь 2026');
-check($pos_std !== false && $pos_wild !== false && $pos_std < $pos_wild, 'Current mode sorted first in player profile');
-check(str_contains($sorted_profile, 'К результатам') && str_contains($sorted_profile, 'href="/leaderboards/?region=EU&amp;q=Alpha"'), 'Return link preserves active search');
-check(str_contains($sorted_profile, 'Другие сезоны (5)'), 'Overflow seasons grouped cleanly');
-check(substr_count($sorted_profile, 'К месту в таблице') === 1, 'Dead or non-latest season jump links omitted');
+$full = HS_Leaderboards_Player::career(HS_Leaderboards_Data::selection(['player'=>'Alpha','season'=>'157']), $modes, $hits, [], true);
+check(str_contains($full, 'Америка №49') && !str_contains($full, 'Азия'), 'Only the exact nickname joins the regions');
+check(str_contains($full, 'mode=wild') && str_contains($full, 'Вольный'), 'Other modes are one click away');
+check(str_contains($full, 'несколько игроков'), 'Shared nickname is named');
+check(str_contains($full, 'data-lb-season="157" aria-pressed="true"') && str_contains($full, 'data-lb-panel="158" hidden'), 'The season of the link is open');
+$history = explode('<div class="lb-side">', explode('class="lb-history"', $full)[1])[0];
+check(str_contains($history, 'Место в конце сезона') && 3 === substr_count($history, 'data-tip=') && 1 === substr_count($history, '<polyline'), 'Final places of all seasons; a missed season breaks the line');
+check(!str_contains($full, 'rank=55000') && !str_contains($full, 'season=99') && !str_contains($full, 'Рядом в таблице'), 'No links to tables that are not saved');
 
-$season = $responses['/v1/leaderboards/player']['seasons'][0];
-unset($season['best_rank']);
-$season['last_rank'] = 55000;
-$detail = HS_Leaderboards_Render::profile(HS_Leaderboards_Data::selection(['player'=>'Alpha']), ['seasons'=>[$season]]);
-check(!str_contains($detail, 'лучшее место 0') && !str_contains($detail, 'К месту в таблице'), 'No invented rank or inaccessible rank link');
-check(str_contains($detail, '№5 → №1'), 'Chart identifies starting and ending position');
+// Ratings use their own scale.
+$rated = HS_Leaderboards_Player::seasons(['seasons'=>[['mode'=>'battlegrounds','season_id'=>20,'rated'=>true,'last_rank'=>1,'best_rank'=>1,'last_rating'=>20047,'is_latest'=>true,'series'=>[$day('2026-12-01', 9, 9200), $day('2026-12-02', 1, 20047)]]]]);
+$rated = HS_Leaderboards_Player::career(HS_Leaderboards_Data::selection(['mode'=>'battlegrounds','player'=>'Alpha']), $rated, [], [], false);
+check(str_contains($rated, 'Рейтинг по дням') && 1 === preg_match('~<dt>Рейтинг</dt><dd>20\D+047</dd>~', $rated), 'Rating chart and number');
+
+$partial = HS_Leaderboards_Player::seasons(['seasons'=>[['mode'=>'battlegrounds','season_id'=>20,'rated'=>true,'last_rank'=>1,'series'=>[$day('2026-12-01', 9), $day('2026-12-02', 1, 20047)]]]]);
+$partial = HS_Leaderboards_Player::career(HS_Leaderboards_Data::selection(['mode'=>'battlegrounds','player'=>'Alpha']), $partial, [['region'=>'EU','name'=>'Alpha','current'=>[['mode'=>['broken'],'rank'=>[]], 'broken']]], [], false);
+check(str_contains($partial, 'Место по дням') && !str_contains($partial, 'Рейтинг по дням'), 'Without all ratings the chart and its title are about places');
+
+// A refusal is «no such player»; silence is a retry.
+$responses['/v1/leaderboards/player'] = new WP_Error('koloda_http_404');
+$responses['/v1/leaderboards/players'] = [['region'=>'US','name'=>'Alpha','current'=>[]]];
+$none = HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha']));
+check(str_contains($none, 'такого игрока нет') && str_contains($none, 'region=US'), 'Unknown player with a way to the right region');
+$responses['/v1/leaderboards/player'] = false;
+check('' === HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha'])), 'An unanswered request is not «no data»');
+$responses = require __DIR__.'/provider.php';
 $jump = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['rank'=>'49']), $view);
 check(str_contains($jump, 'Место 49 отсутствует'), 'Out-of-range jump is announced');
 $count = count($calls);

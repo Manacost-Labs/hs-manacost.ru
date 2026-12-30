@@ -1,0 +1,105 @@
+/* One ladder player: charts and decks, with neighbours and seasons at the side. */
+.lb-page .hs-cat-head__in:has(.lb-facts) { align-items: center; gap: 16px 32px; }
+.lb-page .hs-cat-head__in:has(.lb-facts)::before { content: none; }
+.lb-page .hs-cat-head:has(.lb-facts) .hs-cat-head__art { opacity: .55; }
+.lb-page .hs-cat-head__titlerow .hs-avatar { border-width: 3px; }
+.lb-facts { min-height: 50px; margin-left: auto; }
+.lb-facts dl { display: flex; gap: 0 34px; margin: 0; color: #fff; font-family: Roboto, Arial, sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.lb-facts dt { color: #d3dee6; font: 400 13px/1.3 Roboto, Arial, sans-serif; white-space: nowrap; }
+.lb-facts dd { margin: 2px 0 0; font: 700 26px/1.1 Roboto, Arial, sans-serif; white-space: nowrap; }
+.lb-facts div:first-child dd { color: #ffcb60; }
+
+#hs-leaderboards :is(.lb-back, .lb-remember, [data-lb-season]) {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin: 0;
+	padding: 6px 14px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 4px;
+	background: none;
+	color: var(--hs-filter-text);
+	font: 700 15px/1.2 Roboto, Arial, sans-serif;
+	text-decoration: none;
+	cursor: pointer;
+}
+#hs-leaderboards .lb-remember { margin-left: auto; }
+#hs-leaderboards :is(.lb-back, .lb-remember, [data-lb-season]):hover,
+#hs-leaderboards [data-lb-season][aria-pressed="true"] { border-color: transparent; background: var(--hs-filter-current); color: #fff; }
+
+/* The career arrives later: its two columns take places around the decks without moving them. */
+#hs-leaderboards .lb-player { display: grid; grid-template: "charts side" auto "decks side" 1fr / minmax(0, 1fr) 330px; gap: 0 36px; }
+#hs-leaderboards :is(.lb-career, .lb-career__in) { display: contents; }
+#hs-leaderboards :is(.lb-charts, .lb-wait, .lb-career > p) { grid-area: charts; min-width: 0; }
+#hs-leaderboards .lb-side { grid-area: side; min-width: 0; }
+#hs-leaderboards .lb-decks { grid-area: decks; min-width: 0; scroll-margin-top: 70px; }
+#hs-leaderboards .lb-career > p { z-index: 1; align-self: start; margin-block: 24px 0; }
+#hs-leaderboards .lb-wait { min-height: 840px; }
+#hs-leaderboards [hidden] { display: none; }
+#hs-leaderboards .lb-player .hs-sec { margin-block: 22px 10px; }
+#hs-leaderboards .lb-places { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-block: 16px 0; }
+#hs-leaderboards .lb-places .lb-strip { margin: 0; }
+#hs-leaderboards :is(.lb-sum, .lb-note) { margin: 0 0 14px; }
+#hs-leaderboards .lb-none { margin: 24px 0 0; }
+#hs-leaderboards .lb-note { color: var(--hs-muted); }
+
+/* Charts: places on the left, dates below. */
+#hs-leaderboards .lb-plot { position: relative; padding: 8px 12px 0 52px; }
+#hs-leaderboards :is(.lb-plot__box, .lb-plot__grid) { height: 260px; }
+#hs-leaderboards .lb-history :is(.lb-plot__box, .lb-plot__grid) { height: 180px; }
+#hs-leaderboards .lb-plot__grid { position: absolute; inset: 8px 12px auto 0; color: var(--hs-muted); font-size: 13px; }
+#hs-leaderboards .lb-plot__grid span { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: flex-end; line-height: 1; font-variant-numeric: tabular-nums; transform: translateY(-50%); }
+#hs-leaderboards .lb-plot__grid span::after { flex: none; width: calc(100% - 52px); height: 1px; margin-left: 10px; background: var(--hs-line); content: ""; }
+#hs-leaderboards .lb-plot__box { position: relative; touch-action: pan-y; }
+#hs-leaderboards .lb-plot svg { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; }
+#hs-leaderboards .lb-plot polyline { fill: none; stroke: var(--hs-filter-focus); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#hs-leaderboards .lb-plot polygon { fill: var(--hs-filter-focus); opacity: .1; }
+#hs-leaderboards .lb-plot i { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--hs-filter-focus); pointer-events: none; transform: translate(-50%, -50%); }
+#hs-leaderboards .lb-plot i:is(.is-on, :last-of-type) { width: 13px; height: 13px; background: var(--hs-tool-action); }
+#hs-leaderboards .lb-plot__tip { position: absolute; z-index: 2; padding: 6px 10px; border-radius: 4px; background: #072035; color: #fff; font: 700 14px/1.3 Roboto, Arial, sans-serif; white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); }
+#hs-leaderboards .lb-plot__tip.is-below { transform: translate(-50%, 14px); }
+#hs-leaderboards .lb-plot__tip[data-side="start"] { transform: translate(-8px, calc(-100% - 12px)); }
+#hs-leaderboards .lb-plot__tip[data-side="end"] { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
+#hs-leaderboards .lb-plot__tip.is-below[data-side="start"] { transform: translate(-8px, 14px); }
+#hs-leaderboards .lb-plot__tip.is-below[data-side="end"] { transform: translate(calc(-100% + 8px), 14px); }
+#hs-leaderboards .lb-plot__ends { display: flex; justify-content: space-between; margin: 10px 0 0; color: var(--hs-muted); font-size: 13px; }
+
+#hs-leaderboards details { margin-top: 6px; }
+#hs-leaderboards summary { min-height: 44px; padding-block: 11px; font-weight: 700; cursor: pointer; }
+#hs-leaderboards summary:hover { text-decoration: underline; }
+#hs-leaderboards .lb-days ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr)); gap: 6px 12px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
+
+/* Side column */
+#hs-leaderboards .lb-near .lb-list { column-count: auto; }
+#hs-leaderboards .lb-near .lb-list .lb-top { min-height: 40px; font-size: 15px; }
+#hs-leaderboards .lb-near .lb-list .lb-top b { font-size: 15px; }
+#hs-leaderboards .lb-seasons li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; border-bottom: 1px solid var(--hs-line); font-variant-numeric: tabular-nums; }
+#hs-leaderboards .lb-seasons li > :first-child { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+#hs-leaderboards .lb-seasons li:has(a):hover { background-color: var(--hs-tool-tint); }
+#hs-leaderboards .lb-seasons a::after { position: absolute; inset: 0; content: ""; }
+#hs-leaderboards .lb-seasons small { color: var(--hs-muted); font: 400 13px/1.3 Roboto, Arial, sans-serif; }
+
+/* Decks */
+#hs-leaderboards .lb-decks .hs-decks-view-switch { margin-bottom: 14px; }
+#hs-leaderboards .lb-feed .deck-title { font-weight: 700; }
+#hs-leaderboards .lb-feed.hs-view-cards .hs-decks-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+
+@media (min-width: 1020px) {
+	#hs-leaderboards .lb-feed.hs-view-deckview { --hs-deckview-columns: 2; }
+}
+@media (max-width: 1019px) {
+	#hs-leaderboards .lb-player { grid-template: "charts" auto "decks" auto "side" auto / minmax(0, 1fr); }
+	.lb-page .hs-cat-head__in:has(.lb-facts) { flex-direction: column; align-items: stretch; }
+	.lb-facts { margin: 0; }
+	.lb-facts dl { justify-content: space-between; gap: 0 12px; }
+	.lb-facts dd { font-size: 20px; }
+}
+@media (max-width: 767px) {
+	.lb-page .hs-cat-head__titlerow .hs-avatar { width: 56px !important; height: 56px !important; font-size: 24px !important; }
+	#hs-leaderboards .lb-plot { padding: 8px 8px 0 44px; }
+	#hs-leaderboards .lb-plot__grid { right: 8px; }
+	#hs-leaderboards .lb-plot__grid span::after { width: calc(100% - 44px); margin-left: 6px; }
+	#hs-leaderboards :is(.lb-plot__box, .lb-plot__grid) { height: 200px; }
+	#hs-leaderboards :is(.lb-back, .lb-remember) { flex: 1 1 auto; justify-content: center; margin: 0; padding-inline: 10px; }
+	#hs-leaderboards .hs-bar:has(.lb-back) label { flex: 1 1 100%; order: 1; }
+}

@@ -28,6 +28,45 @@
 			};
 		} catch { if (button) button.hidden = true; }
 	}
+	/* The nearest point answers the pointer; a tap works the same way. */
+	function charts(panel) {
+		panel.querySelectorAll('.lb-plot__box').forEach(box => {
+			const points = [...box.querySelectorAll('i')];
+			const tip = box.querySelector('.lb-plot__tip');
+			let shown;
+			const show = event => {
+				const at = box.getBoundingClientRect();
+				const x = (event.clientX - at.left) / at.width * 100;
+				const near = points.reduce((best, point) => Math.abs(parseFloat(point.style.left) - x) < Math.abs(parseFloat(best.style.left) - x) ? point : best);
+				if (near === shown) return;
+				shown?.classList.remove('is-on');
+				shown = near;
+				near.classList.add('is-on');
+				const left = parseFloat(near.style.left);
+				tip.textContent = near.dataset.tip;
+				tip.style.left = near.style.left;
+				tip.style.top = near.style.top;
+				tip.dataset.side = left < 20 ? 'start' : left > 80 ? 'end' : '';
+				tip.classList.toggle('is-below', parseFloat(near.style.top) < 25);
+				tip.hidden = false;
+			};
+			box.addEventListener('pointermove', show);
+			box.addEventListener('pointerdown', show);
+			box.addEventListener('pointerleave', event => {
+				if (event.pointerType !== 'mouse') return;
+				shown?.classList.remove('is-on');
+				shown = null;
+				tip.hidden = true;
+			});
+		});
+		const seasons = panel.querySelectorAll('[data-lb-season]');
+		seasons.forEach(button => button.addEventListener('click', () => {
+			seasons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+			panel.querySelectorAll('[data-lb-panel]').forEach(item => {
+				item.hidden = item.dataset.lbPanel !== button.dataset.lbSeason;
+			});
+		}));
+	}
 	async function loadPanel(form, panel) {
 		pending?.abort();
 		pending = new AbortController();
@@ -39,9 +78,12 @@
 			if (!response.ok || !result.success || typeof result.data !== 'string') throw new Error();
 			if (!panel.isConnected) return;
 			const fragment = new DOMParser().parseFromString(result.data, 'text/html');
+			// The main numbers of a player stand in the masthead.
+			const facts = fragment.querySelector('dl[data-lb-facts]');
+			if (facts) document.querySelector('div[data-lb-facts]')?.replaceChildren(facts);
 			panel.lastElementChild.replaceChildren(...fragment.body.childNodes);
 			status.textContent = '';
-			savedPlayer(form, panel.querySelector('[data-remember]'));
+			charts(panel);
 			reveal(panel);
 		} catch (error) {
 			if (error.name === 'AbortError') return;
@@ -60,7 +102,7 @@
 		pending?.abort();
 		const form = root.querySelector('#hs-leaderboards form');
 		if (!form) return;
-		savedPlayer(form);
+		savedPlayer(form, root.querySelector('[data-remember]'));
 		form.elements.q.addEventListener('focus', event => {
 			if (!event.target.value && event.target.dataset.remembered) {
 				event.target.value = event.target.dataset.remembered;
@@ -83,8 +125,8 @@
 		loadPanel(form, panel);
 	}
 	function reveal(root) {
-		const target = root.querySelector('#hs-leaderboards .lb-profile, #hs-leaderboards li[aria-current]');
-		if (!target) return;
+		const target = root.querySelector('#hs-leaderboards li[aria-current]');
+		if (!target || target.closest('.lb-near')) return;
 		const rect = target.getBoundingClientRect();
 		if (rect.top < 0 || rect.bottom > window.innerHeight) {
 			target.scrollIntoView({ block: 'nearest' });

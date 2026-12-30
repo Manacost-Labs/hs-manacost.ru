@@ -37,6 +37,8 @@ final class HS_Streamers_Page {
 	/** Register routing before the theme runs. */
 	public static function register(): void {
 		add_filter( 'hs_leaderboards_faces', array( self::class, 'faces' ) );
+		add_filter( 'hs_leaderboards_player_decks', array( self::class, 'player_decks' ), 10, 2 );
+		add_filter( 'hs_leaderboards_deck_rows', array( self::class, 'deck_rows' ), 10, 2 );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -72,9 +74,33 @@ final class HS_Streamers_Page {
 			$faces[ HS_Leaderboards_Board::nick( (string) $player['name'] ) ] = array(
 				'avatar' => (string) $player['avatar'],
 				'best'   => (int) $player['best'],
+				'slug'   => (string) $player['slug'],
+				'url'    => home_url( self::path( (string) $player['slug'] ) ),
 			);
 		}
 		return $faces;
+	}
+
+	/**
+	 * Saved decks of one streamer for the page of a ladder player.
+	 *
+	 * @param array<mixed> $decks Decks of other sections.
+	 * @param string       $slug  Channel, or an empty string.
+	 * @return array<mixed>
+	 */
+	public static function player_decks( array $decks, string $slug ): array {
+		return '' === $slug || self::disabled() ? $decks : array_merge( $decks, (array) ( HS_Streamers_Data::view( $slug, array() )['filtered'] ?? array() ) );
+	}
+
+	/**
+	 * Deck records as rows of the shared feed.
+	 *
+	 * @param array<mixed>              $rows  Rows of other sections.
+	 * @param list<array<string,mixed>> $decks Deck records.
+	 * @return array<mixed>
+	 */
+	public static function deck_rows( array $rows, array $decks ): array {
+		return array_merge( $rows, array_map( array( HS_Streamers_Render::class, 'feed_item' ), $decks ) );
 	}
 
 	/**

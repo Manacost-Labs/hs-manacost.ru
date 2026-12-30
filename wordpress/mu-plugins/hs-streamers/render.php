@@ -375,10 +375,10 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	/**
 	 * Row of the shared deck feed.
 	 *
-	 * @param array<string,mixed> $deck Deck record.
+	 * @param array<string,mixed> $deck Deck record; «url» is the page of the deck itself.
 	 * @return array<string,mixed>
 	 */
-	private static function feed_item( array $deck ): array {
+	public static function feed_item( array $deck ): array {
 		$name   = HS_Streamers_Parts::label( $deck );
 		$hero   = $deck['class'];
 		$format = $deck['format'];
@@ -388,7 +388,8 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		$cards  = $data ? HS_Archetypes_Data::deck_cards( $data ) : array();
 		$has_wl = is_int( $deck['wins'] ?? null ) && is_int( $deck['losses'] ?? null );
 		$games  = $has_wl ? $deck['wins'] + $deck['losses'] : 0;
-		$link   = $item && ! HS_Archetypes_Page::disabled() ? HS_Archetypes_Page::detail_url( $format, $slug ) : '';
+		$link   = (string) ( $deck['url'] ?? '' );
+		$link   = '' === $link && $item && ! HS_Archetypes_Page::disabled() ? HS_Archetypes_Page::detail_url( $format, $slug ) : $link;
 		return array(
 			'title'       => $name,
 			'code'        => $deck['code'],

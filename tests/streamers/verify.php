@@ -412,6 +412,44 @@ $options['hs_streamers_index']['players']['snow_ice']['avatar'] = 'https://stati
 require_once $mu . 'hs-leaderboards.php';
 $faces = apply_filters( 'hs_leaderboards_faces', array() );
 check( 'https://static-cdn.jtvnw.net/snow.png' === ( $faces['snowice']['avatar'] ?? '' ) && 23 === ( $faces['snowice']['best'] ?? 0 ), 'Leaderboard faces need the picture and the best rank' );
+check( 'https://hs-manacost.ru/streamers/snow_ice/' === ( $faces['snowice']['url'] ?? '' ), 'A streamer in the leaderboard leads to the channel page' );
+
+// A ladder player gets the decks of the feed and of the channel, without repeats, the viewed mode first.
+function _prime_post_caches( $ids ) {}
+function get_post( $id ) {
+	return (object) array( 'ID' => $id, 'post_status' => 12 === $id ? 'draft' : 'publish', 'post_password' => 13 === $id ? 'secret' : '' );
+}
+function get_post_time( $format, $gmt, $post ) { return 1700000000 + $post->ID; }
+function get_the_title( $post ) { return 'Колода ' . $post->ID; }
+function get_permalink( $post ) { return 'https://hs-manacost.ru/decks/' . $post->ID . '/'; }
+function get_the_terms( $id, $taxonomy ) { return 14 === $id ? false : array( (object) array( 'name' => 'Рыцарь Смерти' ) ); }
+function get_post_meta( $id, $key, $single ) {
+	if ( in_array( $key, array( '_hide_from_feed', '_hs_deck_archived' ), true ) ) {
+		return ( array( 16 => '_hide_from_feed', 17 => '_hs_deck_archived' )[ $id ] ?? '' ) === $key ? '1' : '0';
+	}
+	$meta = array( '_deck_peak' => '#3 Legend', '_deck_wins' => '30', '_deck_losses' => '10' );
+	return '_deck_code' === $key ? $GLOBALS['feed_codes'][ $id ] : $meta[ $key ];
+}
+$own        = HS_Streamers_Data::view( 'snow_ice', array() )['filtered'];
+$feed_codes = array_fill( 11, 7, 'AAEBAf0EAA8BAgMEBQYHCAkKCwwNDg8A' );
+$feed_codes[15] = 'broken';
+$options['hs_leaderboards_decks'] = array( 'snowice' => array( 11, 12, 13, 14, 15, 16, 17 ) );
+$captured = array();
+$capture  = static function ( $html, $request = array() ) use ( &$captured ): string {
+	$captured = $request['rows'];
+	return '<div>decks</div>';
+};
+add_filter( 'hs_decks_embed', $capture );
+$section = HS_Leaderboards_Decks::section( 'Snow_Ice', 'wild', $faces['snowice'] );
+$codes   = array_column( $captured, 'code' );
+check( $own && count( $codes ) === count( array_unique( $codes ) ) && count( $codes ) <= 6, 'Repeated or unbounded decks of a ladder player' );
+check( in_array( 'AAEBAf0EAA8BAgMEBQYHCAkKCwwNDg8A', $codes, true ), 'Decks of the feed are missing' );
+check( 'standard' === $own[0]['format'] && end( $codes ) === $own[0]['code'], 'Channel decks are missing or the viewed mode does not come first' );
+check( str_contains( $section, 'id="lb-decks"' ) && str_contains( $section, 'https://hs-manacost.ru/streamers/snow_ice/' ), 'No way from the decks to the channel page' );
+$options['hs_leaderboards_decks'] = array( 'snowice' => array( 12, 13, 14, 15, 16, 17 ) );
+check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'standard', array() ), 'Private, broken, archived decks or decks taken out of the feed are shown' );
+check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'battlegrounds', $faces['snowice'] ), 'Decks shown outside the constructed ladder' );
+unset( $hooks['hs_decks_embed'], $options['hs_leaderboards_decks'] );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
 $purged = array();
 HS_Streamers_Page::switched();

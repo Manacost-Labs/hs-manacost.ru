@@ -10,6 +10,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/../hs-archetypes/render-parts.php';
 require_once __DIR__ . '/../hs-card-library/render.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
+require_once __DIR__ . '/decks.php';
 
 /** The same row stands in the overview and in the full table. */
 final class HS_Leaderboards_Board {
@@ -35,14 +36,15 @@ final class HS_Leaderboards_Board {
 	}
 
 	/**
-	 * Accessible link with soft navigation.
+	 * Accessible link; tables switch without a reload.
 	 *
 	 * @param array<string,int|string> $args  Selection.
 	 * @param string                   $text  Label.
 	 * @param string                   $attrs Optional pre-escaped attributes.
 	 */
 	public static function link( array $args, string $text, string $attrs = '' ): string {
-		return '<a data-hs-soft' . ( '' !== $attrs ? ' ' . $attrs : '' ) . ' href="' . esc_url( self::url( $args ) ) . '">' . esc_html( $text ) . '</a>';
+		// A player page loads the deck styles and scripts of its own: a normal visit.
+		return '<a' . ( empty( $args['player'] ) ? ' data-hs-soft' : '' ) . ( '' !== $attrs ? ' ' . $attrs : '' ) . ' href="' . esc_url( self::url( $args ) ) . '">' . esc_html( $text ) . '</a>';
 	}
 
 	/**
@@ -146,13 +148,18 @@ final class HS_Leaderboards_Board {
 		$rated    = ! empty( $view['board']['rated'] );
 		$final    = ! empty( $view['board']['final'] );
 		$has_days = ! isset( $view['days'] ) || ! is_array( $view['days'] ) || count( $view['days'] ) >= 2;
-		$faces    = in_array( $args['mode'], array( 'standard', 'wild' ), true ) ? (array) apply_filters( 'hs_leaderboards_faces', array() ) : array();
+		$ladder   = in_array( $args['mode'], HS_Leaderboards_Decks::MODES, true );
+		$faces    = $ladder ? self::faces() : array();
+		$decks    = $ladder ? HS_Leaderboards_Decks::index() : array();
 		$html     = '';
 		foreach ( $view['rows'] as $row ) {
 			$rank   = (int) $row['rank'];
 			$active = $args['rank'] === $rank || $args['player'] === $row['name'];
+			$face   = self::streamer( $faces, (string) $row['name'], $rank );
+			$known  = $ladder && ( ! empty( $face['url'] ) || isset( $decks[ HS_Leaderboards_Decks::key( (string) $row['name'] ) ] ) );
 			$html  .= '<li' . ( $rank <= 3 ? ' class="lb-top lb-top--' . $rank . '"' : '' ) . ( $active ? ' aria-current="true"' : '' ) . '><b>' . $rank . '</b>'
-				. self::face( $faces, (string) $row['name'], $rank ) . self::link( array( 'player' => $row['name'] ) + $args, $row['name'] )
+				. ( $face ? HS_Card_Image::avatar( (string) $face['avatar'], (string) $row['name'], 28 ) : '' ) . self::link( array( 'player' => $row['name'] ) + $args, $row['name'] )
+				. ( $known ? '<small class="lb-known">колоды</small>' : '' )
 				. ( $rated ? '<span class="lb-rating">' . esc_html( self::rating( $row['rating'] ?? null ) ) . '</span>' : '' )
 				. ( $final ? '' : self::delta( $row, $has_days ) ) . '</li>';
 		}
@@ -160,18 +167,25 @@ final class HS_Leaderboards_Board {
 	}
 
 	/**
-	 * Picture of a known streamer. A namesake is ruled out when they never stood this high.
+	 * Known streamers by nickname.
 	 *
-	 * @param array<mixed> $faces Best place and picture by nickname.
-	 * @param string       $name  Player.
-	 * @param int          $rank  Place in this table.
+	 * @return array<mixed>
 	 */
-	private static function face( array $faces, string $name, int $rank ): string {
+	public static function faces(): array {
+		return (array) apply_filters( 'hs_leaderboards_faces', array() );
+	}
+
+	/**
+	 * Channel of a known streamer. A namesake is ruled out when they never stood this high.
+	 *
+	 * @param array<mixed> $faces Known streamers.
+	 * @param string       $name  Player.
+	 * @param int          $rank  Place in the table, 0 when unknown.
+	 * @return array<string,mixed> Picture, best place, slug and page of the streamer, or nothing.
+	 */
+	public static function streamer( array $faces, string $name, int $rank ): array {
 		$face = $faces[ self::nick( $name ) ] ?? null;
-		if ( ! is_array( $face ) || empty( $face['avatar'] ) || empty( $face['best'] ) || $face['best'] > $rank ) {
-			return '';
-		}
-		return HS_Card_Image::avatar( (string) $face['avatar'], $name, 28 );
+		return is_array( $face ) && ! empty( $face['avatar'] ) && ! empty( $face['best'] ) && ( ! $rank || $face['best'] <= $rank ) ? $face : array();
 	}
 
 	/**

@@ -39,6 +39,13 @@ final class HS_Leaderboards_Page {
 	 */
 	public static bool $overview = false;
 
+	/**
+	 * Nickname on the page of one player, or an empty string.
+	 *
+	 * @var string
+	 */
+	public static string $player = '';
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'request', array( self::class, 'request' ) );
@@ -85,6 +92,7 @@ final class HS_Leaderboards_Page {
 		self::redirect_to_path( self::PATH );
 		$input          = wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public filters.
 		$args           = HS_Leaderboards_Data::selection( $input );
+		self::$player   = (string) $args['player'];
 		self::$overview = HS_Leaderboards_Data::overview( $input );
 		self::$view     = HS_Leaderboards_Data::local( $args );
 		self::$body     = HS_Leaderboards_Render::page( $args, self::$view );
@@ -114,6 +122,10 @@ final class HS_Leaderboards_Page {
 			HS_Category_Archive::enqueue_style();
 		}
 		wp_enqueue_style( 'hs-leaderboards', plugin_dir_url( __FILE__ ) . 'leaderboards.css', array(), hs_static_asset_version( __DIR__ . '/leaderboards.css', '1' ) );
+		if ( '' !== self::$player ) {
+			HS_Card_Tile::enqueue();
+			wp_enqueue_style( 'hs-leaderboards-player', plugin_dir_url( __FILE__ ) . 'player.css', array( 'hs-leaderboards' ), hs_static_asset_version( __DIR__ . '/player.css', '1' ) );
+		}
 		HS_Soft_Nav::enqueue_controls( 'hs-leaderboards' );
 		wp_enqueue_script(
 			'hs-leaderboards',
