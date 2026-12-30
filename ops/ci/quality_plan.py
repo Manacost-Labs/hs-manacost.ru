@@ -138,6 +138,8 @@ OWNERS = {
     "public-new-home": ("new-home", "site-header"),
     # The column of articles shows the articles, deck and heroes of the new home page and shares its stand.
     "public-sidebar": ("new-home",),
+    # The same stand has the article templates of the theme.
+    "public-article-cover-hero": ("new-home",),
     # Its strip stands under the header and is checked on the same stand.
     "public-site-trailer": ("site-header",),
     "public-assemble": ("assemble", "archetypes", "card-library", "site-header"),
