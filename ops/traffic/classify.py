@@ -174,9 +174,18 @@ def newest_chrome(visitors):
 
 def classify(visitors):
     flagged, waves = groups(v for v in visitors if not v["robot"])
+    # Keep these waves separate from library traffic, even with the same browser and hour.
+    rankings = defaultdict(set)
+    for v in visitors:
+        if v.get("rank_landing") and not v["robot"]:
+            rankings[wave(v), v["entry"]].add(v["rank_landing"])
     newest = newest_chrome(visitors)
     for v in visitors:
-        v["class"], v["score"], v["reasons"] = verdict(v, flagged, waves, newest)
+        if v.get("rank_landing") and not v["robot"] and len(rankings[wave(v), v["entry"]]) >= WAVE_SURE:
+            v["class"], v["score"], v["reasons"] = AUTOMATED, 70, [
+                "Массовый перебор фильтров рейтингов или меты за час", "Только короткие прямые просмотры с фильтрами"]
+        else:
+            v["class"], v["score"], v["reasons"] = verdict(v, flagged, waves, newest)
     return flagged, waves, newest
 
 

@@ -14,7 +14,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from .classify import ACTIONS, filter_count
 from .networks import REMOTE
@@ -83,6 +83,24 @@ def bounds(day):
     return int(start.timestamp()), int((start + timedelta(days=1)).timestamp())
 
 
+RANK_KEYS = {
+    "/leaderboards": {"region", "season", "rank", "player"},
+    "/meta": {"class", "min", "period", "rank", "sort", "view", "order"},
+}
+RANK_KEYS["/meta/wild"] = RANK_KEYS["/meta"]
+RANK_AGENT = re.compile(r"Mozilla/5\.0 \(X11; Linux x86_64\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/([1-9]\d{2,3})\.0\.0\.0 Safari/537\.36")
+
+
+def rank_filters(path, query):
+    """Count different filter sets, ignoring order, repeated keys and tracking parameters."""
+    if len(query) > 1024:
+        return None
+    pairs = [(k, v) for k, v in parse_qsl(query) if k in RANK_KEYS[path]]
+    if len(pairs) >= 3 and len(dict(pairs)) == len(pairs):
+        return tuple(sorted(pairs))
+    return None
+
+
 def visitors(rows, lo):
     """Fold events, oldest first, into one record per Plausible daily visitor.
 
@@ -100,7 +118,14 @@ def visitors(rows, lo):
                 "scroll": 0, "repeats": 0, "first": at, "hour": (at - lo) // 3600, "browser": browser,
                 "version": version, "os": os, "country": country if country.isalpha() else "", "screen": screen,
                 "source": source, "net": None, "robot": None, "filters": 0, "landing": None, "odd": False, "split": False, "finished": set(),
-                "entry": "", "remainder": True, "mirror": host != "hs-manacost.ru"}
+                "rank_only": True, "entry": "", "remainder": True, "mirror": host != "hs-manacost.ru"}
+        # A verdict applies to the whole visitor-day. One other page, source or action rules this out.
+        v["rank_only"] &= (
+            host == "hs-manacost.ru" and not source and browser == "Chrome" and os == "GNU/Linux"
+            and screen == "Desktop" and version == v["version"] and path.rstrip("/") in RANK_KEYS
+            and (not v["events"] or path == v["events"][0][1])
+            and name in ("pageview", "engagement", "Web Vital") and (name != "engagement" or ms <= 5000)
+        )
         v["n"] += 1
         v["remainder"] &= name == "engagement"
         if len(v["events"]) < MATCHED:
@@ -252,6 +277,7 @@ class Clients:
 
     def __init__(self, lines):
         self.exact, self.blind, self.queries = defaultdict(list), defaultdict(list), defaultdict(list)
+        self.rank_posts = {}
         self.posts = 0
         for at, address, method, target, status, referer, agent in lines:
             if method != "POST" or not target.startswith("/mca/event") or status != 202:
@@ -267,7 +293,13 @@ class Clients:
             path = sys.intern(path)
             self.exact[at, path].append(client)
             self.exact[at, sys.intern(folder(path))].append(client)
-            count = filter_count(query)
+            if path in RANK_KEYS and RANK_AGENT.fullmatch(agent):
+                key = at, path, client
+                filters = rank_filters(path, query)
+                # Several different addresses in the same second cannot be assigned safely.
+                self.rank_posts[key] = filters if self.rank_posts.get(key, filters) == filters else None
+            # Ranking filters must never trigger the less restrictive library wave.
+            count = 0 if path in RANK_KEYS else filter_count(query)
             if count:
                 self.queries[client, path].append((at, count, query))
 
@@ -306,6 +338,10 @@ def attach(people, clients, networks):
         found = [] if v["mirror"] else clients.owners(v)
         if not found:
             continue
+        if len(found) == 1 and v.get("rank_only") and v["pages"] and v["seconds"] <= 5 * v["pv"] and clients.posts <= POSTS:
+            matches = [clients.rank_posts.get((at, clean(path), found[0])) for at, path in v["pages"]]
+            if all(matches):
+                v["rank_landing"] = matches[0]
         v["filters"], v["landing"] = min((clients.landing(c, v) for c in found), key=lambda x: x[0])
         nets = {networks.lookup(c[0]) for c in found}
         if len(nets) == 1:

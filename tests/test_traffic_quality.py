@@ -436,6 +436,53 @@ class RequestsTest(unittest.TestCase):
 
 
 class DayTest(unittest.TestCase):
+    def test_rank_filters_are_specific_to_the_page(self):
+        for path in ("/meta", "/meta/wild"):
+            self.assertEqual(collect.rank_filters(path, "min=2&class=mage&period=day&utm_source=x"),
+                             collect.rank_filters(path, "period=day&min=2&class=mage"))
+            self.assertIsNotNone(collect.rank_filters(path, "period=day&min=2&class=mage"))
+            self.assertIsNone(collect.rank_filters(path, "period=day&min=2&min=4&class=mage"))
+            self.assertIsNone(collect.rank_filters(path, "region=eu&season=1&rank=1"))
+        self.assertIsNone(collect.rank_filters("/leaderboards", "rank=1&season=1&utm_source=x"))
+
+    def test_ranking_wave_requires_many_distinct_filters_and_passive_visits(self):
+        agent = CHROME.format(161).replace("Windows NT 10.0; Win64; x64", "X11; Linux x86_64")
+
+        def judge(count, shared=False, missing=False, ambiguous=False, path="/leaderboards/"):
+            rows, posts = [], []
+            for i in range(count + 4):
+                at = 10 * i
+                filters = "season=1&region=eu" if path == "/leaderboards/" else "class=mage&sort=a"
+                query = f"{filters}&rank={1 if shared else i}&utm_content={i}"
+                if i % 2:
+                    query = "&".join(reversed(query.split("&")))
+                events = ["pageview", "engagement"]
+                if i == count:
+                    events.append("menu_click")
+                for name in events:
+                    rows.append([str(i), str(i), at, name, path, "Chrome", "161", "GNU/Linux", "US",
+                                 "Desktop", "Google" if i == count + 1 else "", 44, 20000 if i == count + 2 else 3000,
+                                 "hs-manacost.ru", 0])
+                if not missing and i != count + 3:
+                    posts.append((at, f"20.0.0.{i}", "POST", "/mca/event", 202, "https://hs-manacost.ru" + path + "?" + query, agent))
+            if ambiguous:
+                posts.append((0, "20.0.0.90", *posts[0][2:]))
+            people = collect.visitors(rows, 0)
+            collect.attach(people, collect.Clients(posts), Table)
+            classify.classify(list(people.values()))
+            return {int(k) for k, v in people.items() if v["class"] == classify.AUTOMATED}
+
+        self.assertEqual(judge(30), set(range(30)))
+        for path in ("/meta/", "/meta/wild/"):
+            self.assertEqual(judge(30, path=path), set(range(30)))
+            self.assertEqual(judge(40, path=path, shared=True), set())
+        self.assertEqual(judge(29), set())
+        self.assertEqual(judge(40, shared=True), set())
+        self.assertEqual(judge(40, missing=True), set())
+        self.assertEqual(judge(30, ambiguous=True), set())
+        with patch.object(collect, "POSTS", 30):
+            self.assertEqual(judge(40), set())
+
     def test_one_day_from_events_and_logs(self):
         lo, _ = collect.bounds(date(2026, 12, 20))
         event = lambda user, at, name, path, country, ms=0: [user, user, lo + at, name, path, "Chrome", "159", "Windows", country,
