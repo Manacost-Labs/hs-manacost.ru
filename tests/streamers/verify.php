@@ -599,6 +599,9 @@ $history = array_map( $played, array( 'A', 'B', 'C', 'D', 'E' ) );
 $stored  = array( $played( 'D' ), array( 'code' => 'C' ) + $known( 'deathknight' ), array( 'code' => 'E' ) + $known( 'deathknight' ) );
 $named   = $by_code->invoke( null, $history, $stored, 0 );
 check( array( 'Blood DK', 'Provider DK', 'Blood DK', 'Provider DK', 'Provider DK' ) === array_column( $named, 'name' ), 'Decks must be named after their codes, and lose a name the service took back' );
+$old_deck = array( 'name' => 'Burn Rogue', 'class' => 'rogue', 'label' => 'Берн Разбойник' );
+check( 'Агро Разбойник' === HS_Streamers_Parts::display_label( $old_deck )
+	&& 'Берн Разбойник' === HS_Streamers_Parts::label( $old_deck ), 'Update chart and feed labels without merging stored groups' );
 check( 'Рыцарь смерти Крови' === HS_Streamers_Parts::label( $named[0] ) && 'Provider DK' === HS_Streamers_Parts::label( $named[1] ), 'The stored label goes first' );
 // Switched off, the module leaves no names behind.
 $answers              = array();

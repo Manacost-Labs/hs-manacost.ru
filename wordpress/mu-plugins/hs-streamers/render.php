@@ -392,14 +392,10 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	 * @return array<string,mixed>
 	 */
 	public static function feed_item( array $deck ): array {
-		$name   = HS_Streamers_Parts::label( $deck );
+		$name   = HS_Streamers_Parts::display_label( $deck );
 		$hero   = $deck['class'];
 		$format = $deck['format'];
 		$slug   = HS_Archetypes_Data::slug( $deck['name'] );
-		if ( class_exists( HS_Archetypes_Morph::class ) ) {
-			$label = HS_Archetypes_Morph::label( $slug );
-			$name  = '' !== $label ? $label : $name;
-		}
 		$item   = HS_Archetypes_Data::items( $format )[ $slug ] ?? null;
 		$data   = HS_Archetypes_Data::decode( $deck['code'] );
 		$cards  = $data ? HS_Archetypes_Data::deck_cards( $data ) : array();

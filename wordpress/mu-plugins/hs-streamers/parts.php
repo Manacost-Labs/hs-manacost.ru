@@ -144,6 +144,16 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
+	 * Apply shared names after grouping decks by their original identities.
+	 *
+	 * @param array<string,mixed> $deck Deck.
+	 */
+	public static function display_label( array $deck ): string {
+		$label = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::label( HS_Archetypes_Data::slug( $deck['name'] ) ) : '';
+		return '' !== $label ? $label : self::label( $deck );
+	}
+
+	/**
 	 * Russian archetype name: the one found by the deck code, else a translation of the provider's name, else the class.
 	 *
 	 * @param array<string,mixed> $deck Deck.

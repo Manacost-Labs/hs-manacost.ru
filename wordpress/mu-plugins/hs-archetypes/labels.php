@@ -238,7 +238,7 @@ final class HS_Archetypes_Labels {
 			return $title;
 		}
 		if ( isset( self::NAMES[ $title ] ) ) {
-			return self::heading( $title );
+			return self::public_heading( $title );
 		}
 
 		// A Russian label can belong to several archetypes. Verify the source
@@ -248,7 +248,17 @@ final class HS_Archetypes_Labels {
 			|| get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
 			return $title;
 		}
-		return self::heading( $source );
+		return self::public_heading( $source );
+	}
+
+	/**
+	 * Use the same name as the guide when confirming a deck's automatic source.
+	 *
+	 * @param string $english Known automatic title.
+	 */
+	private static function public_heading( string $english ): string {
+		$label = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::label( HS_Archetypes_Values::slug( $english ) ) : '';
+		return '' !== $label ? $label : self::heading( $english );
 	}
 
 	/**
@@ -296,6 +306,7 @@ final class HS_Archetypes_Labels {
 			$names[ $english ] = $label[0];
 		}
 		if ( class_exists( HS_Archetypes_Morph::class ) ) {
+			$names += HS_Archetypes_Morph::names();
 			foreach ( $names as $original => $name ) {
 				$label = HS_Archetypes_Morph::label( HS_Archetypes_Values::slug( (string) $original ) );
 				if ( '' !== $label ) {

@@ -37,6 +37,16 @@ final class HS_Archetypes_Morph {
 		return $sets;
 	}
 
+	/**
+	 * Include English keys missing from the radar source.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function names(): array {
+		$sets = get_option( self::OPTION, array() )['sets'] ?? self::bundled();
+		return array_replace( $sets['standard'], $sets['wild'] );
+	}
+
 	/** Invalidate a warm lookup when a new pair is published. */
 	public static function forget(): void {
 		self::$labels = null;
@@ -49,9 +59,8 @@ final class HS_Archetypes_Morph {
 	 */
 	public static function label( string $slug ): string {
 		if ( null === self::$labels ) {
-			$sets         = get_option( self::OPTION, array() )['sets'] ?? self::bundled();
 			self::$labels = array();
-			foreach ( array_replace( $sets['standard'], $sets['wild'] ) as $english => $label ) {
+			foreach ( self::names() as $english => $label ) {
 				self::$labels[ HS_Archetypes_Values::slug( $english ) ] = $label;
 			}
 		}

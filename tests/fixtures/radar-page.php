@@ -90,6 +90,8 @@ check( 'Шаман на возвещении' === hs_parses_graphs_translate_arc
 	&& 'Магмарь Охотник' === hs_parses_graphs_translate_archetype( 'Magmaw Hunter', $names ), 'Radar shares the catalogue translations' );
 check( 'Агро Разбойник' === hs_parses_graphs_translate_archetype( 'Burn Rogue', $names )
 	&& 'Бист Охотник на демонов' === hs_parses_graphs_translate_archetype( 'Beast DH', $names ), 'Morph labels win, including full class names' );
+check( 'Агро Рыцарь смерти' === hs_parses_graphs_translate_archetype( 'Aggro DK', $names )
+	&& 'Агро Рыцарь смерти' === $data['items']['Aggro DK'], 'Morph also fills keys missing from the radar source' );
 check( 22 === $data['revision'] && count( $data['items'] ) === $data['count'] && $response->headers['ETag'] === hs_parses_graphs_build_archetype_etag( $data ), 'ETag and count describe the displayed dictionary' );
 check( has_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' ), 'Register radar assets on the frontend' );
 hs_parses_graphs_register_assets();
