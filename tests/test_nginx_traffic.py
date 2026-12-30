@@ -263,8 +263,8 @@ http {{
         self.addCleanup(server.wait, timeout=5)
         self.addCleanup(server.terminate)
 
-        def ask(version=159, path="/", tail="", **headers):
-            headers["User-Agent"] = MAC.replace("142", str(version)) + tail
+        def ask(version=159, path="/", tail="", browser=MAC, **headers):
+            headers["User-Agent"] = browser.replace("142", str(version)) + tail
             connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
             self.addCleanup(connection.close)
             for _ in range(50):
@@ -277,6 +277,11 @@ http {{
             with connection.getresponse() as answer:
                 return answer.status, answer.getheader("X-Proxy-Cache")
 
+        linux = MAC.replace("Macintosh; Intel Mac OS X 10_15_7", "X11; Linux x86_64")
+        for path in ("/leaderboards/?region=eu&season=1&rank=2", "/meta/wild/?sort=a&min=1&class=mage&period=day"):
+            self.assertEqual(ask(path=path)[1], "MISS")
+            self.assertEqual(ask(path=path, browser=linux)[1], "BYPASS")
+            self.assertEqual(ask(path=path, browser=linux, Sec_Fetch_Site="same-origin")[1], "HIT")
         self.assertEqual([ask(149, path="/new/"), ask(path="/new/")], [(403, "BYPASS"), (200, "MISS")])
         self.assertEqual([ask(), ask()], [(200, "MISS"), (200, "HIT")])
         # The edge knows no networks, so it lets every version through that the origin stops anywhere.
