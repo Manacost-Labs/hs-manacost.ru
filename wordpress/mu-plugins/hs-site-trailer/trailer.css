@@ -1,0 +1,383 @@
+/* Window in the corner and player of the trailer (trailer.js). Roots carry an id: the theme styles bare buttons. */
+.hs-trailer-open {
+	overflow: hidden;
+	scrollbar-gutter: auto;
+}
+
+#hs-trailer-mini,
+#hs-trailer {
+	--hs-trailer-night: #04121f;
+	--hs-trailer-gold: #e2ac40;
+	box-sizing: border-box;
+	color: #fff;
+	font: 400 15px/1.3 Roboto, Arial, sans-serif;
+}
+
+:is(#hs-trailer-mini, #hs-trailer) :is(button, a) {
+	background: none;
+	border: 0;
+	border-radius: 0;
+	box-sizing: border-box;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	letter-spacing: normal;
+	margin: 0;
+	padding: 0;
+	text-decoration: none;
+	text-transform: none;
+}
+
+:is(#hs-trailer-mini, #hs-trailer) :is(button, a):focus-visible {
+	outline: 3px solid #ffcb60;
+	outline-offset: -3px;
+}
+
+:is(#hs-trailer-mini, #hs-trailer) svg {
+	display: block;
+	fill: currentColor;
+	height: 22px;
+	width: 22px;
+}
+
+/* ---------- Window ---------- */
+
+/* Over the page, under the phone menu (10000) and the sold bar at the bottom of the screen (9990). */
+#hs-trailer-mini {
+	animation: hs-trailer-in 260ms ease-out;
+	aspect-ratio: 16 / 9;
+	background: var(--hs-trailer-night);
+	border-radius: 8px;
+	bottom: 24px;
+	box-shadow: 0 0 0 2px #fff, 0 6px 20px rgba(0, 0, 0, 0.35);
+	overflow: hidden;
+	position: fixed;
+	right: 24px;
+	width: clamp(240px, 26vw, 344px);
+	z-index: 9000;
+}
+
+@keyframes hs-trailer-in {
+	from {
+		opacity: 0;
+		transform: translateY(16px);
+	}
+}
+
+#hs-trailer-mini .hs-trailer-mini__open {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+#hs-trailer-mini video {
+	display: block;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+	width: 100%;
+}
+
+#hs-trailer-mini .hs-trailer-mini__title {
+	--size: 17px;
+	align-items: center;
+	background: linear-gradient(rgba(4, 18, 31, 0), rgba(4, 18, 31, 0.94) 60%);
+	bottom: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 5px;
+	left: 0;
+	padding: 32px 10px 9px;
+	position: absolute;
+	right: 0;
+}
+
+#hs-trailer-mini .hs-trailer-mini__title svg {
+	color: #ffcb60;
+	height: 26px;
+	width: 26px;
+}
+
+/* «Манакост обновился» in the lettering of the trailer: outlines instead of a font for two words. */
+#hs-trailer-mini i {
+	aspect-ratio: 1957 / 400;
+	background: url("img/title-1.svg") center / contain no-repeat;
+	height: var(--size);
+}
+
+#hs-trailer-mini i + i {
+	aspect-ratio: 2155 / 400;
+	background-image: url("img/title-2.svg");
+}
+
+#hs-trailer-mini .hs-trailer-mini__close {
+	display: grid;
+	height: 44px;
+	place-items: center;
+	position: absolute;
+	right: 0;
+	top: 0;
+	width: 44px;
+}
+
+#hs-trailer-mini .hs-trailer-mini__close svg {
+	background: rgba(4, 18, 31, 0.8);
+	border-radius: 50%;
+	box-sizing: border-box;
+	height: 32px;
+	padding: 6px;
+	width: 32px;
+}
+
+#hs-trailer-mini .hs-trailer-mini__close:hover svg {
+	background: var(--hs-trailer-night);
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+	#hs-trailer-mini {
+		aspect-ratio: 9 / 16;
+		bottom: calc(12px + env(safe-area-inset-bottom));
+		right: 12px;
+		width: 118px;
+	}
+
+	#hs-trailer-mini .hs-trailer-mini__title {
+		align-items: flex-start;
+		flex-direction: column;
+		padding-inline: 9px 0;
+	}
+
+	#hs-trailer-mini .hs-trailer-mini__title svg {
+		display: none;
+	}
+}
+
+@media (min-width: 1200px) {
+	#hs-trailer-mini .hs-trailer-mini__title {
+		--size: 21px;
+	}
+}
+
+/* A sold bar or a message keeps its place; a reader who writes keeps the whole small screen. */
+body:has(:is(.hs-ad--sticky, .hs-ad--toast):not([hidden])) #hs-trailer-mini {
+	bottom: 104px;
+}
+
+@media (max-width: 1018px) {
+	body:has(:is(textarea, input):focus) #hs-trailer-mini {
+		display: none;
+	}
+}
+
+@media print {
+	#hs-trailer-mini {
+		display: none;
+	}
+}
+
+/* ---------- Player ---------- */
+
+#hs-trailer {
+	background: transparent;
+	border: 0;
+	height: 100vh;
+	height: 100dvh;
+	inset: 0;
+	margin: 0;
+	max-height: none;
+	max-width: none;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0;
+	position: fixed;
+	width: 100vw;
+}
+
+#hs-trailer[open] {
+	align-content: center;
+	display: grid;
+	gap: 16px;
+	grid-template-columns: min(1080px, 100vw - 48px, (100vh - 140px) * 16 / 9);
+	grid-template-columns: min(1080px, 100vw - 48px, (100dvh - 140px) * 16 / 9);
+	justify-content: center;
+}
+
+#hs-trailer::backdrop {
+	background: rgba(3, 11, 19, 0.96);
+}
+
+#hs-trailer .hs-trailer__stage {
+	aspect-ratio: 16 / 9;
+	position: relative;
+}
+
+#hs-trailer video {
+	background: var(--hs-trailer-night);
+	border-radius: 8px;
+	display: block;
+	height: 100%;
+	object-fit: contain;
+	width: 100%;
+}
+
+#hs-trailer .hs-trailer__trouble {
+	align-content: center;
+	background: var(--hs-trailer-night);
+	border-radius: 8px;
+	display: grid;
+	gap: 12px;
+	inset: 0;
+	justify-items: center;
+	position: absolute;
+}
+
+#hs-trailer .hs-trailer__trouble[hidden] {
+	display: none;
+}
+
+#hs-trailer .hs-trailer__trouble p {
+	color: inherit;
+	font: inherit;
+	font-size: 18px;
+	margin: 0;
+}
+
+#hs-trailer .hs-trailer__bar {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	justify-content: space-between;
+}
+
+#hs-trailer .hs-trailer__parts {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+#hs-trailer .hs-trailer__parts button {
+	border-bottom: 3px solid transparent;
+	color: #b9c9d5;
+	min-height: 44px;
+	padding: 3px 12px 0;
+}
+
+#hs-trailer .hs-trailer__parts button:hover {
+	color: #fff;
+}
+
+#hs-trailer .hs-trailer__parts button[aria-current] {
+	border-bottom-color: var(--hs-trailer-gold);
+	color: #fff;
+}
+
+#hs-trailer .hs-trailer__go,
+#hs-trailer .hs-trailer__trouble button {
+	align-items: center;
+	background: var(--hs-trailer-gold);
+	border-radius: 4px;
+	color: #1b1407;
+	display: inline-flex;
+	font-weight: 700;
+	justify-content: center;
+	min-height: 44px;
+	padding: 6px 20px;
+	text-align: center;
+}
+
+/* Room for the longest of its seven names: the row keeps its shape from part to part. */
+#hs-trailer .hs-trailer__go {
+	min-width: 232px;
+}
+
+#hs-trailer .hs-trailer__go:hover,
+#hs-trailer .hs-trailer__trouble button:hover {
+	background: #efbd56;
+}
+
+#hs-trailer .hs-trailer__go:focus-visible,
+#hs-trailer .hs-trailer__trouble button:focus-visible {
+	outline-color: #fff;
+	outline-offset: 2px;
+}
+
+#hs-trailer .hs-trailer__close {
+	background: rgba(4, 18, 31, 0.75);
+	border-radius: 50%;
+	display: grid;
+	height: 44px;
+	place-items: center;
+	position: fixed;
+	right: 16px;
+	top: 16px;
+	width: 44px;
+}
+
+#hs-trailer .hs-trailer__close:hover {
+	background: #1b3346;
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+	#hs-trailer[open] {
+		align-content: stretch;
+		background: var(--hs-trailer-night);
+		gap: 0;
+		grid-template: minmax(0, 1fr) auto / 100%;
+	}
+
+	#hs-trailer .hs-trailer__stage {
+		aspect-ratio: auto;
+	}
+
+	#hs-trailer video,
+	#hs-trailer .hs-trailer__trouble {
+		border-radius: 0;
+	}
+
+	#hs-trailer .hs-trailer__bar {
+		padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+	}
+
+	#hs-trailer .hs-trailer__parts {
+		display: none;
+	}
+
+	#hs-trailer .hs-trailer__go {
+		flex: 1;
+		font-size: 17px;
+		min-height: 50px;
+	}
+
+	#hs-trailer .hs-trailer__close {
+		right: 8px;
+		top: 8px;
+	}
+}
+
+/* A phone on its side: the picture takes the height, the button stands beside it; the strip is enough of an invitation. */
+@media (max-height: 500px) and (orientation: landscape) {
+	#hs-trailer-mini {
+		display: none;
+	}
+
+	#hs-trailer[open] {
+		align-items: center;
+		grid-template-columns: min(100vw - 208px, (100vh - 16px) * 16 / 9) 160px;
+		grid-template-columns: min(100vw - 208px, (100dvh - 16px) * 16 / 9) 160px;
+	}
+
+	#hs-trailer .hs-trailer__parts {
+		display: none;
+	}
+
+	#hs-trailer .hs-trailer__go {
+		flex: 1;
+		min-width: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-trailer-mini {
+		animation: none;
+	}
+}

@@ -76,13 +76,18 @@ function manacost_insert_telegram_news_strip( string $html ): string {
 	if ( str_contains( $html, '<aside class="manacost-telegram-news ' ) ) {
 		return $html;
 	}
+	$strips = manacost_telegram_news_strip_markup();
+	if ( class_exists( 'HS_Site_Trailer' ) ) {
+		// The trailer of new features stands in for the Telegram strip until the reader has seen it (hs-site-trailer).
+		$strips .= HS_Site_Trailer::strip();
+	}
 	$end = manacost_header_end( $html );
 	if ( $end ) {
-		return substr_replace( $html, manacost_telegram_news_strip_markup(), $end, 0 );
+		return substr_replace( $html, $strips, $end, 0 );
 	}
 
 	$main_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-main-content-wrap\b[^"\']*(?:["\'])[^>]*>)/i';
-	$injected     = preg_replace( $main_pattern, manacost_telegram_news_strip_markup() . '$1', $html, 1 );
+	$injected     = preg_replace( $main_pattern, $strips . '$1', $html, 1 );
 
 	return is_string( $injected ) ? $injected : $html;
 }

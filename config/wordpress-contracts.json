@@ -6331,6 +6331,13 @@
         "line": 47
       },
       {
+        "name": "hs_site_trailer_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-site-trailer/trailer.php",
+        "line": 48
+      },
+      {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "get_option",
@@ -7504,7 +7511,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-boosty-icon.php",
-        "line": 233
+        "line": 238
       },
       {
         "name": "page_for_posts",
