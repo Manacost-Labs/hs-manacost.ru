@@ -139,7 +139,8 @@ foreach ( $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"h
 }
 check( array( 'trophy', 'cards', 'trend', 'bob', 'sword', 'cap' ) === $pictures, 'Every name of the bar has its own picture: ' . implode( ', ', $pictures ) );
 $nav    = HS_Manacost_Site_Header::tree();
-$owners = array( 'crown' => array( '/viprazdel/' => true ) );
+// Pictures the renderer sets itself: VIP, the cabinet, Telegram, «Главная» and a section's footer link.
+$owners = array_fill_keys( array( 'crown', 'reader', 'plane', 'house', 'grid' ), array( '' => true ) );
 foreach ( array_merge( $nav['sections'], $nav['panel'], ...array_map( static fn( $section ) => array_merge( ...array_column( $section['groups'], 'items' ) ), $nav['sections'] ) ) as $entry ) {
 	if ( is_array( $entry ) && isset( $entry['icon'] ) && ! str_starts_with( $entry['icon'], 'cls-' ) ) {
 		$owners[ $entry['icon'] ][ $entry['label'] ] = true;
