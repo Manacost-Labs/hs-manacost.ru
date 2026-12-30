@@ -215,6 +215,17 @@ $mixed_parser = new WP_HTML_Tag_Processor(Manacost_Article_Cover::optimize_html(
 $mixed_parser->next_tag('LINK');
 hs_integration_assert($mixed_parser->get_attribute('href') === $cover_mobile_src . '?mc-cover=1' && null === $mixed_parser->get_attribute('type'), 'original hint no longer matches negotiated cover');
 
+$card = '<span class="hs-hdr__card-media"><img fetchpriority="high" src="' . $cover_mobile_src . '.webp" width="300"></span>';
+$with_menu = str_replace('<body>', '<body>' . $card, $single_webp);
+$menu_result = Manacost_Article_Cover::optimize_html($with_menu);
+$menu_parser = new WP_HTML_Tag_Processor($menu_result);
+$menu_parser->next_tag('IMG');
+hs_integration_assert($menu_parser->get_attribute('src') === $cover_mobile_src . '?mc-cover=1', 'hidden menu downloads the cover a second time');
+hs_integration_assert($menu_parser->get_attribute('loading') === 'lazy' && null === $menu_parser->get_attribute('fetchpriority'), 'hidden menu competes with the cover');
+$rocket_grid = '<html><head><link rel="preload" as="image" href="' . $cover_mobile_src . '.webp?mc-cover=1"></head><body><picture class="manacost-lcp-picture"><source srcset="' . $cover_mobile_src . '.webp?mc-cover=1"><img src="' . $cover_mobile_src . '.webp?mc-cover=1"></picture></body></html>';
+$grid_result = Manacost_Performance_Optimizer::restore_image_sizes($rocket_grid);
+hs_integration_assert(str_replace('.webp?mc-cover=1', '?mc-cover=1', $rocket_grid) === $grid_result, 'Rocket forced the negotiated grid back to WebP');
+
 remove_filter('upload_dir', $compact_cover_upload);
 if (null === $cover_previous_user_agent) {
     unset($_SERVER['HTTP_USER_AGENT']);

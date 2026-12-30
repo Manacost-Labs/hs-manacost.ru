@@ -385,7 +385,7 @@ final class Manacost_Article_Cover {
 	 * @param string $url Cover or responsive candidate.
 	 */
 	public static function negotiated_cover_url( string $url ): string {
-		$pattern = '~^(' . self::SITE_MEDIA_PREFIX . ')(20(?:2[1-9]|[3-9][0-9])/(?:0[1-9]|1[0-2])/[a-z0-9_-]+\.(?:jpe?g|png))(?:\.webp)?$~iD';
+		$pattern = '~^(' . self::SITE_MEDIA_PREFIX . ')(20(?:2[1-9]|[3-9][0-9])/(?:0[1-9]|1[0-2])/[a-z0-9_-]+\.(?:jpe?g|png))(?:\.webp(?:\?mc-cover=1)?)?$~iD';
 		if ( ! preg_match( $pattern, $url, $parts ) ) {
 			return $url;
 		}
@@ -470,6 +470,7 @@ final class Manacost_Article_Cover {
 		$template_depth = 0;
 		$in_noscript    = false;
 		$mobile         = wp_is_mobile();
+		$menu_card      = false;
 		while ( $processor->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			$tag = $processor->get_tag();
 			// With scripting enabled, NOSCRIPT remains inert until its own closer.
@@ -485,12 +486,34 @@ final class Manacost_Article_Cover {
 				continue;
 			}
 			if ( 'IMG' === $tag ) {
+				if ( $menu_card ) {
+					self::reuse_menu_cover( $processor, $attributes['src'] );
+				}
 				self::normalize_content_loading( $processor, $mobile );
 			} elseif ( 'LINK' === $tag ) {
 				self::align_preload_tag( $processor, $attributes, $source_url );
 			}
+			$menu_card = 'SPAN' === $tag && ! $processor->is_tag_closer() && $processor->has_class( 'hs-hdr__card-media' );
 		}
 		return $processor->get_updated_html();
+	}
+
+	/**
+	 * Rocket can promote the same cover inside a hidden navigation card.
+	 *
+	 * @param WP_HTML_Tag_Processor $image Menu card image.
+	 * @param string                $cover Selected cover URL.
+	 */
+	private static function reuse_menu_cover( WP_HTML_Tag_Processor $image, string $cover ): void {
+		if ( ! str_ends_with( $cover, self::COVER_VERSION ) ) {
+			return;
+		}
+		$original = substr( $cover, 0, -strlen( self::COVER_VERSION ) );
+		if ( in_array( $image->get_attribute( 'src' ), array( $original, $original . '.webp', $cover ), true ) ) {
+			$image->set_attribute( 'src', $cover );
+			$image->set_attribute( 'loading', 'lazy' );
+			$image->remove_attribute( 'fetchpriority' );
+		}
 	}
 
 	/**
