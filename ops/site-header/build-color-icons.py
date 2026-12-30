@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CSS = ROOT / "wordpress/mu-plugins/hs-manacost-site-header/site-header.css"
 ICONS = Path(__file__).resolve().parent / "icons"
 START, END = "/* color-icons:start", "/* color-icons:end */"
-# Shapes only: a picture in a stylesheet must not carry scripts, links or outside files.
-TAGS = {"svg", "g", "path", "rect", "circle", "ellipse"}
+# Shapes and gradients only: a picture in a stylesheet must not carry scripts, links or outside files.
+TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "defs", "linearGradient", "stop"}
 ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
 
 
@@ -29,6 +29,9 @@ def rule(file: Path) -> str:
         tag = node.tag.rpartition("}")[2]
         if tag not in TAGS or any(name.startswith("on") or "href" in name for name in node.attrib):
             raise SystemExit(f"{file.name}: <{tag}> is not a plain shape")
+        # A fill may name a gradient of the same file and nothing else.
+        if any("url" in value and not re.fullmatch(r"url\(#[a-z]\)", value) for value in node.attrib.values()):
+            raise SystemExit(f"{file.name}: only url(#a) of the same file is allowed")
     if not re.fullmatch(r"[a-z]+", file.stem) or 'viewBox="0 0 32 32"' not in source:
         raise SystemExit(f"{file.name}: expected a lowercase name and a 32x32 box")
     data = "".join(ESCAPES.get(char, char) for char in source)
