@@ -981,6 +981,16 @@
       "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-site-trailer.php", "wordpress/mu-plugins/hs-site-trailer/**", "tests/test_site_trailer.py", "tests/site-trailer/**", "docs/runbooks/site-trailer.md"],
+      "owner": "public-site-trailer",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "cache", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-runtime-stack", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_trailer tests.test_boosty_icon -v", "bash ops/integration/site-header.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-google-preferred-source.php", "wordpress/mu-plugins/hs-google-preferred-source/**", "tests/test_google_preferred_source.py"],
       "owner": "public-google-preferred-source",
       "classified": true,

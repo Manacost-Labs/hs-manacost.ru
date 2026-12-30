@@ -1786,10 +1786,10 @@
 				large.forEach(function (pair) { sharpen(pair[0], pair[1]); });
 			}, 80);
 		}
-		// The theme moves the menu and its desktop Telegram strip on scroll.
+		// The theme moves the menu and the strip under it on scroll.
 		function ceilingOf() {
 			var ceiling = 8;
-			document.querySelectorAll('#wpadminbar, .hs-hdr, .manacost-telegram-news').forEach(function (bar) {
+			document.querySelectorAll('#wpadminbar, .hs-hdr, .manacost-telegram-news, .hs-trailer-strip').forEach(function (bar) {
 				var box = bar.getBoundingClientRect();
 				if (box.height && box.bottom > 0 && box.top < innerHeight) {
 					ceiling = Math.max(ceiling, Math.ceil(box.bottom) + 8);

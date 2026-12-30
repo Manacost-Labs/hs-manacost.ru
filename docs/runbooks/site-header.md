@@ -45,8 +45,8 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   dropdowns swaps them in place. `prefers-reduced-motion: reduce` turns every transition off.
 - Search, the theme switch and the cabinet reuse `hs-manacost-search`, `manacost-color-scheme` and
   `hs-manacost-reader`: the header buttons press the existing controls, which stay in the page unseen.
-- Below 1019px the Telegram strip under the header (`manacost-boosty-icon.php`) is hidden while the new header is
-  on: the panel has its own Telegram link. Desktop keeps the strip; switching the header off brings it back.
+- The Telegram strip (`manacost-boosty-icon.php`) stands under the header at every width. While a trailer runs, its strip
+  takes this place until the reader has seen it ([site-trailer](site-trailer.md)).
   «Настройки → Общие → Полоска Telegram» hides the strip everywhere (option `manacost_telegram_strip_hidden`, `1`
   hides it); saving a change purges the page caches. The Boosty strip above the footer stays.
 - «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the phone
