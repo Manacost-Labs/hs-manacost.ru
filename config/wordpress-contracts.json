@@ -3388,7 +3388,7 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
-        "line": 156
+        "line": 160
       },
       {
         "name": "@constant:HS_TOOLTIP_BGS_SETTINGS_KEY",

@@ -122,18 +122,20 @@ final class HS_Streamers_Fresh {
 				continue;
 			}
 			$slug   = $logins[ $login ] ?? (string) $login;
-			$player = $players[ $slug ] ?? HS_Streamers_Data::archived_profile( $slug );
+			$player = $players[ $slug ] ?? self::archived( $slug, self::record( (string) $login, $channel, $fresh['fetched'] ) );
 			if ( ! $player ) {
 				continue;
 			}
 			$decks            = HS_Streamers_Data::merge_decks( $player['decks'], $channel['decks'] );
+			$leads            = $channel['decks'][0]['played'] >= (int) $player['last_played'];
 			$ranks            = array_filter( array_merge( array( $player['best'] ), array_column( $decks, 'peak' ) ) );
 			$players[ $slug ] = array(
 				'decks'       => $decks,
 				'best'        => $ranks ? min( $ranks ) : null,
 				'total'       => max( (int) $player['total'], count( $decks ) ),
 				'last_played' => max( (int) $player['last_played'], $channel['decks'][0]['played'] ),
-				'fresh'       => $fresh['fetched'],
+				// This source vouches for the date only while no other one knows a later game.
+				'fresh'       => $leads ? $fresh['fetched'] : 0,
 			) + $player;
 		}
 		$fetched = max( (int) ( $index['fetched'] ?? 0 ), $fresh['fetched'] );
@@ -149,12 +151,36 @@ final class HS_Streamers_Fresh {
 	public static function history( string $login ): array {
 		$fresh   = self::stored();
 		$channel = $fresh['players'][ $login ] ?? null;
-		return $channel ? array(
+		return $channel ? self::record( $login, $channel, $fresh['fetched'] ) : array();
+	}
+
+	/**
+	 * Profile of a channel outside the directory: its own history first, then these decks.
+	 *
+	 * @param string              $slug   Channel.
+	 * @param array<string,mixed> $record Saved decks as a history.
+	 * @return array<string,mixed>
+	 */
+	private static function archived( string $slug, array $record ): array {
+		$history = HS_Streamers_Data::history_record( $slug );
+		return HS_Streamers_Data::archived_profile( $slug, $history ? $history : $record );
+	}
+
+	/**
+	 * Saved channel as a deck history.
+	 *
+	 * @param string              $login   Channel.
+	 * @param array<string,mixed> $channel Saved channel.
+	 * @param int                 $fetched Time of the dataset.
+	 * @return array<string,mixed>
+	 */
+	private static function record( string $login, array $channel, int $fetched ): array {
+		return array(
 			'decks'    => $channel['decks'],
-			'fetched'  => $fresh['fetched'],
+			'fetched'  => $fetched,
 			'total'    => count( $channel['decks'] ),
 			'complete' => true,
 			'profile'  => array_diff_key( $channel, array( 'decks' => true ) ) + array( 'login' => $login ),
-		) : array();
+		);
 	}
 }

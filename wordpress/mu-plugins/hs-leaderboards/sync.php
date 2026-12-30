@@ -145,9 +145,13 @@ final class HS_Leaderboards_Sync {
 			foreach ( $snapshot[ $mode ] ?? array() as $region => $entry ) {
 				$at = $entry['table']['snapshot']['captured_at'];
 				if ( ( $names[ $mode ][ $region ]['at'] ?? '' ) !== $at ) {
-					$top = self::top( $mode, (string) $region, (int) $entry['table']['board']['season_id'], $at, $deadline );
+					$season = (int) $entry['table']['board']['season_id'];
+					$top    = self::top( $mode, (string) $region, $season, $at, $deadline );
 					if ( $top ) {
-						$names[ $mode ][ $region ] = compact( 'at', 'top' );
+						$names[ $mode ][ $region ] = compact( 'at', 'season', 'top' );
+					} elseif ( ( $names[ $mode ][ $region ]['season'] ?? $season ) !== $season ) {
+						// Places of a finished season are not the present ones.
+						unset( $names[ $mode ][ $region ] );
 					}
 				}
 			}

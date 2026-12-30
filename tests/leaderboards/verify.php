@@ -72,7 +72,7 @@ HS_Leaderboards_Sync::run();
 $initial = $options['hs_leaderboards_snapshot'];
 check($options['hs_leaderboards_decks'] === ['bravo'=>[9, 7]], 'Decks are indexed by nickname without channel endings, repeats and placeholders');
 // Nicknames of the first thousand: whole boards only, read again after the table has changed.
-check($options['hs_leaderboards_names'] === ['standard'=>['EU'=>['at'=>'2026-12-27T11:15:28+00:00','top'=>['alpha'=>[1,'Alpha'],'bravo'=>[2,'Bravo']]]]], 'Places by nickname');
+check($options['hs_leaderboards_names'] === ['standard'=>['EU'=>['at'=>'2026-12-27T11:15:28+00:00','season'=>158,'top'=>['alpha'=>[1,'Alpha'],'bravo'=>[2,'Bravo']]]]], 'Places by nickname');
 check($options['hs_leaderboards_players'] === ['standard'=>['bravo'=>['places'=>['EU'=>[2,'Bravo']],'deck'=>[]]]], 'Only players with decks are kept');
 check(in_array('hs_leaderboards_places_changed', $done, true), 'Pages with the places are told');
 $scans = static fn(): array => array_values(array_filter($GLOBALS['calls'], static fn(array $call): bool => '/v1/leaderboards' === $call[0] && 100 === ($call[1]['limit'] ?? 0)));
@@ -89,6 +89,14 @@ foreach ([false, $board, array_replace($board, ['snapshot'=>['captured_at'=>'202
     $responses['/v1/leaderboards'] = $bad;
     check($kept === $names->invoke(null, $newer), 'A failed, older or partial scan keeps the saved nicknames');
 }
+$next = $newer;
+$next['standard']['EU']['table']['board']['season_id'] = 159;
+$responses['/v1/leaderboards'] = false;
+check([] === $names->invoke(null, $next)['standard'], 'Places of a finished season are not called the present ones');
+$options['hs_leaderboards_names'] = $kept;
+$done = [];
+HS_Leaderboards_Page::switched();
+check(in_array('hs_leaderboards_places_changed', $done, true), 'Streamer profiles keep links to a disabled section');
 $responses['/v1/leaderboards'] = array_replace($board, ['snapshot'=>['captured_at'=>'2026-12-27T17:15:28+00:00'],'total'=>5000,'rows'=>array_map(static fn(int $n): array => ['rank'=>$n,'name'=>'Same','rating'=>null,'previous_rank'=>null], range(7, 106))]);
 $before_scan = count($scans());
 check($names->invoke(null, $newer)['standard']['EU']['top'] === ['same'=>[7,'Same']] && 10 === count($scans()) - $before_scan, 'The first thousand in ten requests, the best place of a repeated nickname');

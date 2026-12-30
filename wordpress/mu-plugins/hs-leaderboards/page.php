@@ -89,6 +89,7 @@ final class HS_Leaderboards_Page {
 			wp_clear_scheduled_hook( HS_Leaderboards_Sync::HOOK );
 		}
 		self::purge();
+		do_action( 'hs_leaderboards_places_changed' );
 	}
 
 	/** Resolve the requested board without contacting a remote service. */

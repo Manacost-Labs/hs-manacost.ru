@@ -77,7 +77,7 @@ final class HS_Leaderboards_Places {
 	}
 
 	/**
-	 * One known player. Places above the best one of a streamer belong to a namesake.
+	 * One known player. Places above the best one of a streamer belong to a namesake, whose decks are unknown.
 	 *
 	 * @param array<string,array{0:int,1:string}> $places Rank and spelling by region.
 	 * @param int[]                               $ids    Feed decks with the nickname.
@@ -88,7 +88,7 @@ final class HS_Leaderboards_Places {
 	private static function player( array $places, array $ids, array $face, string $mode ): array {
 		$best   = (int) ( $face['best'] ?? 0 );
 		$played = $best ? array_filter( $places, static fn( array $place ): bool => $place[0] >= $best ) : array();
-		if ( ! $ids ) {
+		if ( ! $ids || $played ) {
 			$places = $played;
 		}
 		uasort( $places, static fn( array $a, array $b ): int => $a[0] <=> $b[0] );

@@ -355,7 +355,7 @@ final class HS_Streamers_Data {
 	 * @param string $slug Validated channel slug.
 	 * @return array<string,mixed>
 	 */
-	private static function history_record( string $slug ): array {
+	public static function history_record( string $slug ): array {
 		$history = get_option( 'hs_streamers_decks_' . $slug, array() );
 		return is_array( $history ) ? $history : array();
 	}

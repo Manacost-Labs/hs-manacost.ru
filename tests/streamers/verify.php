@@ -469,7 +469,8 @@ $board = static fn( array $top ): array => array( 'at' => 'now', 'top' => $top )
 $names = array(
 	'standard' => array(
 		'EU' => $board( array( 'snowice' => array( 40, 'SnowIce' ), 'stranger' => array( 1, 'Stranger' ), 'feedauthor' => array( 3, 'FeedAuthor' ) ) ),
-		'US' => $board( array( 'snowice' => array( 5, 'Snow_Ice' ), 'singledaypro' => array( 9, 'SingleDayPro' ) ) ),
+		'US' => $board( array( 'snowice' => array( 30, 'Snow_Ice' ), 'singledaypro' => array( 9, 'SingleDayPro' ) ) ),
+		'AP' => $board( array( 'snowice' => array( 2, 'SnowIce' ) ) ),
 	),
 	'wild'     => array( 'EU' => $board( array( 'singledaypro' => array( 20, 'SingleDayPro' ) ) ) ),
 );
@@ -477,17 +478,17 @@ $changes = 0;
 add_action( 'hs_leaderboards_places_changed', static function () use ( &$changes ): void { ++$changes; } );
 check( HS_Leaderboards_Places::refresh( $names ) && 1 === $changes, 'The index of known players is not built' );
 $known = $options['hs_leaderboards_players'];
-check( array( 'US', 'EU' ) === array_keys( $known['standard']['snowice']['places'] ) && ! isset( $known['standard']['stranger'] ), 'Places are not sorted or unknown players are kept' );
+check( array( 'US', 'EU' ) === array_keys( $known['standard']['snowice']['places'] ) && ! isset( $known['standard']['stranger'] ), 'Places are not sorted, unknown players are kept or a namesake gets the decks of the streamer' );
 check( ! isset( $known['standard']['singledaypro'] ) && isset( $known['wild']['singledaypro'] ), 'A namesake above the best place of the streamer is taken for them' );
 check( array() === $known['standard']['feedauthor']['deck'] && 'deathknight' === $known['standard']['snowice']['deck']['class'] && '' !== $known['standard']['snowice']['deck']['label'], 'An old deck is called the latest or a recent one has no name' );
 check( ! HS_Leaderboards_Places::refresh( $names ) && 1 === $changes, 'An unchanged index is written again' );
 $places = apply_filters( 'hs_leaderboards_player_places', array(), HS_Streamers_Data::index()['players']['snow_ice'] );
-check( array( 'Европа №40' ) === array_column( $places, 'label' ) && str_contains( $places[0]['url'], 'player=SnowIce' ), 'Wrong places of a streamer' );
+check( array( 'Америка №30', 'Европа №40' ) === array_column( $places, 'label' ) && str_contains( $places[1]['url'], 'player=SnowIce' ), 'Wrong places of a streamer' );
 check( str_contains( HS_Streamers_Render::page( HS_Streamers_Data::view( 'snow_ice', array() ), array() ), 'Сейчас в таблице лидеров: <a href="' ), 'A profile does not lead to the leaderboard' );
 check( 'https://hs-manacost.ru/leaderboards/?region=EU&player=FeedAuthor' === apply_filters( 'hs_deck_player_url', '', 'Feed_Author_TV' ), 'The author of a deck has no player page' );
 check( '' === apply_filters( 'hs_deck_player_url', '', 'Stranger' ) && '' === apply_filters( 'hs_deck_player_url', '', 'Unknown' ), 'A deck leads to a page without decks' );
 $leaders = HS_Leaderboards_Decks::leaders( 'standard', '' );
-check( 1 === count( $captured ) && str_contains( $captured[0]['played_html'], '<b>№5</b> Snow_Ice</a><span class="lb-where">Америка · ' ) && ! str_contains( $captured[0]['played_html'], '#' ), 'A deck of the leaders does not name its player and place' );
+check( 1 === count( $captured ) && str_contains( $captured[0]['played_html'], '<b>№30</b> Snow_Ice</a><span class="lb-where">Америка · ' ) && ! str_contains( $captured[0]['played_html'], '#' ), 'A deck of the leaders does not name its player and place' );
 HS_Leaderboards_Decks::leaders( 'standard', 'EU' );
 check( str_contains( $captured[0]['played_html'], '№40' ), 'The region does not choose the place' );
 $options['hs_leaderboards_players']['standard']['snowice']['deck']['id'] = 12;
@@ -520,6 +521,8 @@ check( 7 === $bacon['profile']['best'] && 1 < count( $bacon['rows'] ) && $bacon[
 $mage = array_values( array_filter( $bacon['rows'], static fn( array $deck ): bool => 'mage' === $deck['class'] ) );
 check( 1 === count( $mage ) && 7 === $mage[0]['wins'] && 4 === $mage[0]['losses'] && 7 === $mage[0]['peak'], 'A shorter record replaced the longer one of the same deck' );
 check( isset( apply_filters( 'hs_leaderboards_faces', array() )['pocketbaconlive'] ), 'A streamer is not found by the Twitch login' );
+$options['hs_streamers_index']['players']['pocketbacon_tv']['last_played'] = time();
+check( $bacon['profile']['fresh'] > 0 && 0 === HS_Streamers_Data::index()['players']['pocketbacon_tv']['fresh'], 'The second source vouches for the date although the directory knows a later game' );
 $saved_fresh = $options['hs_streamers_fresh'];
 HS_Streamers_Fresh::sync();
 check( $saved_fresh === $options['hs_streamers_fresh'], 'The same dataset is written twice' );
