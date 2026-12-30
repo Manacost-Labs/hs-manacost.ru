@@ -110,7 +110,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function profile( array $view, array $args ): string {
 		$html  = empty( $view['profile']['live'] ) ? '' : '<p data-stream-live>' . HS_Streamers_Parts::live_link( $view['profile'] ) . '</p>';
-		$html .= self::toolbar( $args, array() ) . self::sample( $view, $args );
+		$html .= self::toolbar( $args, array() ) . self::places( $view['profile'] ) . self::sample( $view, $args );
 		if ( ! $view['rows'] ) {
 			return $html . self::empty_state( $view, $args );
 		}
@@ -118,6 +118,19 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		return $html . '<div class="hs-stream-columns"><section class="hs-stream-decks" id="hs-stream-decks">' . self::feed( $view['rows'], (int) $view['total'] ) . self::pager( $view, $args )
 			. '<p class="hs-stream-note">' . esc_html( $note ) . '</p></section><aside>'
 			. HS_Streamers_Charts::render( $view['filtered'], empty( $args['class'] ) ) . self::channel( $view['profile'] ) . '</aside></div>';
+	}
+
+	/**
+	 * Current places of the streamer in the leaderboards.
+	 *
+	 * @param array<string,mixed> $player Channel.
+	 */
+	private static function places( array $player ): string {
+		$links = '';
+		foreach ( (array) apply_filters( 'hs_leaderboards_player_places', array(), $player ) as $place ) {
+			$links .= ' <a href="' . esc_url( $place['url'] ) . '">' . esc_html( $place['label'] ) . '</a>';
+		}
+		return '' === $links ? '' : '<p class="hs-stream-sample">Сейчас в таблице лидеров:' . $links . '</p>';
 	}
 
 	/**

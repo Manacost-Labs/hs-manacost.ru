@@ -197,6 +197,23 @@ trait HS_Decks_Card_Labels {
             . '</a>';
     }
 
+    /**
+     * Ссылка на страницу игрока в таблице лидеров. Адрес даёт раздел таблиц; без него и в статье ссылки нет.
+     *
+     * @param bool     $article Колода внутри статьи.
+     * @param string[] $names Имена автора колоды.
+     * @return string
+     */
+    private function render_player_link($article, array $names) {
+        foreach ($article ? array() : array_filter($names) as $name) {
+            $url = (string) apply_filters('hs_deck_player_url', '', $name);
+            if ($url !== '') {
+                return '<span class="deck-profile"><a href="' . esc_url($url) . '">Профиль игрока<span class="screen-reader-text"> ' . esc_html($name) . '</span></a></span>';
+            }
+        }
+        return '';
+    }
+
     private function render_copy_code_button($deck_code, $label = 'Скопировать код') {
         if (!is_string($deck_code) || trim($deck_code) === '') {
             return '';

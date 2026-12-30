@@ -358,7 +358,7 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 			'rank'   => (int) $rows[ $at ]['rank'],
 			'q'      => '',
 		) + $args;
-		return '<section class="lb-near">' . HS_Tool_Controls::section( 'Рядом в таблице' ) . HS_Leaderboards_Board::rows( array( 'season' => 0 ) + $args, $nearby )
+		return '<section class="lb-near">' . HS_Tool_Controls::section( 'Рядом в таблице' ) . HS_Leaderboards_Board::rows( array( 'season' => 0 ) + $args, $nearby, true )
 			. HS_Leaderboards_Board::link( $table, 'Открыть это место в таблице', 'class="lb-more"' ) . '</section>';
 	}
 

@@ -14,6 +14,10 @@ final class HS_Leaderboards_Decks {
 	public const MODES = array( 'standard', 'wild' );
 	private const KEEP = 24;
 	private const SHOW = 6;
+	/** Decks of the leaders on one page. */
+	private const LEADERS = 24;
+	/** Fields of a deck record the feed row needs. */
+	private const FIELDS = array( 'id', 'code', 'class', 'format', 'name', 'label', 'url', 'played', 'peak', 'latest', 'wins', 'losses', 'vod', 'vod_title' );
 	/** Placeholders the feed stores instead of an author. */
 	private const NOBODY = array( 'unknown', 'unk', 'none', 'noauthor' );
 
@@ -23,9 +27,17 @@ final class HS_Leaderboards_Decks {
 	 * @param string $name Any spelling.
 	 */
 	public static function key( string $name ): string {
-		$name = (string) preg_replace( '/[_ ]+(?:hs|tv|ttv|gaming|hearthstone)$/iu', '', rtrim( $name, '_ ' ) );
-		$key  = HS_Leaderboards_Board::nick( $name );
+		$key = HS_Leaderboards_Board::nick( self::plain( $name ) );
 		return mb_strlen( $key ) < 2 || in_array( $key, self::NOBODY, true ) ? '' : $key;
+	}
+
+	/**
+	 * Nickname as the player writes it, without a channel ending.
+	 *
+	 * @param string $name Any spelling.
+	 */
+	private static function plain( string $name ): string {
+		return (string) preg_replace( '/[_ ]+(?:hs|tv|ttv|gaming|hearthstone)$/iu', '', rtrim( $name, '_ ' ) );
 	}
 
 	/** Read the authors of all decks the feed shows, newest first. True when the list has changed. */
@@ -83,48 +95,122 @@ final class HS_Leaderboards_Decks {
 			$decks,
 			static fn( array $a, array $b ): int => array( $b['format'] === $mode, $b['played'] ) <=> array( $a['format'] === $mode, $a['played'] )
 		);
-		$rows = (array) apply_filters( 'hs_leaderboards_deck_rows', array(), array_slice( $decks, 0, self::SHOW ) );
-		$html = $rows ? (string) apply_filters(
-			'hs_decks_embed',
-			'',
-			array(
-				'rows' => $rows,
-				'wrap' => 'lb-feed',
-			)
-		) : '';
+		$html = self::feed( (array) apply_filters( 'hs_leaderboards_deck_rows', array(), array_slice( $decks, 0, self::SHOW ) ), 'lb-feed' );
 		if ( '' === $html ) {
 			return '';
 		}
 		$url  = (string) ( $face['url'] ?? '' );
-		$more = '' === $url ? '' : '<a class="lb-more" href="' . esc_url( $url ) . '">Все колоды и винрейт на странице стримера</a>';
+		$text = 'Все колоды и винрейт на странице стримера';
+		if ( '' === $url && count( $decks ) > self::SHOW ) {
+			$url  = add_query_arg( array( 'hs_search' => rawurlencode( self::plain( $name ) ) ), (string) apply_filters( 'hs_decks_feed_url', home_url( '/hearthstone-top-decks/' ) ) );
+			$text = 'Все колоды игрока';
+		}
+		$more = '' === $url ? '' : '<a class="lb-more" href="' . esc_url( $url ) . '">' . $text . '</a>';
 		return '<section class="lb-decks" id="lb-decks">' . HS_Tool_Controls::section( 'Колоды игрока', count( $decks ) > self::SHOW ? 'последние ' . self::SHOW : '' )
 			. hs_deck_view_switch() . $html . $more . '</section>';
 	}
 
 	/**
+	 * Rows in the shared deck feed.
+	 *
+	 * @param array<mixed> $rows Feed rows.
+	 * @param string       $wrap Classes of the container.
+	 */
+	private static function feed( array $rows, string $wrap ): string {
+		$args = array(
+			'rows' => $rows,
+			'wrap' => $wrap,
+		);
+		return $rows ? (string) apply_filters( 'hs_decks_embed', '', $args ) : '';
+	}
+
+	/**
+	 * Newest deck of a player in one mode, or nothing.
+	 *
+	 * @param int[]  $ids   Feed decks, newest first.
+	 * @param string $slug  Channel of the player, or an empty string.
+	 * @param string $mode  Mode.
+	 * @param int    $since Oldest acceptable game.
+	 * @return array<string,mixed>
+	 */
+	public static function latest( array $ids, string $slug, string $mode, int $since ): array {
+		$last = array();
+		$own  = (array) apply_filters( 'hs_leaderboards_player_decks', array(), $slug );
+		foreach ( array_merge( self::from_feed( $ids, $since ), $own ) as $deck ) {
+			if ( $mode === $deck['format'] && $deck['played'] >= max( $since, 1 + (int) ( $last['played'] ?? 0 ) ) ) {
+				$last = $deck;
+			}
+		}
+		return array_intersect_key( $last, array_flip( self::FIELDS ) );
+	}
+
+	/**
+	 * Latest decks of the players who stand highest, each with its player.
+	 *
+	 * @param string $mode   Mode.
+	 * @param string $region Region, or an empty string for all of them.
+	 */
+	public static function leaders( string $mode, string $region ): string {
+		$players = array();
+		$decks   = array();
+		foreach ( HS_Leaderboards_Places::leaders( $mode, $region ) as $player ) {
+			$deck = $player['deck'];
+			if ( count( $decks ) < self::LEADERS && ( empty( $deck['id'] ) || self::shown( (int) $deck['id'] ) ) ) {
+				$players[] = $player;
+				// The place of the player stands on the card, not the one of the day when the deck was played.
+				$decks[] = array(
+					'peak'   => 0,
+					'latest' => null,
+				) + $deck;
+			}
+		}
+		$rows = array_values( (array) apply_filters( 'hs_leaderboards_deck_rows', array(), $decks ) );
+		foreach ( $rows as $index => $row ) {
+			$player                        = $players[ $index ];
+			$rows[ $index ]['played_html'] = '<a class="lb-who" href="' . esc_url( HS_Leaderboards_Places::url( $mode, $player['region'], $player['name'] ) ) . '"><b>№' . $player['rank'] . '</b> '
+				. esc_html( $player['name'] ) . '</a><span class="lb-where">' . esc_html( HS_Leaderboards_Data::REGIONS[ $player['region'] ] ) . ' · ' . $row['played_html'] . '</span>';
+		}
+		$html = self::feed( $rows, 'lb-feed lb-leaders' );
+		return '' === $html ? '<p role="status">Свежих колод игроков из этой таблицы пока нет.</p>'
+			: HS_Tool_Controls::section( 'Колоды лидеров', 'последняя колода игрока за 30 дней' ) . hs_deck_view_switch() . $html;
+	}
+
+	/**
+	 * Whether the feed shows a deck: it may have left since the last import.
+	 *
+	 * @param int $id Deck.
+	 */
+	private static function shown( int $id ): bool {
+		$post = get_post( $id );
+		return $post && 'publish' === $post->post_status && '' === $post->post_password
+			&& '1' !== get_post_meta( $id, '_hide_from_feed', true ) && '1' !== get_post_meta( $id, '_hs_deck_archived', true );
+	}
+
+	/**
 	 * Feed posts as deck records of the streamers' section.
 	 *
-	 * @param int[] $ids Published decks, newest first.
+	 * @param int[] $ids   Published decks, newest first.
+	 * @param int   $since Skip the older ones.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function from_feed( array $ids ): array {
+	private static function from_feed( array $ids, int $since = 0 ): array {
 		$decks = array();
 		if ( $ids ) {
 			_prime_post_caches( $ids );
 		}
 		foreach ( $ids as $id ) {
-			// A deck may have left the feed since the last import.
-			if ( '1' === get_post_meta( $id, '_hide_from_feed', true ) || '1' === get_post_meta( $id, '_hs_deck_archived', true ) ) {
+			$post = get_post( $id );
+			if ( ! $post || ! self::shown( $id ) || (int) get_post_time( 'U', true, $post ) < $since ) {
 				continue;
 			}
-			$post = get_post( $id );
 			$code = trim( (string) get_post_meta( $id, '_deck_code', true ) );
 			$data = HS_Archetypes_Data::decode( $code );
 			$hero = self::hero( $id );
-			if ( ! $post || 'publish' !== $post->post_status || '' !== $post->post_password || ! $data || '' === $hero ) {
+			if ( ! $data || '' === $hero ) {
 				continue;
 			}
 			$decks[] = array(
+				'id'     => $id,
 				'code'   => $code,
 				'class'  => $hero,
 				'format' => 1 === $data['format'] ? 'wild' : 'standard',

@@ -46,6 +46,8 @@ final class HS_Leaderboards_Data {
 			'rank'   => $rank,
 			'q'      => $q,
 			'player' => self::name( $input['player'] ?? '', 64 ),
+			// Decks of the leaders instead of the table: constructed modes only.
+			'view'   => 'decks' === ( $input['view'] ?? '' ) && '' === $q && in_array( $mode, array( '', 'standard', 'wild' ), true ) ? 'decks' : '',
 		);
 	}
 
@@ -131,7 +133,7 @@ final class HS_Leaderboards_Data {
 		$total = $data['total'] ?? null;
 		$time  = $data['snapshot']['captured_at'] ?? null;
 		$rows  = $data['rows'] ?? null;
-		if ( ! is_int( $total ) || $total < 0 || ! is_string( $time ) || ! strtotime( $time ) || ! is_array( $rows ) || count( $rows ) !== min( self::SIZE, max( 0, $total - (int) $query['offset'] ) ) ) {
+		if ( ! is_int( $total ) || $total < 0 || ! is_string( $time ) || ! strtotime( $time ) || ! is_array( $rows ) || count( $rows ) !== min( (int) $query['limit'], max( 0, $total - (int) $query['offset'] ) ) ) {
 			return false;
 		}
 		foreach ( $rows as $row ) {

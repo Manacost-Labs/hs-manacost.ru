@@ -153,6 +153,8 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 		if ( '' !== ( $deck['label'] ?? '' ) ) {
 			return $deck['label'];
 		}
+		// «Warrior» instead of an archetype is only the class.
+		$name = HS_Archetypes_Data::normalize_class( $name ) === $deck['class'] ? '' : $name;
 		return '' !== $name ? (string) apply_filters( 'hs_archetypes_russian_name', $name, $name ) : HS_Archetypes_Data::CLASSES[ $deck['class'] ];
 	}
 }

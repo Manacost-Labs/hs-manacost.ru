@@ -44,7 +44,7 @@ try {
         const [title, months, drawing] = boxes;
         assert(months.bottom <= drawing.top && (width < 1020 ? months.top >= title.bottom : months.left > title.right), 'Months cover the chart or the heading at ' + width);
     }
-    assert.equal(await main.locator('.lb-player button, .hs-bar button.lb-remember').evaluateAll(items => items.filter(item => item.offsetHeight < 44).length), 0, 'Small touch targets');
+    assert.equal(await main.locator('.lb-player button:not(.lb-decks *), .hs-bar button.lb-remember').evaluateAll(items => items.filter(item => item.offsetHeight < 44).length), 0, 'Small touch targets, the shared deck feed aside');
     await main.getByRole('button', {name:'Запомнить ник'}).click();
     const nick = main.getByRole('searchbox');
     await nick.focus();
@@ -83,6 +83,31 @@ try {
     await page.goto(base + '/leaderboards/');
     await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
     assert.equal(await page.evaluate(() => new Promise(done => setTimeout(() => done(scrollY), 200))), 0, 'The overview opens at the top');
+    // The table, the decks of the leaders, the player and the deck lead to each other.
+    const deckLink = name => main.getByRole('link', {name});
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto(base + '/leaderboards/?region=EU');
+    await deckLink(/^Колода Альфы\s*, последняя колода игрока Alpha$/).click();
+    await page.waitForURL(url => url.searchParams.get('player') === 'Alpha' && url.hash === '#lb-decks');
+    await main.getByRole('heading', {name:'Колоды игрока'}).waitFor();
+    await page.goto(base + '/leaderboards/');
+    await deckLink(/^Колоды\s+игрока Alpha$/).waitFor();
+    await main.getByRole('link', {name:'Колоды лидеров', exact:true}).click();
+    await page.waitForURL(base + '/leaderboards/?view=decks');
+    for (const width of [320,390,767,768,1018,1019,1140,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Decks of the leaders overflow at ' + width);
+    }
+    assert.equal(await main.getByRole('link', {name:'Колоды лидеров', exact:true}).getAttribute('aria-current'), 'page');
+    await main.getByRole('link', {name:'Азия', exact:true}).click();
+    await main.getByText('Свежих колод игроков из этой таблицы пока нет.').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'decks', 'A region keeps the decks open');
+    await page.goto(base + '/leaderboards/?view=decks');
+    await main.getByRole('link', {name:/^№1\s+Alpha$/}).filter({visible:true}).first().click();
+    await page.getByRole('heading', {name:'Alpha', level:1, exact:true}).waitFor();
+    await page.locator('#lb-decks a[href*="/alpha-ladder-deck/"]').filter({visible:true}).first().click();
+    await page.locator('.deck-profile a').click();
+    await page.waitForURL(url => url.pathname === '/leaderboards/' && url.searchParams.get('player') === 'Alpha');
 } finally {
     await browser.close();
 }

@@ -11,6 +11,7 @@ require_once __DIR__ . '/../hs-archetypes/render-parts.php';
 require_once __DIR__ . '/../hs-card-library/render.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 require_once __DIR__ . '/decks.php';
+require_once __DIR__ . '/places.php';
 
 /** The same row stands in the overview and in the full table. */
 final class HS_Leaderboards_Board {
@@ -59,10 +60,13 @@ final class HS_Leaderboards_Board {
 		$region = $overview ? array() : array( 'region' => $args['region'] );
 		$mode   = array( 'mode' => $args['mode'] );
 		$modes  = array();
+		$tabs   = in_array( $args['mode'], HS_Leaderboards_Decks::MODES, true ) ? self::tabs( $mode + $region, (string) $args['view'] ) : '';
 		foreach ( HS_Leaderboards_Data::MODES as $key => $label ) {
-			$modes[ $key ] = array( $label, self::url( array( 'mode' => $key ) + $region + $keep ) );
+			$view          = in_array( $key, HS_Leaderboards_Decks::MODES, true ) ? array( 'view' => $args['view'] ) : array();
+			$modes[ $key ] = array( $label, self::url( array( 'mode' => $key ) + $view + $region + $keep ) );
 		}
-		$regions = array( '' => array( 'Все регионы', self::url( $mode ) ) );
+		$mode['view'] = $args['view'];
+		$regions      = array( '' => array( 'Все регионы', self::url( $mode ) ) );
 		foreach ( HS_Leaderboards_Data::REGIONS as $key => $label ) {
 			$regions[ $key ] = array( $label, self::url( $mode + array( 'region' => $key ) + $keep ) );
 		}
@@ -74,15 +78,32 @@ final class HS_Leaderboards_Board {
 					'region' => (string) $args['region'],
 				)
 			) . '<label><span>Ник игрока</span><input type="search" maxlength="32" name="q" placeholder="Найти игрока" autocomplete="off" enterkeyhint="search" value="' . esc_attr( (string) $args['q'] ) . '"></label>';
-			if ( ! $overview ) {
+			if ( ! $overview && '' === $args['view'] ) {
 				$fields .= self::table_fields( $args, $seasons );
 			}
 		}
 		return HS_Tool_Controls::bar(
-			HS_Tool_Controls::filter( 'mode', 'Режим', $modes, (string) $args['mode'] ) . HS_Tool_Controls::filter( 'region', 'Регион', $regions, $overview ? '' : (string) $args['region'] ),
+			$tabs . HS_Tool_Controls::filter( 'mode', 'Режим', $modes, (string) $args['mode'] ) . HS_Tool_Controls::filter( 'region', 'Регион', $regions, $overview ? '' : (string) $args['region'] ),
 			HS_Leaderboards_Page::PATH,
 			$fields
 		);
+	}
+
+	/**
+	 * Table or decks. The decks load the assets of the feed, so this is a normal visit and not a soft swap.
+	 *
+	 * @param array<string,int|string> $board Mode, and the region unless all are shown.
+	 * @param string                   $view  Current view.
+	 */
+	private static function tabs( array $board, string $view ): string {
+		$items = '';
+		foreach ( array(
+			''      => 'Места',
+			'decks' => 'Колоды лидеров',
+		) as $key => $label ) {
+			$items .= '<li><a href="' . esc_url( self::url( array( 'view' => $key ) + $board ) ) . '"' . ( $key === $view ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a></li>';
+		}
+		return '<nav aria-label="Раздел"><ul>' . $items . '</ul></nav>';
 	}
 
 	/**
@@ -132,7 +153,7 @@ final class HS_Leaderboards_Board {
 				'region' => $region,
 			);
 			$html  .= '<section class="lb-board">' . HS_Tool_Controls::section( $label, self::players( (int) $view['total'] ) )
-				. self::rows( $target + HS_Leaderboards_Data::selection( array() ), array( 'rows' => array_slice( $view['rows'], 0, self::OVERVIEW ) ) + $view )
+				. self::rows( $target + HS_Leaderboards_Data::selection( array() ), array( 'rows' => array_slice( $view['rows'], 0, self::OVERVIEW ) ) + $view, true )
 				. self::link( $target, 'Вся таблица', 'class="lb-more" aria-label="' . esc_attr( 'Вся таблица: ' . $label ) . '"' ) . '</section>';
 		}
 		return '' === $html ? '<p role="status">Для этого режима пока нет данных.</p>' : '<div class="lb-boards">' . $html . '</div>';
@@ -143,8 +164,9 @@ final class HS_Leaderboards_Board {
 	 *
 	 * @param array<string,int|string> $args Selection the player links keep.
 	 * @param array<string,mixed>      $view Validated table.
+	 * @param bool                     $narrow Whether the names of the decks have no room.
 	 */
-	public static function rows( array $args, array $view ): string {
+	public static function rows( array $args, array $view, bool $narrow = false ): string {
 		$rated    = ! empty( $view['board']['rated'] );
 		$final    = ! empty( $view['board']['final'] );
 		$has_days = ! isset( $view['days'] ) || ! is_array( $view['days'] ) || count( $view['days'] ) >= 2;
@@ -158,12 +180,26 @@ final class HS_Leaderboards_Board {
 			$face   = self::streamer( $faces, (string) $row['name'], $rank );
 			$known  = $ladder && ( ! empty( $face['url'] ) || isset( $decks[ HS_Leaderboards_Decks::key( (string) $row['name'] ) ] ) );
 			$html  .= '<li' . ( $rank <= 3 ? ' class="lb-top lb-top--' . $rank . '"' : '' ) . ( $active ? ' aria-current="true"' : '' ) . '><b>' . $rank . '</b>'
-				. ( $face ? HS_Card_Image::avatar( (string) $face['avatar'], (string) $row['name'], 28 ) : '' ) . self::link( array( 'player' => $row['name'] ) + $args, $row['name'] )
-				. ( $known ? '<small class="lb-known">Колоды</small>' : '' )
+				. ( ! empty( $face['avatar'] ) ? HS_Card_Image::avatar( (string) $face['avatar'], (string) $row['name'], 28 ) : '' ) . self::link( array( 'player' => $row['name'] ) + $args, $row['name'] )
+				. ( $known ? self::deck( array( 'player' => $row['name'] ) + $args, $narrow ) : '' )
 				. ( $rated ? '<span class="lb-rating">' . esc_html( self::rating( $row['rating'] ?? null ) ) . '</span>' : '' )
 				. ( $final ? '' : self::delta( $row, $has_days ) ) . '</li>';
 		}
 		return '<ol class="lb-list">' . $html . '</ol>';
+	}
+
+	/**
+	 * Latest deck of a player as a link to all of them.
+	 *
+	 * @param array<string,int|string> $args   Selection with the player.
+	 * @param bool                     $narrow Whether the name of the deck has no room.
+	 */
+	private static function deck( array $args, bool $narrow ): string {
+		$deck  = HS_Leaderboards_Places::deck( (string) $args['mode'], (string) $args['player'] );
+		$label = $deck && ! $narrow ? (string) $deck['label'] : 'Колоды';
+		$crest = $deck ? '<img src="' . esc_url( HS_Archetypes_Render_Parts::crest_url( (string) $deck['class'] ) ) . '" width="22" height="22" alt="" loading="lazy" decoding="async">' : '';
+		return '<a class="lb-deck" href="' . esc_url( self::url( $args ) ) . '#lb-decks" title="' . esc_attr( $deck ? 'Последняя колода: ' . $deck['label'] : 'Колоды игрока' ) . '">'
+			. $crest . '<span>' . esc_html( $label ) . '</span><span class="screen-reader-text">' . ( 'Колоды' === $label ? ' игрока ' : ', последняя колода игрока ' ) . esc_html( (string) $args['player'] ) . '</span></a>';
 	}
 
 	/**
@@ -184,8 +220,8 @@ final class HS_Leaderboards_Board {
 	 * @return array<string,mixed> Picture, best place, slug and page of the streamer, or nothing.
 	 */
 	public static function streamer( array $faces, string $name, int $rank ): array {
-		$face = $faces[ self::nick( $name ) ] ?? null;
-		return is_array( $face ) && ! empty( $face['avatar'] ) && ! empty( $face['best'] ) && ( ! $rank || $face['best'] <= $rank ) ? $face : array();
+		$face = $faces[ HS_Leaderboards_Decks::key( $name ) ] ?? null;
+		return is_array( $face ) && ! empty( $face['best'] ) && ( ! $rank || $face['best'] <= $rank ) ? $face : array();
 	}
 
 	/**

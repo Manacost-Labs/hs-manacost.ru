@@ -1,6 +1,45 @@
 <?php
+/** Decks of the last three days: a known channel, a new one, a brawl and a broken row. */
+function streamers_fresh_response(): array {
+	$row = static fn( string $login, string $name, array $more = array() ): array => $more + array(
+		'format'             => 'standard',
+		'deck_code'          => 'AAECAf0EAA8BAgMEBQYHCAkKCwwNDg8A',
+		'archetype'          => 'Spell Mage',
+		'player_class'       => 'MAGE',
+		'streamer'           => $name,
+		'streamer_login'     => $login,
+		'streamer_language'  => 'ru',
+		'wins'               => 3,
+		'losses'             => 1,
+		'peak_legend_rank'   => 7,
+		'latest_legend_rank' => 9,
+		'worst_legend_rank'  => 12,
+		'first_played_at'    => gmdate( 'c', time() - 3600 ),
+		'last_played_at'     => gmdate( 'c', time() - 60 ),
+		'vod_url'            => 'https://www.twitch.tv/videos/77?t=1h2m3s',
+	);
+	return array(
+		'fetched_at'  => gmdate( 'c' ),
+		'publication' => array( 'stale' => false ),
+		'data'        => array(
+			'structured' => array(
+				'rows' => array(
+					$row( 'pocketbacon_live', 'PocketBacon' ),
+					$row( 'fresh_face', 'Fresh Face' ),
+					$row( 'fresh_face', 'Fresh Face', array( 'format' => 'brawl' ) ),
+					$row( 'bad login', 'Broken' ),
+					'broken',
+				),
+			),
+		),
+	);
+}
+
 /** Synthetic responses for the offline test and disposable WordPress. */
 function streamers_response( string $path ): array {
+	if ( '/datasets/hsreplay_streamer_decks' === $path ) {
+		return streamers_fresh_response();
+	}
 	$now       = time();
 	$day       = 86400;
 	$dk_code   = 'AAECAfHhBAqWggfDgweCmAfSrgeosQeb1AeE6Ael+ge3gAiLhggKh/YE/fwGgf0GupUHmLAH0MUHi/oH2/oH+/sHvYwIAAA=';

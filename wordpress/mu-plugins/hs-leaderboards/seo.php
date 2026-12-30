@@ -29,7 +29,8 @@ final class HS_Leaderboards_Seo {
 		if ( ! HS_Leaderboards_Page::current() ) {
 			return;
 		}
-		$title = '' === HS_Leaderboards_Page::$player ? self::TITLE_TAG : HS_Leaderboards_Page::$player . ': место в таблице лидеров и колоды | Манакост';
+		$table = HS_Leaderboards_Page::$decks ? 'Колоды игроков из таблицы лидеров Hearthstone | Манакост' : self::TITLE_TAG;
+		$title = '' === HS_Leaderboards_Page::$player ? $table : HS_Leaderboards_Page::$player . ': место в таблице лидеров и колоды | Манакост';
 		add_filter( 'pre_get_document_title', static fn() => esc_html( $title ), 1000 );
 		add_filter( 'indexpilot_title', static fn() => $title, 20 );
 		add_filter( 'indexpilot_description', static fn() => self::DESCRIPTION, 20 );

@@ -243,7 +243,7 @@ final class HS_Streamers_Sync {
 	 * @param int                       $turn  Which portion of the older codes to ask about.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function name_by_code( array $decks, array $old, int $turn ): array {
+	public static function name_by_code( array $decks, array $old, int $turn ): array {
 		$codes    = array_values( array_unique( array_column( $decks, 'code' ) ) );
 		$portions = array_chunk( array_slice( $codes, self::NEWEST_CODES ), self::OLDER_CODES );
 		$asked    = array_merge( array_slice( $codes, 0, self::NEWEST_CODES ), $portions ? $portions[ $turn % count( $portions ) ] : array() );
@@ -375,10 +375,11 @@ final class HS_Streamers_Sync {
 		}
 		set_transient( 'hs_streamers_lock', 1, 300 );
 		try {
-			$old           = HS_Streamers_Data::index();
+			$old           = HS_Streamers_Data::stored();
 			$index         = self::directory( (int) ( $old['fetched'] ?? 0 ) );
 			$changed       = $index && update_option( 'hs_streamers_index', $index, false );
 			$live          = self::broadcasts();
+			$fresh         = HS_Streamers_Fresh::sync();
 			$active_map    = $index ? $index['players'] : ( $old['players'] ?? array() );
 			$index_fetched = (int) ( $index ? $index['fetched'] : ( $old['fetched'] ?? 0 ) );
 			$cursor        = (int) get_option( 'hs_streamers_cursor', 0 );
@@ -394,8 +395,10 @@ final class HS_Streamers_Sync {
 					update_option( 'hs_streamers_cursor', ( $cursor + $batch_result['advance'] ) % count( $active_map ), false );
 				}
 			}
-			if ( $changed || $live || $updated ) {
-				HS_Streamers_Page::purge( $changed || $live ? array_unique( array_merge( array_keys( $old['players'] ?? array() ), array_keys( $active_map ) ) ) : $updated );
+			if ( $changed || $live || $updated || $fresh ) {
+				$logins = HS_Streamers_Data::logins_map( $active_map );
+				$fresh  = array_map( static fn( string $login ): string => $logins[ $login ] ?? $login, $fresh );
+				HS_Streamers_Page::purge( array_unique( array_merge( $changed || $live ? array_keys( ( $old['players'] ?? array() ) + $active_map ) : $updated, $fresh ) ) );
 			}
 			do_action(
 				'hs_streamers_sync_result',
@@ -403,6 +406,7 @@ final class HS_Streamers_Sync {
 					'catalogue'    => (bool) $index,
 					'live_updated' => $live,
 					'histories'    => count( $updated ),
+					'fresh'        => count( $fresh ),
 				)
 			);
 		} finally {
