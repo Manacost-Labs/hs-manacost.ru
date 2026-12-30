@@ -447,13 +447,13 @@ class DayTest(unittest.TestCase):
 
     def test_ranking_wave_requires_many_distinct_filters_and_passive_visits(self):
         agent = CHROME.format(161).replace("Windows NT 10.0; Win64; x64", "X11; Linux x86_64")
-        path = "/leaderboards/"
 
-        def judge(count, shared=False, missing=False, ambiguous=False):
+        def judge(count, shared=False, missing=False, ambiguous=False, path="/leaderboards/"):
             rows, posts = [], []
             for i in range(count + 4):
                 at = 10 * i
-                query = f"season=1&region=eu&rank={1 if shared else i}"
+                filters = "season=1&region=eu" if path == "/leaderboards/" else "class=mage&sort=a"
+                query = f"{filters}&rank={1 if shared else i}&utm_content={i}"
                 if i % 2:
                     query = "&".join(reversed(query.split("&")))
                 events = ["pageview", "engagement"]
@@ -473,6 +473,9 @@ class DayTest(unittest.TestCase):
             return {int(k) for k, v in people.items() if v["class"] == classify.AUTOMATED}
 
         self.assertEqual(judge(30), set(range(30)))
+        for path in ("/meta/", "/meta/wild/"):
+            self.assertEqual(judge(30, path=path), set(range(30)))
+            self.assertEqual(judge(40, path=path, shared=True), set())
         self.assertEqual(judge(29), set())
         self.assertEqual(judge(40, shared=True), set())
         self.assertEqual(judge(40, missing=True), set())

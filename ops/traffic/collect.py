@@ -298,7 +298,8 @@ class Clients:
                 filters = rank_filters(path, query)
                 # Several different addresses in the same second cannot be assigned safely.
                 self.rank_posts[key] = filters if self.rank_posts.get(key, filters) == filters else None
-            count = filter_count(query)
+            # Ranking filters must never trigger the less restrictive library wave.
+            count = 0 if path in RANK_KEYS else filter_count(query)
             if count:
                 self.queries[client, path].append((at, count, query))
 
