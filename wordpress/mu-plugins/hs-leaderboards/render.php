@@ -9,11 +9,10 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/../hs-archetypes/render-parts.php';
 require_once __DIR__ . '/board.php';
+require_once __DIR__ . '/player.php';
 
-/** One table with its pager, search results and the history of a player. */
+/** One table with its pager and search results. */
 final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
-	private const PROFILE_VISIBLE = 8;
-
 	/**
 	 * Compose the section in the shared theme.
 	 *
@@ -21,6 +20,11 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed>      $view Cached first page.
 	 */
 	public static function page( array $args, array $view ): string {
+		$endpoint = admin_url( 'admin-ajax.php', 'relative' ) . '?action=hs_leaderboards&' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
+		if ( '' !== $args['player'] ) {
+			// Not a soft region: every link of this long page opens its table from the top.
+			return '<div class="lb-page">' . HS_Leaderboards_Player::page( $args, $endpoint ) . '</div>';
+		}
 		$head     = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
 		$overview = HS_Leaderboards_Page::$overview;
 		$entry    = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
@@ -32,12 +36,11 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			$html .= '<p role="status">Для этого режима и региона пока нет данных.</p>';
 		} elseif ( $args['season'] && ! in_array( $args['season'], $seasons, true ) ) {
 			$html .= '<p>Сезон пока недоступен. ' . HS_Leaderboards_Board::link( array_intersect_key( $args, array_flip( array( 'mode', 'region' ) ) ), 'Последний сезон' ) . '</p>';
-		} elseif ( $view && '' === $args['player'] ) {
+		} elseif ( $view ) {
 			$html .= self::table( $args, $view, self::summary( $args, $entry ) );
 		} else {
-			$endpoint = admin_url( 'admin-ajax.php', 'relative' ) . '?action=hs_leaderboards&' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
-			$html    .= '<div data-ladder="' . esc_url( $endpoint ) . '"><p role="status"></p><div>'
-				. ( $view ? self::table( $args, $view ) : '<noscript>Для загрузки этой выборки включите JavaScript.</noscript>' ) . '</div></div>';
+			$html .= '<div data-ladder="' . esc_url( $endpoint ) . '"><p role="status"></p><div>'
+				. '<noscript>Для загрузки этой выборки включите JavaScript.</noscript></div></div>';
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main class="hs-tools" id="hs-leaderboards">' . $html . '</main></div></div></div></div>';
@@ -242,156 +245,5 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			}
 		}
 		return $fallback;
-	}
-
-	/**
-	 * Group player results by season, prioritizing the currently selected mode and season.
-	 *
-	 * @param array<string,int|string> $args    Selection.
-	 * @param array<mixed>             $profile Career from the public API.
-	 */
-	public static function profile( array $args, array $profile ): string {
-		$back_label = '' !== $args['q'] ? 'К результатам' : 'К таблице';
-		$close      = HS_Leaderboards_Board::link( array( 'player' => '' ) + $args, $back_label, 'class="lb-profile__back"' );
-		$heading    = esc_html( (string) $args['player'] . ' · ' . (string) $args['region'] );
-		if ( empty( $profile['seasons'] ) || ! is_array( $profile['seasons'] ) ) {
-			return '<section class="lb-profile"><div class="lb-profile__head"><h2>' . $heading . '</h2><div class="lb-profile__actions">'
-				. $close . '</div></div><p>История игрока в этом регионе недоступна.</p></section>';
-		}
-		$html = '<section class="lb-profile"><div class="lb-profile__head"><h2>' . $heading . '</h2><div class="lb-profile__actions">'
-			. $close . ' <button type="button" data-remember="' . esc_attr( (string) $args['player'] ) . '">Запомнить ник</button></div></div>';
-		if ( ! empty( $profile['shared_name'] ) ) {
-			$html .= '<p class="lb-profile__note">Этот ник используют несколько игроков.</p>';
-		}
-		$items = self::sort_seasons( $profile['seasons'], (string) $args['mode'], (int) $args['season'] );
-		$shown = array_slice( $items, 0, self::PROFILE_VISIBLE );
-		$rest  = array_slice( $items, self::PROFILE_VISIBLE, 100 - self::PROFILE_VISIBLE );
-		foreach ( $shown as $item ) {
-			$html .= self::season_details( $args, $item );
-		}
-		if ( $rest ) {
-			$html .= '<details class="lb-profile__more"><summary>Другие сезоны (' . count( $rest ) . ')</summary>';
-			foreach ( $rest as $item ) {
-				$html .= self::season_details( $args, $item );
-			}
-			$html .= '</details>';
-		}
-		return $html . '</section>';
-	}
-
-	/**
-	 * Order player seasons so the viewed mode and season appear first, newest to oldest.
-	 *
-	 * @param array<mixed> $seasons        Raw season records.
-	 * @param string       $active_mode    Viewed mode.
-	 * @param int          $active_season  Viewed season ID (0 for latest).
-	 * @return array<int,array<string,mixed>>
-	 */
-	private static function sort_seasons( array $seasons, string $active_mode, int $active_season ): array {
-		$mode_order = array_flip( array_keys( HS_Leaderboards_Data::MODES ) );
-		$valid      = array();
-		foreach ( $seasons as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-			$mode = $item['mode'] ?? null;
-			if ( is_string( $mode ) && isset( HS_Leaderboards_Data::MODES[ $mode ] ) && is_int( $item['last_rank'] ?? null ) && is_int( $item['season_id'] ?? null ) ) {
-				$valid[] = $item;
-			}
-		}
-		usort(
-			$valid,
-			static function ( array $a, array $b ) use ( $active_mode, $active_season, $mode_order ): int {
-				$a_exact = $active_season > 0 && $a['mode'] === $active_mode && $a['season_id'] === $active_season ? 0 : 1;
-				$b_exact = $active_season > 0 && $b['mode'] === $active_mode && $b['season_id'] === $active_season ? 0 : 1;
-				if ( $a_exact !== $b_exact ) {
-					return $a_exact <=> $b_exact;
-				}
-				$a_mode = $a['mode'] === $active_mode ? -1 : ( $mode_order[ $a['mode'] ] ?? 99 );
-				$b_mode = $b['mode'] === $active_mode ? -1 : ( $mode_order[ $b['mode'] ] ?? 99 );
-				if ( $a_mode !== $b_mode ) {
-					return $a_mode <=> $b_mode;
-				}
-				return $b['season_id'] <=> $a['season_id'];
-			}
-		);
-		return $valid;
-	}
-
-	/**
-	 * Render one collapsible season block inside a player profile.
-	 *
-	 * @param array<string,int|string> $args Selection.
-	 * @param array<string,mixed>      $item Season entry.
-	 */
-	private static function season_details( array $args, array $item ): string {
-		$mode  = (string) $item['mode'];
-		$sid   = (int) $item['season_id'];
-		$rank  = (int) $item['last_rank'];
-		$label = HS_Leaderboards_Data::MODES[ $mode ] . ' · ' . HS_Leaderboards_Board::season( $mode, $sid ) . ' · место ' . $rank;
-		$html  = '<details><summary>' . esc_html( $label ) . '</summary>';
-		$can   = $rank > 0 && $rank <= 50000
-			&& ( $item['in_latest_snapshot'] ?? true )
-			&& HS_Leaderboards_Data::has_season( $mode, (string) $args['region'], $sid );
-		if ( $can ) {
-			$link  = array(
-				'mode'   => $mode,
-				'region' => $args['region'],
-				'season' => $sid,
-				'rank'   => $rank,
-			);
-			$html .= '<p class="lb-profile__jump">' . HS_Leaderboards_Board::link( $link, 'К месту в таблице' ) . '</p>';
-		}
-		$meta = array();
-		if ( is_int( $item['best_rank'] ?? null ) && $item['best_rank'] > 0 ) {
-			$meta[] = 'Лучшее место за сезон — №' . (int) $item['best_rank'];
-		}
-		if ( is_numeric( $item['peak_rating'] ?? null ) ) {
-			$meta[] = 'Пик рейтинга — ' . $item['peak_rating'];
-		}
-		if ( $meta ) {
-			$html .= '<p>' . esc_html( implode( ' · ', $meta ) ) . '</p>';
-		}
-		return $html . self::history( $item ) . '</details>';
-	}
-
-	/**
-	 * Display daily rank and rating values.
-	 *
-	 * @param array<string,mixed> $item Daily positions.
-	 */
-	private static function history( array $item ): string {
-		$ranks  = array();
-		$series = $item['series'] ?? null;
-		$html   = '';
-		foreach ( is_array( $series ) ? array_slice( $series, -180 ) : array() as $day ) {
-			if ( is_string( $day['day'] ?? null ) && is_int( $day['rank'] ?? null ) ) {
-				$ranks[] = $day['rank'];
-				$html   .= '<li>' . esc_html( $day['day'] ) . ' · №' . (int) $day['rank']
-					. ( is_numeric( $day['rating'] ?? null ) ? ' · ' . esc_html( (string) $day['rating'] ) : '' ) . '</li>';
-			}
-		}
-		return $html ? self::chart( $ranks ) . '<ul>' . $html . '</ul>' : '';
-	}
-
-	/**
-	 * Better positions are higher. The ordered values remain available below.
-	 *
-	 * @param int[] $ranks Published ranks in timeline order.
-	 */
-	private static function chart( array $ranks ): string {
-		$last = count( $ranks ) - 1;
-		if ( empty( $ranks ) || $last < 1 ) {
-			return '';
-		}
-		$best   = min( $ranks );
-		$range  = max( 1, max( $ranks ) - $best );
-		$points = array();
-		foreach ( $ranks as $index => $rank ) {
-			$points[] = round( 300 * $index / $last ) . ',' . ( 4 + round( 72 * ( $rank - $best ) / $range ) );
-		}
-		return '<p>За показанный период · №' . (int) $ranks[0] . ' → №' . (int) $ranks[ $last ] . '</p>'
-			. '<svg role="img" aria-label="Динамика места" viewBox="0 0 300 80" width="300" height="80">'
-			. '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' . esc_attr( implode( ' ', $points ) ) . '"/></svg>';
 	}
 }

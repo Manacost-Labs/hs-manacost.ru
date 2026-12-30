@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Leaderboards
  * Description: Таблицы лидеров Hearthstone.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Text Domain: hs-leaderboards
  *
  * @package HSManacost

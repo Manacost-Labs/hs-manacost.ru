@@ -22,20 +22,37 @@ try {
         assert(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Overflow at ' + width);
     }
     await main.getByRole('link', {name:'Alpha', exact:true}).press('Enter');
-    await main.getByRole('heading', {name:'Alpha · EU'}).waitFor();
-    await main.getByText('Стандарт · Декабрь 2026 · место 1').click();
-    await main.getByText('2026-12-27 · №1').waitFor();
-    await main.getByRole('img', {name:'Динамика места'}).waitFor();
+    await page.getByRole('heading', {name:'Alpha', level:1, exact:true}).waitFor();
+    // Charts are open at once, the main numbers stand in the masthead.
+    const chart = main.locator('.lb-daily');
+    await chart.getByRole('img', {name:/^Декабрь 2026: с №5 до №1/}).waitFor();
+    await page.locator('div[data-lb-facts]').getByText('№1').first().waitFor();
+    const plot = chart.locator('[data-lb-panel]:not([hidden]) .lb-plot__box');
+    await plot.hover({position:{x:3, y:100}});
+    assert.match(await plot.locator('.lb-plot__tip').innerText(), /^26 .+ · №5$/, 'The nearest day answers the pointer');
+    await chart.getByRole('button', {name:'Ноябрь 2026'}).click();
+    await chart.getByRole('img', {name:/^Ноябрь 2026: с №9 до №4/}).waitFor();
+    assert(!await chart.getByRole('img', {name:/^Декабрь 2026/}).isVisible(), 'One season at a time');
+    await main.locator('.lb-near').getByRole('link', {name:'Bravo'}).waitFor();
+    for (const width of [320,390,767,768,1018,1019,1140,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Player page overflows at ' + width);
+        const size = await plot.boundingBox();
+        assert(size.width > 220 && size.height >= 200, 'The chart is too small at ' + width);
+    }
+    assert.equal(await main.locator('.lb-player button, .hs-bar button.lb-remember').evaluateAll(items => items.filter(item => item.offsetHeight < 44).length), 0, 'Small touch targets');
     await main.getByRole('button', {name:'Запомнить ник'}).click();
     const nick = main.getByRole('searchbox');
     await nick.focus();
     await nick.fill('');
-    await main.getByRole('combobox').focus();
+    await main.getByRole('link', {name:'К таблице', exact:true}).focus();
     await nick.focus();
     assert.equal(await nick.inputValue(), '', 'Cleared nickname should not reappear on focus');
     await main.getByRole('button', {name:'Забыть ник'}).click();
+    await page.evaluate(() => scrollTo(0, 400));
     await main.getByRole('link', {name:'К таблице', exact:true}).click();
     await page.waitForURL(url => !url.searchParams.has('player'));
+    assert.equal(await page.evaluate(() => scrollY), 0, 'The table opens from the top');
     await main.getByRole('combobox', {name:'Сезон'}).selectOption('157');
     await main.getByRole('link', {name:'EarlyBird'}).waitFor();
     assert.equal(new URL(page.url()).search, '?region=EU&season=157', 'Form submit omits empty and default params');
@@ -57,7 +74,7 @@ try {
         await main.getByRole(field).press('Enter');
         await page.waitForURL(url => url.searchParams.get(param) === value);
     }
-    // Long regional boards must not scroll the page down on load; a player profile still comes into view.
+    // Long regional boards must not scroll the page down on load.
     await page.setViewportSize({width:1440,height:300});
     await page.goto(base + '/leaderboards/');
     await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();

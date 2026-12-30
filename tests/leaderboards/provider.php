@@ -1,7 +1,10 @@
 <?php
 return [
     '/v1/leaderboards/player' => ['player'=>['name'=>'Alpha','region'=>'EU'], 'seasons'=>[
-        ['mode'=>'standard','season_id'=>158,'last_rank'=>1,'best_rank'=>1,'series'=>[['day'=>'2026-12-26','rank'=>5],['day'=>'2026-12-27','rank'=>1]]],
+        ['mode'=>'standard','season_id'=>158,'last_rank'=>1,'best_rank'=>1,'is_latest'=>true,'in_latest_snapshot'=>true,
+            'series'=>[['day'=>'2026-12-26','rank'=>5],['day'=>'2026-12-27','rank'=>1]]],
+        ['mode'=>'standard','season_id'=>157,'last_rank'=>4,'best_rank'=>4,'is_latest'=>false,'in_latest_snapshot'=>true,
+            'series'=>[['day'=>'2026-11-20','rank'=>9],['day'=>'2026-11-21','rank'=>4]]],
     ]],
     '/v1/leaderboards/players' => [['region'=>'EU','name'=>'Alpha']],
     '/v1/leaderboards/stats' => ['thresholds'=>[]],

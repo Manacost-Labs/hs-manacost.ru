@@ -8,6 +8,7 @@ foreach (['region=EU&name=Alpha', 'name=Alpha&region=EU'] as $query) {
 }
 delete_option('hs_leaderboards_disabled');
 delete_option('hs_leaderboards_snapshot');
+delete_option('hs_leaderboards_decks');
 if (in_array('reset', $args, true)) return;
 HS_Leaderboards_Sync::schedule();
 if ('hourly' !== wp_get_scheduled_event('hs_leaderboards_sync')->schedule) {

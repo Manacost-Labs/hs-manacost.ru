@@ -29,8 +29,9 @@ final class HS_Leaderboards_Seo {
 		if ( ! HS_Leaderboards_Page::current() ) {
 			return;
 		}
-		add_filter( 'pre_get_document_title', static fn() => esc_html( self::TITLE_TAG ), 1000 );
-		add_filter( 'indexpilot_title', static fn() => self::TITLE_TAG, 20 );
+		$title = '' === HS_Leaderboards_Page::$player ? self::TITLE_TAG : HS_Leaderboards_Page::$player . ': место в таблице лидеров и колоды | Манакост';
+		add_filter( 'pre_get_document_title', static fn() => esc_html( $title ), 1000 );
+		add_filter( 'indexpilot_title', static fn() => $title, 20 );
 		add_filter( 'indexpilot_description', static fn() => self::DESCRIPTION, 20 );
 		add_filter( 'indexpilot_canonical', static fn() => self::URL, 20 );
 		add_filter( 'indexpilot_own_url', static fn() => self::URL, 20 );

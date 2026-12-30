@@ -1054,6 +1054,13 @@
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 116
+      },
+      {
+        "name": "_deck_code",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-morph/backfill.php",
         "line": 295
       },
@@ -1313,6 +1320,13 @@
         "name": "_deck_losses",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 132
+      },
+      {
+        "name": "_deck_losses",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hub-decks.php",
         "line": 73
       },
@@ -1357,6 +1371,13 @@
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-period-stats.php",
         "line": 141
+      },
+      {
+        "name": "_deck_peak",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 130
       },
       {
         "name": "_deck_peak",
@@ -1553,6 +1574,13 @@
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-period-stats.php",
         "line": 142
+      },
+      {
+        "name": "_deck_wins",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 131
       },
       {
         "name": "_deck_wins",
@@ -3332,7 +3360,7 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
-        "line": 66
+        "line": 78
       },
       {
         "name": "@constant:HS_TOOLTIP_BGS_SETTINGS_KEY",
@@ -4347,7 +4375,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/seo.php",
-        "line": 40
+        "line": 41
       },
       {
         "name": "blog_public",
@@ -5904,11 +5932,25 @@
         "line": 474
       },
       {
+        "name": "hs_leaderboards_decks",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 52
+      },
+      {
+        "name": "hs_leaderboards_decks",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/decks.php",
+        "line": 61
+      },
+      {
         "name": "hs_leaderboards_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/page.php",
-        "line": 69
+        "line": 76
       },
       {
         "name": "hs_leaderboards_disabled",
@@ -6272,7 +6314,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/page.php",
-        "line": 53
+        "line": 55
       },
       {
         "name": "hs_streamers_facets",

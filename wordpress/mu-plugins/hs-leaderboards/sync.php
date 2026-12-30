@@ -44,6 +44,17 @@ final class HS_Leaderboards_Sync {
 		return is_array( $data ) ? $data : array();
 	}
 
+	/**
+	 * Whether the source has answered that there is no such record. The shared client keeps the refusal, so this sends nothing new.
+	 *
+	 * @param string                   $suffix Resource.
+	 * @param array<string,int|string> $query  Allowlisted parameters.
+	 */
+	private static function missing( string $suffix, array $query ): bool {
+		$result = Manacost_Koloda_API::get( self::API . $suffix, $query, 300 );
+		return is_wp_error( $result ) && 'koloda_http_404' === $result->get_error_code();
+	}
+
 	/** Refresh independent entries without discarding healthy regions on partial failure. */
 	public static function run(): void {
 		if ( HS_Leaderboards_Page::disabled() || get_transient( self::LOCK ) || ! class_exists( 'Manacost_Koloda_API' ) ) {
@@ -63,7 +74,8 @@ final class HS_Leaderboards_Sync {
 					}
 				}
 			}
-			if ( $snapshot !== $before && update_option( HS_Leaderboards_Data::OPTION, $snapshot, false ) ) {
+			$changed = HS_Leaderboards_Decks::refresh();
+			if ( ( $snapshot !== $before && update_option( HS_Leaderboards_Data::OPTION, $snapshot, false ) ) || $changed ) {
 				HS_Leaderboards_Page::purge();
 			}
 			do_action(
@@ -141,6 +153,9 @@ final class HS_Leaderboards_Sync {
 	 * @param array<string,int|string> $args Selection.
 	 */
 	public static function details( array $args ): string {
+		if ( '' !== $args['player'] ) {
+			return self::player( $args );
+		}
 		$entry  = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
 		$season = $args['season'] ? $args['season'] : ( $entry['table']['board']['season_id'] ?? 0 );
 		if ( ! in_array( $season, $entry['seasons'] ?? array(), true ) ) {
@@ -167,16 +182,7 @@ final class HS_Leaderboards_Sync {
 		}
 		$extra = '';
 		$tools = '';
-		if ( '' !== $args['player'] ) {
-			$profile = self::fetch(
-				'/player',
-				array(
-					'region' => $args['region'],
-					'name'   => rawurlencode( (string) $args['player'] ),
-				)
-			);
-			$extra   = HS_Leaderboards_Render::profile( $args, $profile );
-		} elseif ( '' !== $args['q'] ) {
+		if ( '' !== $args['q'] ) {
 			// The upstream /players search requires at least two characters and returns 422 for single-character queries.
 			if ( mb_strlen( (string) $args['q'] ) >= 2 ) {
 				$hits  = self::fetch(
@@ -194,5 +200,67 @@ final class HS_Leaderboards_Sync {
 			$tools  = HS_Leaderboards_Render::summary( $args, $stats );
 		}
 		return $extra . HS_Leaderboards_Render::table( $args, $table, $tools );
+	}
+
+	/**
+	 * Career of one player. An unanswered request is a retry, not «no data».
+	 *
+	 * @param array<string,int|string> $args Selection.
+	 */
+	private static function player( array $args ): string {
+		$name    = rawurlencode( (string) $args['player'] );
+		$query   = array(
+			'region' => $args['region'],
+			'name'   => $name,
+		);
+		$profile = self::fetch( '/player', $query );
+		if ( ! $profile && ! self::missing( '/player', $query ) ) {
+			return '';
+		}
+		$modes = HS_Leaderboards_Player::seasons( $profile );
+		if ( $modes && ! isset( $modes[ $args['mode'] ] ) ) {
+			$args['mode'] = (string) array_key_first( $modes );
+		}
+		$hits = mb_strlen( (string) $args['player'] ) < 2 ? array() : self::fetch(
+			'/players',
+			array(
+				'q'     => $name,
+				'limit' => 8,
+			)
+		);
+		$last = $modes[ $args['mode'] ][0] ?? array();
+		return HS_Leaderboards_Player::career( $args, $modes, $hits, $last ? self::nearby( $args, $last ) : array(), ! empty( $profile['shared_name'] ) );
+	}
+
+	/**
+	 * Current table page with the player, from the snapshot when it is the first one.
+	 *
+	 * @param array<string,int|string> $args Selection.
+	 * @param array<string,mixed>      $last Latest season of the player.
+	 * @return array<string,mixed>
+	 */
+	private static function nearby( array $args, array $last ): array {
+		$season = (int) ( HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ]['table']['board']['season_id'] ?? 0 );
+		if ( $season !== $last['season_id'] || ! ( $last['in_latest_snapshot'] ?? true ) ) {
+			return array();
+		}
+		$place = array(
+			'season' => 0,
+			'q'      => '',
+			'page'   => (int) ceil( $last['last_rank'] / HS_Leaderboards_Data::SIZE ),
+		) + $args;
+		$table = HS_Leaderboards_Data::local( $place );
+		if ( $table ) {
+			return $table;
+		}
+		$request = array(
+			'mode'   => $args['mode'],
+			'region' => $args['region'],
+			'season' => $season,
+			'limit'  => HS_Leaderboards_Data::SIZE,
+			'offset' => ( $place['page'] - 1 ) * HS_Leaderboards_Data::SIZE,
+		);
+		$table   = self::fetch( '', $request );
+		return HS_Leaderboards_Data::valid( $table, $request ) ? $table : array();
 	}
 }
