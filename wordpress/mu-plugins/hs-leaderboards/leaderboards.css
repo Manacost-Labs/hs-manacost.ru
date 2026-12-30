@@ -42,7 +42,7 @@
 #hs-leaderboards .lb-list a::after { position: absolute; inset: 0; content: ""; }
 #hs-leaderboards .lb-list li:not([aria-current]):hover { background-color: var(--hs-tool-tint); }
 #hs-leaderboards .lb-list a:hover { text-decoration: underline; }
-#hs-leaderboards .lb-known { flex: none; padding: 3px 7px; border-radius: 3px; background: var(--hs-tool-tint); color: var(--hs-tool-text); font: 700 12px/1.3 Roboto, Arial, sans-serif; }
+#hs-leaderboards .lb-known { flex: none; padding: 3px 7px; border-radius: 3px; background: var(--hs-tool-tint); box-shadow: inset 0 0 0 1px var(--hs-filter-border); color: var(--hs-tool-text); font: 700 12px/1.3 Roboto, Arial, sans-serif; }
 #hs-leaderboards li[aria-current] .lb-known { background: rgba(255, 255, 255, .16); color: #fff; }
 #hs-leaderboards .lb-list a:focus-visible { outline: 0; }
 #hs-leaderboards .lb-list a:focus-visible::after { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
@@ -91,6 +91,10 @@ html[data-hs-theme="dark"] #hs-leaderboards .lb-list .lb-top b { color: #f0c15c;
 @media (max-width: 1018px) {
 	#hs-leaderboards .lb-boards { gap: 0 20px; }
 	#hs-leaderboards .lb-list li { gap: 8px; padding-inline: 2px; }
+}
+@media (min-width: 768px) and (max-width: 1018px) {
+	/* Three narrow columns: the nickname matters more than the picture. */
+	#hs-leaderboards .lb-boards .hs-avatar { display: none; }
 }
 @media (max-width: 767px) {
 	#hs-leaderboards .hs-bar .lb-place { flex: 1 1 90px; }

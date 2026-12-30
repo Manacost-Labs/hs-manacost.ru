@@ -180,7 +180,7 @@ check(count($calls) === $count, 'The player page itself sends no requests');
 check(str_contains($shell, 'data-ladder=') && str_contains($shell, 'data-remember="Alpha"') && !str_contains($shell, 'lb-list'), 'Player page waits for the career and has no table under it');
 check(str_contains($shell, 'К результатам') && str_contains($shell, 'q=Al'), 'Return link keeps the search');
 check(!str_contains($shell, 'data-hs-swap'), 'A player page is left by a normal visit');
-check(!str_contains($shell, '#lb-decks'), 'No way to decks that do not exist');
+check(!str_contains($shell, 'lb-decks'), 'No section for decks that do not exist');
 
 $career = HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha']));
 check(str_contains($career, '<dt>Сейчас</dt><dd>№1</dd>') && str_contains($career, '<dt>Лучшее место</dt><dd>№1</dd>'), 'Main numbers');
