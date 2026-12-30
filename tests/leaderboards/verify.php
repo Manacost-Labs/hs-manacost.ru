@@ -212,11 +212,18 @@ $options['hs_leaderboards_snapshot']['standard']['AP'] = $saved_boards['standard
 $before_found = count($calls);
 $found = HS_Leaderboards_Sync::details($found_args, true);
 check(['EU', 'AP'] === array_map(static fn(array $call): string => $call[1]['region'], array_slice($calls, $before_found)), 'One request for each saved region');
+check(1 === preg_match('/href="\/leaderboards\/\?q=Al"[^>]*>Все регионы/', HS_Leaderboards_Board::controls(HS_Leaderboards_Data::selection(['q'=>'Al','region'=>'US']), [158], false)), 'The way to all regions keeps the search');
+$phone = static fn(int $total): string => HS_Leaderboards_Board::found($found_args, ['EU'=>['total'=>$total] + $responses['/v1/leaderboards']]);
+check(!str_contains($phone(10), 'Все найденные') && str_contains($phone(25), 'lb-more--phone') && str_contains($phone(26), 'Все найденные') && !str_contains($phone(26), 'lb-more--phone'), 'The way to the rest appears only when rows are hidden');
 check(str_contains($found, '<h2>Европа</h2>') && str_contains($found, '<h2>Азия</h2>') && str_contains($found, 'Не удалось загрузить') && str_contains($found, 'player=Alpha'), 'Found players by region');
 $board = $responses['/v1/leaderboards'];
 $responses['/v1/leaderboards'] = array_replace($board, ['total'=>0, 'rows'=>[]]);
 $options['hs_leaderboards_snapshot'] = $saved_boards;
 $none = HS_Leaderboards_Sync::details($found_args, true);
+check(str_contains(HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['q'=>'A&"B']), true), 'A&amp;&quot;B'), 'The search is escaped in the answer');
+$options['hs_leaderboards_snapshot']['standard']['AP'] = $saved_boards['standard']['EU'];
+check('' === HS_Leaderboards_Sync::details($found_args, true), 'Nobody in one region and no answer from another is a retry');
+$options['hs_leaderboards_snapshot'] = $saved_boards;
 check(str_contains($none, 'игроков не найдено') && str_contains($none, 'В других таблицах') && str_contains($none, 'Alpha · Европа'), 'Nobody in the present tables leads to the others');
 $responses['/v1/leaderboards'] = false;
 check('' === HS_Leaderboards_Sync::details($found_args, true), 'No answer at all is a retry');
@@ -227,6 +234,12 @@ $options['hs_leaderboards_snapshot'] = $saved_boards;
 HS_Leaderboards_Page::$overview = true;
 $everywhere = HS_Leaderboards_Render::page($found_args, []);
 HS_Leaderboards_Page::$overview = false;
+$options['hs_leaderboards_snapshot'] = ['standard'=>['US'=>$saved_boards['standard']['EU']]];
+HS_Leaderboards_Page::$overview = true;
+$partial = HS_Leaderboards_Render::page($found_args, []);
+HS_Leaderboards_Page::$overview = false;
+$options['hs_leaderboards_snapshot'] = $saved_boards;
+check(str_contains($partial, 'data-ladder=') && str_contains($partial, 'type="search"'), 'The search does not need the table of Europe');
 check(str_contains($everywhere, 'data-ladder=') && !preg_match('/data-ladder="[^"]*region/', $everywhere) && !str_contains($everywhere, 'name="region"'), 'The page asks for all regions');
 
 // Hits from the other tables surface active mode/rank from existing current payload.
@@ -261,7 +274,8 @@ $count = count($calls);
 $shell = HS_Leaderboards_Render::page(HS_Leaderboards_Data::selection(['player'=>'Alpha', 'q'=>'Al']), []);
 check(count($calls) === $count, 'The player page itself sends no requests');
 check(str_contains($shell, 'data-ladder=') && str_contains($shell, 'data-remember="Alpha"') && !str_contains($shell, 'lb-list'), 'Player page waits for the career and has no table under it');
-check(str_contains($shell, 'К результатам') && str_contains($shell, 'q=Al'), 'Return link keeps the search');
+check(1 === preg_match('/href="\/leaderboards\/\?q=Al"[^>]*>К результатам/', $shell), 'Return link keeps the search of all regions');
+check(1 === preg_match('/region=EU[^"]*page=2[^"]*"[^>]*>К результатам/', HS_Leaderboards_Render::page(HS_Leaderboards_Data::selection(['player'=>'Alpha', 'q'=>'Al', 'page'=>'2', 'region'=>'EU']), [])), 'Return link keeps the page of one region');
 check(!str_contains($shell, 'data-hs-swap'), 'A player page is left by a normal visit');
 check(str_contains($shell, 'на сайте пока нет') && str_contains($shell, 'view=decks') && !str_contains($shell, 'name="region"'), 'Without decks the page leads to the decks of others, the search goes through all regions');
 

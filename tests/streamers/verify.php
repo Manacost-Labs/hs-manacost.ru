@@ -472,6 +472,25 @@ add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versi
 HS_Leaderboards_Decks::section( 'Nobody', 'standard', array( 'slug' => 'versions' ) );
 check( array( 'main', 'a', 'b' ) === array_column( $captured, 'code' ) && str_contains( $captured[0]['played_html'], ' · ещё 2 похожие' ) && ! str_contains( $captured[1]['played_html'], 'похож' ), 'Versions of one deck are repeated or the least played one is shown' );
 check( 'main' === HS_Leaderboards_Decks::latest( array(), 'versions', 'standard', 1700000000 - 30 * DAY_IN_SECONDS )['code'], 'A trial version stands for the deck of a player' );
+// The two sources spell one name differently, other formats and classes are other decks.
+$versions = static fn(): array => array(
+	$version( 'c1', 'К&#8217;Тун Воин', 1, 5 ),
+	$version( 'c2', "К'тун воин", 2, 9 ),
+	array( 'format' => 'wild' ) + $version( 'c3', "К'Тун Воин", 3, 1 ),
+	array( 'class' => 'druid' ) + $version( 'c4', "К'Тун Воин", 4, 1 ),
+	$version( 'c5', 'ВОИН', 5, 1 ),
+	$version( 'c6', 'воин', 6, 2 ),
+);
+$hooks['hs_leaderboards_player_decks'] = $hooks_before;
+add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versions' === $slug ? $versions() : $decks, 99, 2 );
+HS_Leaderboards_Decks::section( 'Nobody', 'standard', array( 'slug' => 'versions' ) );
+check( array( 'c2', 'c4', 'c5', 'c6', 'c3' ) === array_column( $captured, 'code' ), 'Spelling splits versions or different decks are joined' );
+// One code in both sources: the last game and the fuller score win.
+$versions = static fn(): array => array( $version( 'x', 'Икс Воин', 25, 3 ), $version( 'y', 'Игрек Воин', 10, 5 ), $version( 'x', 'Икс Воин', 2, 40 ) );
+$hooks['hs_leaderboards_player_decks'] = $hooks_before;
+add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versions' === $slug ? $versions() : $decks, 99, 2 );
+$latest   = HS_Leaderboards_Decks::latest( array(), 'versions', 'standard', 1700000000 - 30 * DAY_IN_SECONDS );
+check( 'x' === $latest['code'] && 40 === $latest['wins'] && 1700000000 - 2 * DAY_IN_SECONDS === $latest['played'], 'A repeated code loses its last game' );
 $hooks['hs_leaderboards_player_decks'] = $hooks_before;
 check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'battlegrounds', $faces['snowice'] ), 'Decks shown outside the constructed ladder' );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }

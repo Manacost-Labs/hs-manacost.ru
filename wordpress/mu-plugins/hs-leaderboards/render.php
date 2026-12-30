@@ -29,8 +29,9 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			return '<div class="lb-page">' . HS_Leaderboards_Player::page( $args, $endpoint ) . '</div>';
 		}
 		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
-		$entry   = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
-		$seasons = $entry['seasons'] ?? array();
+		$boards  = HS_Leaderboards_Data::snapshot()[ $args['mode'] ] ?? array();
+		$entry   = $boards[ $args['region'] ] ?? array();
+		$seasons = $overview ? array_merge( ...array_column( $boards, 'seasons' ) ) : ( $entry['seasons'] ?? array() );
 		$html    = HS_Leaderboards_Board::controls( $args, $seasons, $overview );
 		if ( '' !== $args['view'] ) {
 			$html .= HS_Leaderboards_Decks::leaders( (string) $args['mode'], $overview ? '' : (string) $args['region'] );

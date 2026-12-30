@@ -252,7 +252,7 @@ final class HS_Leaderboards_Sync {
 		$extra = '';
 		$tools = '';
 		if ( '' !== $args['q'] ) {
-			$extra = $table['rows'] ? '' : self::others( $args );
+			$extra = empty( $table['total'] ) ? self::others( $args ) : '';
 		} else {
 			$latest = (int) ( $entry['table']['board']['season_id'] ?? 0 );
 			$stats  = $season === $latest && ! empty( $entry['thresholds'] ) ? $entry : self::fetch( '/stats', $query );
@@ -262,7 +262,7 @@ final class HS_Leaderboards_Sync {
 	}
 
 	/**
-	 * Search in the present tables of all regions. Unanswered as a whole, it is a retry.
+	 * Search in the present tables of all regions. «Nobody» needs the answer of each, otherwise it is a retry.
 	 *
 	 * @param array<string,int|string> $args Selection with the search.
 	 */
@@ -285,11 +285,11 @@ final class HS_Leaderboards_Sync {
 				$total           += (int) ( $views[ $region ]['total'] ?? 0 );
 			}
 		}
-		if ( $views && ! array_filter( $views ) ) {
-			return '';
-		}
 		if ( $total ) {
 			return HS_Leaderboards_Board::found( $args, $views );
+		}
+		if ( in_array( array(), $views, true ) ) {
+			return '';
 		}
 		return '<p role="status">По запросу «' . esc_html( (string) $args['q'] ) . '» в этом режиме игроков не найдено.</p>' . self::others( $args );
 	}

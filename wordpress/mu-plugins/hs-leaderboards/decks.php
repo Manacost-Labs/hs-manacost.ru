@@ -87,11 +87,8 @@ final class HS_Leaderboards_Decks {
 			return '';
 		}
 		$own   = self::from_feed( self::index()[ self::key( $name ) ] ?? array() );
-		$decks = array();
-		foreach ( array_merge( $own, (array) apply_filters( 'hs_leaderboards_player_decks', array(), (string) ( $face['slug'] ?? '' ) ) ) as $deck ) {
-			$decks[ $deck['code'] ] ??= $deck;
-		}
-		$main = self::main( array_values( $decks ) );
+		$decks = self::unique( array_merge( $own, (array) apply_filters( 'hs_leaderboards_player_decks', array(), (string) ( $face['slug'] ?? '' ) ) ) );
+		$main  = self::main( $decks );
 		usort(
 			$main,
 			static fn( array $a, array $b ): int => array( $b['format'] === $mode, $b['last'] ) <=> array( $a['format'] === $mode, $a['last'] )
@@ -128,6 +125,44 @@ final class HS_Leaderboards_Decks {
 	}
 
 	/**
+	 * One record of each code: the post of the feed stays, with the last game and the fuller score of both sources.
+	 *
+	 * @param array<mixed> $decks Deck records, the feed first.
+	 * @return list<array<string,mixed>>
+	 */
+	private static function unique( array $decks ): array {
+		$unique = array();
+		foreach ( $decks as $deck ) {
+			$same           = $unique[ $deck['code'] ] ?? $deck;
+			$score          = self::games( $deck ) > self::games( $same ) ? $deck : $same;
+			$same['played'] = max( $same['played'], $deck['played'] );
+			$same['wins']   = $score['wins'] ?? null;
+			$same['losses'] = $score['losses'] ?? null;
+
+			$unique[ $deck['code'] ] = $same;
+		}
+		return array_values( $unique );
+	}
+
+	/**
+	 * Recorded games of a deck.
+	 *
+	 * @param array<string,mixed> $deck Deck record.
+	 */
+	private static function games( array $deck ): int {
+		return (int) ( $deck['wins'] ?? 0 ) + (int) ( $deck['losses'] ?? 0 );
+	}
+
+	/**
+	 * Name of a deck for comparison: the two sources write apostrophes and capitals differently.
+	 *
+	 * @param string $label Title.
+	 */
+	private static function kind( string $label ): string {
+		return mb_strtolower( trim( str_replace( array( '’', '‘', 'ʼ' ), "'", html_entity_decode( $label, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) );
+	}
+
+	/**
 	 * One deck of each archetype: the most played version of the month before its last game.
 	 *
 	 * @param list<array<string,mixed>> $decks Deck records.
@@ -137,16 +172,16 @@ final class HS_Leaderboards_Decks {
 		$kinds = array();
 		foreach ( $decks as $deck ) {
 			// A deck without a name of its own is like no other.
-			$named            = '' !== $deck['label'] && HS_Archetypes_Data::CLASSES[ $deck['class'] ] !== $deck['label'];
-			$kind             = $deck['format'] . '|' . $deck['class'] . '|' . ( $named ? $deck['label'] : $deck['code'] );
+			$name             = self::kind( (string) $deck['label'] );
+			$named            = '' !== $name && self::kind( HS_Archetypes_Data::CLASSES[ $deck['class'] ] ) !== $name;
+			$kind             = $deck['format'] . '|' . $deck['class'] . '|' . ( $named ? $name : $deck['code'] );
 			$kinds[ $kind ][] = $deck;
 		}
 		$main = array();
 		foreach ( $kinds as $versions ) {
 			$last   = max( 0, ...array_column( $versions, 'played' ) );
-			$games  = static fn( array $deck ): int => (int) ( $deck['wins'] ?? 0 ) + (int) ( $deck['losses'] ?? 0 );
 			$recent = array_values( array_filter( $versions, static fn( array $deck ): bool => $deck['played'] >= $last - 30 * DAY_IN_SECONDS ) );
-			usort( $recent, static fn( array $a, array $b ): int => array( $games( $b ), $b['played'] ) <=> array( $games( $a ), $a['played'] ) );
+			usort( $recent, static fn( array $a, array $b ): int => array( self::games( $b ), $b['played'] ) <=> array( self::games( $a ), $a['played'] ) );
 			$main[] = array(
 				'last'   => $last,
 				'others' => count( $versions ) - 1,
@@ -179,13 +214,8 @@ final class HS_Leaderboards_Decks {
 	 * @return array<string,mixed>
 	 */
 	public static function latest( array $ids, string $slug, string $mode, int $since ): array {
-		$decks = array();
-		foreach ( array_merge( self::from_feed( $ids, $since ), (array) apply_filters( 'hs_leaderboards_player_decks', array(), $slug ) ) as $deck ) {
-			if ( $mode === $deck['format'] && $deck['played'] >= $since ) {
-				$decks[ $deck['code'] ] ??= $deck;
-			}
-		}
-		$main = self::main( array_values( $decks ) );
+		$decks = self::unique( array_merge( self::from_feed( $ids, $since ), (array) apply_filters( 'hs_leaderboards_player_decks', array(), $slug ) ) );
+		$main  = self::main( array_values( array_filter( $decks, static fn( array $deck ): bool => $mode === $deck['format'] && $deck['played'] >= $since ) ) );
 		usort( $main, static fn( array $a, array $b ): int => $b['last'] <=> $a['last'] );
 		return array_intersect_key( $main[0] ?? array(), array_flip( self::FIELDS ) );
 	}

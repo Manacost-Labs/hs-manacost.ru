@@ -71,6 +71,10 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 				'mode' => 'standard' === $args['mode'] ? '' : (string) $args['mode'],
 			)
 		) . '<label><span>Ник игрока</span><input type="search" maxlength="32" name="q" placeholder="Найти игрока" autocomplete="off" enterkeyhint="search" value=""></label>';
+		if ( '' !== $args['q'] && ! $args['season'] && 1 === (int) $args['page'] ) {
+			// The found players of all regions are the wider answer.
+			unset( $table['region'] );
+		}
 		return HS_Tool_Controls::bar(
 			HS_Leaderboards_Board::link( $table, '' !== $args['q'] ? 'К результатам' : 'К таблице', 'class="lb-back"' ),
 			HS_Leaderboards_Page::PATH,
