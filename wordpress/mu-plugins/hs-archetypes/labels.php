@@ -244,16 +244,23 @@ final class HS_Archetypes_Labels {
 	}
 
 	/**
-	 * Preserve the original identity for grouping, even when two labels coincide.
+	 * Preserve the original identity for grouping, even when two labels coincide. What Morph found by the code of
+	 * the deck comes before the guess of the import, but not before a title an editor wrote over it.
 	 *
 	 * @param int    $post_id Deck ID.
 	 * @param string $title Stored title.
 	 */
 	public static function source( int $post_id, string $title ): string {
-		if ( isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) ) ) {
+		$english = isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) );
+		$auto    = (string) get_post_meta( $post_id, '_hs_english_title_auto', true );
+		$found   = $english || '' === $auto || $auto === $title ? self::detected( $post_id ) : '';
+		if ( '' !== $found ) {
+			return $found;
+		}
+		if ( $english ) {
 			return $title;
 		}
-		if ( '' === $title || get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
+		if ( '' === $title || $auto !== $title ) {
 			return '';
 		}
 		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
@@ -266,6 +273,21 @@ final class HS_Archetypes_Labels {
 			return '';
 		}
 		return $source;
+	}
+
+	/**
+	 * Archetype Morph found by the code of a deck, if the site can name it in Russian.
+	 *
+	 * @param int $post_id Deck ID.
+	 */
+	private static function detected( int $post_id ): string {
+		foreach ( array( 'standard', 'wild' ) as $format ) {
+			$identity = (string) apply_filters( 'hs_morph_deck_identity', '', $post_id, $format );
+			if ( '' !== $identity ) {
+				return self::public_heading( $identity ) === $identity ? '' : $identity;
+			}
+		}
+		return '';
 	}
 
 	/**

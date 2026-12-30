@@ -39,6 +39,7 @@ final class HS_Morph_Decks {
 		add_filter( 'unified_hs_archetype_by_code', array( self::class, 'by_code' ), 10, 3 );
 		add_filter( 'hs_morph_deck_identity', array( self::class, 'identity' ), 10, 3 );
 		add_filter( 'hs_morph_archetype_cards', array( self::class, 'cards' ), 10, 3 );
+		add_filter( 'hs_decks_search_ids', array( self::class, 'search' ), 10, 2 );
 		add_action( 'updated_post_meta', array( self::class, 'code_changed' ), 10, 3 );
 		add_action( 'rest_after_insert_hs_deck', array( self::class, 'rest_saved' ), 20 );
 		add_action( self::RECHECK, array( self::class, 'recheck' ), 10, 2 );
@@ -225,6 +226,40 @@ final class HS_Morph_Decks {
 			return $identity;
 		}
 		return '' !== $stored ? $stored : $identity;
+	}
+
+	/**
+	 * Decks whose archetype has the searched text in its Russian name. Reads only the database.
+	 *
+	 * @param mixed $ids    Decks of an earlier filter.
+	 * @param mixed $search Searched text.
+	 * @return mixed List of deck ids.
+	 */
+	public static function search( $ids, $search = '' ) {
+		global $wpdb;
+		$text = is_string( $search ) ? self::searchable( $search ) : '';
+		if ( ! is_array( $ids ) || '' === $text || HS_Morph_Client::disabled() || ! class_exists( 'HS_Archetypes_Labels' ) ) {
+			return $ids;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A few hundred names behind the meta_key index. The feed caches the page of results.
+		$names = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", self::ARCHETYPE ) );
+		$names = array_values( array_filter( $names, static fn( string $name ): bool => str_contains( self::searchable( HS_Archetypes_Labels::public_heading( $name ) ), $text ) ) );
+		if ( ! $names ) {
+			return $ids;
+		}
+		$marks = implode( ', ', array_fill( 0, count( $names ), '%s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- One placeholder per name, newest first within the budget of the other searches.
+		$found = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value IN ({$marks}) ORDER BY post_id DESC LIMIT 500", array_merge( array( self::ARCHETYPE ), $names ) ) );
+		return array_merge( $ids, array_map( 'intval', $found ) );
+	}
+
+	/**
+	 * Text for comparison: readers type a plain apostrophe and «е» for «ё».
+	 *
+	 * @param string $text Name or searched text.
+	 */
+	private static function searchable( string $text ): string {
+		return trim( str_replace( array( '’', '‘', 'ʼ', '`', 'ё' ), array( "'", "'", "'", "'", 'е' ), mb_strtolower( html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) );
 	}
 
 	/**

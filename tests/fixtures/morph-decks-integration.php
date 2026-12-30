@@ -384,6 +384,33 @@ hs_integration_assert($morph_link->invoke($morph_manager, $morph_decks['outdated
 remove_filter('hs_decks_archetype_page', $morph_lookup, 5);
 hs_integration_assert($morph_requests === 0, 'rendering a deck asked the service');
 
+// The card, the search and the check for repeats in the feed go by the archetype of the code, not by the imported title.
+$morph_named = array();
+foreach (array(21 => array('Догадка импорта', 'Armor Warrior'), 22 => array('Другая догадка', 'Armor Warrior'), 23 => array('Другая догадка', "C'Thun Warrior")) as $morph_first_card => $morph_deck) {
+    $morph_id = $morph_new($morph_deck[0], $morph_code($morph_first_card));
+    HS_Morph_Decks::save($morph_id, $morph_code($morph_first_card), array('archetype' => $morph_deck[1], 'format' => 'standard', 'confidence' => 'high'));
+    $morph_named[] = $morph_id;
+}
+$morph_requests = 0;
+$morph_private = static function ($method, ...$arguments) use ($morph_manager) {
+    return (new ReflectionMethod($morph_manager, $method))->invoke($morph_manager, ...$arguments);
+};
+hs_integration_assert($morph_private('deck_card_title', $morph_named[0]) === 'Воин на броне' && get_post_field('post_title', $morph_named[0], 'raw') === 'Догадка импорта', 'the card is not named after the archetype of its code');
+hs_integration_assert($morph_private('deck_card_title', $morph_decks['outdated']) === 'Старые карты', 'a deck Morph does not know lost its title');
+$morph_found = static function ($text) use ($morph_private, $morph_named) {
+    return array_values(array_intersect($morph_named, $morph_private('get_search_post_ids', $text)));
+};
+hs_integration_assert($morph_found('на БРОНЕ') === array($morph_named[0], $morph_named[1]) && $morph_found('К’Тун воин') === array($morph_named[2]), 'the feed is not searched by the names on its cards');
+hs_integration_assert($morph_found('догадка импорта') === array($morph_named[0]) && $morph_found('ничего похожего') === array() && $morph_found('%') === array(), 'the search by the saved title changed');
+hs_integration_assert($morph_private('filter_decks', $morph_named) === array($morph_named[0], $morph_named[2]), 'repeats in the feed are not told by the names on the cards');
+update_option(HS_Morph_Client::DISABLED, 1);
+hs_integration_assert($morph_found('на броне') === array() && $morph_private('deck_card_title', $morph_named[0]) === 'Догадка импорта', 'the switched-off module still names cards');
+delete_option(HS_Morph_Client::DISABLED);
+hs_integration_assert($morph_requests === 0, 'naming a card asked the service');
+foreach ($morph_named as $morph_id) {
+    wp_delete_post($morph_id, true);
+}
+
 // Undo: the dry run writes nothing, a term changed by hand since stays, and so does the present one when the earlier is gone.
 wp_set_object_terms($morph_decks['latin'], array($morph_hand), 'deck_archetype');
 wp_delete_term($morph_gone, 'deck_archetype');
