@@ -481,6 +481,7 @@ $known = $options['hs_leaderboards_players'];
 check( array( 'US', 'EU' ) === array_keys( $known['standard']['snowice']['places'] ) && ! isset( $known['standard']['stranger'] ), 'Places are not sorted, unknown players are kept or a namesake gets the decks of the streamer' );
 check( ! isset( $known['standard']['singledaypro'] ) && isset( $known['wild']['singledaypro'] ), 'A namesake above the best place of the streamer is taken for them' );
 check( array() === $known['standard']['feedauthor']['deck'] && 'deathknight' === $known['standard']['snowice']['deck']['class'] && '' !== $known['standard']['snowice']['deck']['label'], 'An old deck is called the latest or a recent one has no name' );
+check( array() !== HS_Leaderboards_Places::deck( 'standard', 'US', 'SnowIce' ) && array() === HS_Leaderboards_Places::deck( 'standard', 'AP', 'SnowIce' ), 'The row of a namesake shows the deck of the streamer' );
 check( ! HS_Leaderboards_Places::refresh( $names ) && 1 === $changes, 'An unchanged index is written again' );
 $places = apply_filters( 'hs_leaderboards_player_places', array(), HS_Streamers_Data::index()['players']['snow_ice'] );
 check( array( 'Америка №30', 'Европа №40' ) === array_column( $places, 'label' ) && str_contains( $places[1]['url'], 'player=SnowIce' ), 'Wrong places of a streamer' );

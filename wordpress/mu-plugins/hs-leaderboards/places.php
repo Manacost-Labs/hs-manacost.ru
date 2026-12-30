@@ -100,14 +100,16 @@ final class HS_Leaderboards_Places {
 	}
 
 	/**
-	 * Latest deck of a player, or nothing.
+	 * Latest deck of a player, or nothing for a namesake from another region.
 	 *
-	 * @param string $mode Mode.
-	 * @param string $name Player.
+	 * @param string $mode   Mode.
+	 * @param string $region Region of the table.
+	 * @param string $name   Player.
 	 * @return array<string,mixed>
 	 */
-	public static function deck( string $mode, string $name ): array {
-		return self::players()[ $mode ][ HS_Leaderboards_Decks::key( $name ) ]['deck'] ?? array();
+	public static function deck( string $mode, string $region, string $name ): array {
+		$player = self::players()[ $mode ][ HS_Leaderboards_Decks::key( $name ) ] ?? array();
+		return isset( $player['places'][ $region ] ) ? $player['deck'] : array();
 	}
 
 	/**

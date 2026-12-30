@@ -38,6 +38,6 @@ foreach (['names', 'players'] as $option) {
         throw new RuntimeException('Missing or autoloaded ' . $option);
     }
 }
-if ('Колода Альфы' !== (HS_Leaderboards_Places::deck('standard', 'Alpha')['label'] ?? '')) {
+if ('Колода Альфы' !== (HS_Leaderboards_Places::deck('standard', 'EU', 'Alpha')['label'] ?? '')) {
     throw new RuntimeException('The deck did not reach its player');
 }
