@@ -19,6 +19,13 @@ final class HS_Archetypes_Morph {
 	private static $labels;
 
 	/**
+	 * Original keys for radar and exact deck titles.
+	 *
+	 * @var array<string,string>|null
+	 */
+	private static $names;
+
+	/**
 	 * Initial dictionaries from Manacost-Labs/Morph@f620c5559819f807610bd5e9fbdb43f66c64083b.
 	 *
 	 * @return array<string,array<string,string>>
@@ -43,12 +50,16 @@ final class HS_Archetypes_Morph {
 	 * @return array<string,string>
 	 */
 	public static function names(): array {
-		$sets = get_option( self::OPTION, array() )['sets'] ?? self::bundled();
-		return array_replace( $sets['standard'], $sets['wild'] );
+		if ( null === self::$names ) {
+			$sets        = get_option( self::OPTION, array() )['sets'] ?? self::bundled();
+			self::$names = array_replace( $sets['standard'], $sets['wild'] );
+		}
+		return self::$names;
 	}
 
 	/** Invalidate a warm lookup when a new pair is published. */
 	public static function forget(): void {
+		self::$names  = null;
 		self::$labels = null;
 	}
 

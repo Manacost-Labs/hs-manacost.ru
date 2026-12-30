@@ -4879,7 +4879,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/morph.php",
-        "line": 46
+        "line": 54
       },
       {
         "name": "hs_archetypes_terms",

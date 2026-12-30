@@ -802,8 +802,8 @@ try {
     wp_set_current_user(0);
     try {
         foreach (array(
-            array("Lo'Gosh Warrior", '', "Воин с Ло'гошем"),
-            array("К'Тун Охотник на демонов", "Void C'Thun DH", "Охотник на демонов Бездны с К'Туном"),
+            array("Lo'Gosh Warrior", '', "Ло'Гош Воин"),
+            array("К'Тун Охотник на демонов", "Void C'Thun DH", "К'Тун Охотник на демонов Бездны"),
             array('Cannon Warrior', '', 'Воин с Главным канониром'),
         ) as [$stored_title, $source_title, $public_title]) {
             wp_update_post(wp_slash(array('ID' => $preview_id, 'post_title' => $stored_title)));
