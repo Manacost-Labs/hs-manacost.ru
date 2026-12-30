@@ -52,12 +52,12 @@ final class HS_Leaderboards_Data {
 	}
 
 	/**
-	 * Without a region, player or place the reader compares all regions.
+	 * Without a region, player or place the reader compares all regions, a search included.
 	 *
 	 * @param array<string,mixed> $input Public URL parameters.
 	 */
 	public static function overview( array $input ): bool {
-		return ! array_intersect_key( $input, array_flip( array( 'region', 'season', 'page', 'rank', 'q', 'player' ) ) );
+		return ! array_intersect_key( array_filter( $input, static fn( $value ): bool => '' !== $value ), array_flip( array( 'region', 'season', 'page', 'rank', 'player' ) ) );
 	}
 
 	/**

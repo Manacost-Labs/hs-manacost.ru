@@ -8,6 +8,7 @@
 #hs-leaderboards *::before { box-sizing: border-box; }
 #hs-leaderboards :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
 #hs-leaderboards li { margin: 0; line-height: 1.3; }
+#hs-leaderboards p { font-family: inherit; }
 #hs-leaderboards p:empty { display: none; }
 #hs-leaderboards :focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 2px; }
 #hs-leaderboards .hs-bar .lb-place { flex: 0 1 110px; }
@@ -104,6 +105,8 @@ html[data-hs-theme="dark"] #hs-leaderboards .lb-list .lb-top b { color: #f0c15c;
 	#hs-leaderboards .lb-list { column-count: 2; column-gap: 40px; }
 	#hs-leaderboards .lb-board .lb-list { column-count: auto; }
 	#hs-leaderboards .lb-list li { break-inside: avoid; }
+	/* Every found player already fits: only phones cut the list. */
+	#hs-leaderboards .lb-more--phone { display: none; }
 }
 @media (max-width: 1018px) {
 	#hs-leaderboards .lb-boards { gap: 0 20px; }

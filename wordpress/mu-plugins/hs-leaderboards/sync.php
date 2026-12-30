@@ -205,7 +205,7 @@ final class HS_Leaderboards_Sync {
 		}
 		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
 		$args = HS_Leaderboards_Data::selection( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only filters.
-		$html = self::details( $args );
+		$html = self::details( $args, HS_Leaderboards_Data::overview( wp_unslash( $_GET ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only filters.
 		if ( '' === $html ) {
 			wp_send_json_error( null, 503 );
 		}
@@ -215,11 +215,15 @@ final class HS_Leaderboards_Sync {
 	/**
 	 * Only published board/season combinations may be requested.
 	 *
-	 * @param array<string,int|string> $args Selection.
+	 * @param array<string,int|string> $args     Selection.
+	 * @param bool                     $overview Whether no region is chosen.
 	 */
-	public static function details( array $args ): string {
+	public static function details( array $args, bool $overview = false ): string {
 		if ( '' !== $args['player'] ) {
 			return self::player( $args );
+		}
+		if ( $overview && '' !== $args['q'] ) {
+			return self::everywhere( $args );
 		}
 		$entry  = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
 		$season = $args['season'] ? $args['season'] : ( $entry['table']['board']['season_id'] ?? 0 );
@@ -248,23 +252,64 @@ final class HS_Leaderboards_Sync {
 		$extra = '';
 		$tools = '';
 		if ( '' !== $args['q'] ) {
-			// The upstream /players search requires at least two characters and returns 422 for single-character queries.
-			if ( mb_strlen( (string) $args['q'] ) >= 2 ) {
-				$hits  = self::fetch(
-					'/players',
-					array(
-						'q'     => rawurlencode( (string) $args['q'] ),
-						'limit' => 8,
-					)
-				);
-				$extra = HS_Leaderboards_Render::hits( $args, $hits );
-			}
+			$extra = empty( $table['total'] ) ? self::others( $args ) : '';
 		} else {
 			$latest = (int) ( $entry['table']['board']['season_id'] ?? 0 );
 			$stats  = $season === $latest && ! empty( $entry['thresholds'] ) ? $entry : self::fetch( '/stats', $query );
 			$tools  = HS_Leaderboards_Render::summary( $args, $stats );
 		}
 		return $extra . HS_Leaderboards_Render::table( $args, $table, $tools );
+	}
+
+	/**
+	 * Search in the present tables of all regions. «Nobody» needs the answer of each, otherwise it is a retry.
+	 *
+	 * @param array<string,int|string> $args Selection with the search.
+	 */
+	private static function everywhere( array $args ): string {
+		$views = array();
+		$total = 0;
+		foreach ( array_keys( HS_Leaderboards_Data::REGIONS ) as $region ) {
+			$season = (int) ( HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $region ]['table']['board']['season_id'] ?? 0 );
+			if ( $season ) {
+				$query            = array(
+					'mode'   => $args['mode'],
+					'region' => $region,
+					'season' => $season,
+					'limit'  => HS_Leaderboards_Board::OVERVIEW,
+					'offset' => 0,
+					'q'      => rawurlencode( (string) $args['q'] ),
+				);
+				$table            = self::fetch( '', $query );
+				$views[ $region ] = HS_Leaderboards_Data::valid( $table, $query ) ? $table : array();
+				$total           += (int) ( $views[ $region ]['total'] ?? 0 );
+			}
+		}
+		if ( $total ) {
+			return HS_Leaderboards_Board::found( $args, $views );
+		}
+		if ( in_array( array(), $views, true ) ) {
+			return '';
+		}
+		return '<p role="status">По запросу «' . esc_html( (string) $args['q'] ) . '» в этом режиме игроков не найдено.</p>' . self::others( $args );
+	}
+
+	/**
+	 * The same nickname in the other tables. The provider answers from two characters.
+	 *
+	 * @param array<string,int|string> $args Selection with the search.
+	 */
+	private static function others( array $args ): string {
+		return mb_strlen( (string) $args['q'] ) < 2 ? '' : HS_Leaderboards_Render::hits(
+			$args,
+			self::fetch(
+				'/players',
+				array(
+					'q'     => rawurlencode( (string) $args['q'] ),
+					'limit' => 8,
+				)
+			)
+		);
 	}
 
 	/**

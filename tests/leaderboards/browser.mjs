@@ -70,7 +70,15 @@ try {
     await page.waitForURL(base + '/leaderboards/');
     await main.getByRole('searchbox').fill('Alpha');
     await main.getByRole('searchbox').press('Enter');
-    await page.waitForURL(url => url.searchParams.get('q') === 'Alpha' && url.searchParams.has('region'));
+    await page.waitForURL(url => url.searchParams.get('q') === 'Alpha' && !url.searchParams.has('region'));
+    await main.getByRole('heading', {name:'Европа', exact:true}).waitFor();
+    await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    for (const width of [320,390,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Search results overflow at ' + width);
+    }
+    await main.getByRole('link', {name:'Европа', exact:true}).click();
+    await page.waitForURL(url => url.searchParams.get('q') === 'Alpha' && url.searchParams.get('region') === 'EU');
     // Opened directly, a table has two text fields: Enter must work in both.
     for (const [field, value, param] of [['searchbox', 'Alpha', 'q'], ['spinbutton', '2', 'rank']]) {
         await page.goto(base + '/leaderboards/?region=EU');
