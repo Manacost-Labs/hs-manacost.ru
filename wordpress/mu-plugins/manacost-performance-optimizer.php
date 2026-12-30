@@ -601,6 +601,11 @@ final class Manacost_Performance_Optimizer {
 					}
 				}
 
+				if ( $use_compact ) {
+					$mobile_url  = Manacost_Article_Cover::negotiated_cover_url( $mobile_url );
+					$desktop_url = Manacost_Article_Cover::negotiated_cover_url( $desktop_url );
+				}
+
 				$alt      = self::extract_attr( $matches[1], 'title' );
 				$is_first = 0 === $seen;
 				$seen++;
