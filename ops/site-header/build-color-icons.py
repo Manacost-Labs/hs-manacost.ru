@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Rebuilds the colour icon block in site-header.css from ops/site-header/icons/*.svg.
 
-The colour icons are our own drawings on a 32x32 box. Each object is lit from the top left and has a light side, a main
-colour, a shade and an outline in the dark tone of its material: it stays readable at 22-32px on the dark grey header.
+The colour icons are our own drawings on a 32x32 box. Each object is lit from the top left: gradients give its body
+volume, a thin bevel marks its edge and a near-black contour in the tone of its material parts it from the next object. It
+stays readable at 22-32px on the dark grey header.
 The stylesheet carries them as background pictures, so the page has no icon markup.
 
 Usage:
@@ -19,13 +20,14 @@ CSS = ROOT / "wordpress/mu-plugins/hs-manacost-site-header/site-header.css"
 ICONS = Path(__file__).resolve().parent / "icons"
 START, END = "/* color-icons:start", "/* color-icons:end */"
 # Shapes and gradients only: a picture in a stylesheet must not carry scripts, links or outside files.
-TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "defs", "linearGradient", "stop"}
+TAGS = {"svg", "g", "path", "rect", "circle", "ellipse", "defs", "linearGradient", "radialGradient", "stop"}
 GEOMETRY = {"viewBox", "d", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "transform", "offset", "id"}
 STROKES = {"stroke-width", "stroke-linecap", "stroke-linejoin"}
 PAINT = {"fill", "stroke", "stop-color"}
 OPENING = '<svg xmlns="http://www.w3.org/2000/svg" '
 PLAIN = re.compile(r"[\w .,%()-]*", re.ASCII)
-COLOUR = re.compile(r"none|#[0-9a-f]{3}(?:[0-9a-f]{3})?|url\(#([a-z])\)")
+COLOUR = re.compile(r"none|#[0-9a-f]{3}(?:[0-9a-f]{3})?|url\(#([a-z]{2})\)")
+OPACITY = re.compile(r"\.\d{1,2}", re.ASCII)
 ESCAPES = {"%": "%25", '"': "'", "#": "%23", "<": "%3C", ">": "%3E"}
 
 
@@ -34,14 +36,15 @@ def rule(file: Path) -> str:
     if any(mark in source for mark in ("\n", "\\", "<?", "<!")) or source.count("xmlns") != 1 or not source.startswith(OPENING):
         raise SystemExit(f"{file.name}: expected one line with the <svg> element alone")
     nodes = list(ET.fromstring(source).iter())
-    gradients = {node.get("id") for node in nodes if node.tag.endswith("linearGradient")}
+    gradients = {node.get("id") for node in nodes if node.tag.endswith("Gradient")}
     for node in nodes:
         tag = node.tag.rpartition("}")[2]
         if tag not in TAGS or (node.text or "").strip() or (node.tail or "").strip():
             raise SystemExit(f"{file.name}: <{tag}> is not a plain shape")
         for name, value in node.attrib.items():
             paint = COLOUR.fullmatch(value) if name in PAINT else None
-            if not (paint and paint[1] in gradients | {None}) and not (name in GEOMETRY | STROKES and PLAIN.fullmatch(value)):
+            plain = name in GEOMETRY | STROKES and PLAIN.fullmatch(value) or name == "opacity" and OPACITY.fullmatch(value)
+            if not (paint and paint[1] in gradients | {None}) and not plain:
                 raise SystemExit(f"{file.name}: {name}=\"{value}\" is not allowed")
     if not re.fullmatch(r"[a-z]+", file.stem) or 'viewBox="0 0 32 32"' not in source:
         raise SystemExit(f"{file.name}: expected a lowercase name and a 32x32 box")
