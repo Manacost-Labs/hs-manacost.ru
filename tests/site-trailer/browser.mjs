@@ -88,6 +88,10 @@ const played = page => reaches(page, () => {
 
 	await page.locator('.hs-trailer-strip__open').focus();
 	await page.keyboard.press('Enter');
+	check(await reaches(page, () => {
+		const go = document.querySelector('#hs-trailer[open] .hs-trailer__go');
+		return go && document.querySelector('#hs-trailer video').currentTime < 4 && 'Завести аккаунт' === go.textContent && '/account/' === go.pathname;
+	}), 'The button invites to sign up before the first part');
 	check(await played(page), 'The strip opens the player and the film plays');
 	check(!(await film(page)).muted && FILES.film.wide === (await film(page)).src, 'The horizontal film plays with sound');
 	check(0 === await page.locator('#hs-trailer-mini').count(), 'The window gives way to the player');
@@ -151,6 +155,54 @@ const played = page => reaches(page, () => {
 	await page.locator('.hs-trailer-mini__close').click();
 	check(0 === await page.locator('#hs-trailer-mini').count() && 'strip' === await state(page), 'The cross on the window leaves the strip');
 	check(await page.evaluate(() => document.activeElement.matches('.hs-trailer-strip__open')), 'The keyboard goes on from the strip');
+	await context.close();
+}
+
+// Two tabs: what was put away in one stays away in the other, whose own window goes too.
+{
+	const { context, page, goto } = await reader(1440, 900);
+	await goto();
+	await page.locator('#hs-trailer-mini').waitFor();
+	const second = await context.newPage();
+	await second.goto(base + '/');
+	await second.locator('.hs-trailer-strip__hide').click();
+	check(await reaches(page, () => !document.querySelector('#hs-trailer-mini')) && '.manacost-telegram-news' === await shown(page), 'The other tab lets the trailer go');
+	check(await page.evaluate(key => {
+		window.hsTrailer.save('strip');
+		return 'done' === localStorage.getItem(key);
+	}, KEY), 'Nothing brings a finished trailer back');
+	await context.close();
+}
+
+// The styles are late: the window that waited for them does not stay behind the player.
+{
+	const { context, page, goto } = await reader(1440, 900);
+	let release;
+	const held = new Promise(resolve => { release = resolve; });
+	await page.route('**/hs-site-trailer/trailer.css*', async route => { await held; await route.continue(); });
+	const asked = page.waitForRequest('**/hs-site-trailer/trailer.css*');
+	await goto();
+	await asked;
+	await page.locator('.hs-trailer-strip__open').click();
+	release();
+	check(await played(page) && 0 === await page.locator('#hs-trailer-mini').count(), 'Only the player opens');
+	// Leaving for a feature is a choice as well.
+	await page.locator('.hs-trailer__parts button').filter({ hasText: 'Карты' }).click();
+	await page.locator('.hs-trailer__go').click({ noWaitAfter: true });
+	await page.waitForURL('**/library/**', { waitUntil: 'commit' });
+	check('strip' === await state(page), 'The page of the feature has no window over it');
+	await context.close();
+}
+
+// A browser that keeps nothing cannot count the pages: the strip only.
+{
+	const { context, page, goto } = await reader(1440, 900);
+	await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('refused', 'QuotaExceededError'); }; });
+	await goto();
+	await page.waitForTimeout(3500);
+	check('.hs-trailer-strip' === await shown(page) && 0 === await page.locator('#hs-trailer-mini').count(), 'No window without storage');
+	await page.locator('.hs-trailer-strip__hide').click();
+	check('.manacost-telegram-news' === await shown(page), 'The strip still closes');
 	await context.close();
 }
 

@@ -15,14 +15,20 @@
 	trailer.mark = function () {
 		d.documentElement.classList.toggle('hs-trailer-on', 'done' !== trailer.state());
 	};
+	/** Whether the browser keeps the choice; private mode may hold it only until the next page. */
 	trailer.save = function (value) {
-		memory = value;
-		try {
-			w.localStorage.setItem(trailer.key, value);
-		} catch (err) {
-			// Private mode: the choice lasts until the next page.
+		var kept = true;
+		// Another tab may have finished with the trailer; nothing brings it back.
+		if ('done' !== trailer.state()) {
+			memory = value;
+			try {
+				w.localStorage.setItem(trailer.key, value);
+			} catch (err) {
+				kept = false;
+			}
 		}
 		trailer.mark();
+		return kept;
 	};
 	w.hsTrailer = trailer;
 	trailer.mark();

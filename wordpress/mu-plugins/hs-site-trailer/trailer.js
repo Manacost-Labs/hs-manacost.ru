@@ -3,7 +3,7 @@
 	'use strict';
 
 	var trailer = w.hsTrailer;
-	if (!trailer || 'done' === trailer.state()) {
+	if (!trailer) {
 		return;
 	}
 
@@ -37,7 +37,7 @@
 	var mini = null;
 	var dialog = null;
 	var film, parts, go, trouble;
-	var part = -1;
+	var part = null;
 	var watched = false;
 
 	/** Counts openings and choices in the site's own Plausible; nothing about the reader. */
@@ -91,11 +91,11 @@
 
 	function showMini() {
 		var pages = Number(trailer.state()) + 1;
-		// NaN after 'strip' or 'done', also when another tab made the choice meanwhile.
-		if (!(pages <= PAGES) || mini || (dialog && dialog.open)) {
+		// NaN after 'strip' or 'done', also when another tab made the choice meanwhile. Without storage the pages
+		// cannot be counted, and the strip alone invites.
+		if (!(pages <= PAGES) || mini || (dialog && dialog.open) || !trailer.save(pages < PAGES ? String(pages) : 'strip')) {
 			return;
 		}
-		trailer.save(pages < PAGES ? String(pages) : 'strip');
 		var picture = source('loop');
 		mini = d.createElement('aside');
 		mini.id = 'hs-trailer-mini';
@@ -120,6 +120,13 @@
 			play(video).catch(ignore);
 		}
 		d.body.append(mini);
+	}
+
+	/** The choice made in another tab, or on the page the reader comes back from, holds here too. */
+	function agree() {
+		if (isNaN(trailer.state())) {
+			removeMini();
+		}
 	}
 
 	/** Not over an open window of the page, on a phone turned on its side, nor on a page nobody looks at yet. */
@@ -167,6 +174,8 @@
 			trouble.hidden = true;
 		});
 		go.addEventListener('click', function () {
+			// The next page belongs to the feature.
+			trailer.save('strip');
 			tell('go', go.getAttribute('href'));
 		});
 		dialog.addEventListener('click', function (event) {
@@ -243,6 +252,11 @@
 		start();
 		styled().then(function () {
 			if (!dialog.open) {
+				// The window may have been waiting for the same styles, the film may have run ahead of the picture.
+				removeMini();
+				if (film.currentTime > 0.5) {
+					film.currentTime = 0;
+				}
 				dialog.showModal();
 				root.classList.add('hs-trailer-open');
 				tell('open', from);
@@ -299,6 +313,14 @@
 				break;
 		}
 	});
+
+	w.addEventListener('storage', function (event) {
+		// Without a name the whole storage was cleared.
+		if (!event.key || trailer.key === event.key) {
+			agree();
+		}
+	});
+	w.addEventListener('pageshow', agree);
 
 	if (!trailer.quiet && Number(trailer.state()) < PAGES) {
 		var offered = false;
