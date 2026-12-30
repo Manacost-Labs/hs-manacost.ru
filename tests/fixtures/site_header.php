@@ -321,7 +321,6 @@ foreach ( array_merge( HS_Manacost_Site_Header_Render::LINE_ICONS, HS_Manacost_S
 	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
 }
 
-// Compare the actual masks across all columns of each dropdown and its phone level.
 // Banners: «Колоды» and «Гайды» have a row of pictures under the crests, «Мета» four tiles like «Поля сражений»; phones
 // show the same pictures two a row. Each one has its own art.
 foreach ( array(
@@ -339,6 +338,7 @@ foreach ( array(
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[@href="https://hs-manacost.ru/avtory/"]' )->length, 'The authors page is in «Гайды»' );
 
+// Compare the actual masks across all columns of each dropdown and its phone level.
 // Picture tiles and class crests use their own artwork. Ignore trailing navigation arrows.
 preg_match_all( '/\.hs-hdr__i--([a-z]+) \{ --hh-i: url\("([^"]+)"\)/', $css, $rules );
 $masks = array_combine( $rules[1], $rules[2] );

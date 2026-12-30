@@ -123,8 +123,10 @@ def check() -> int:
                     problems.append(f"{path}: {image.format} {image.size}")
             if path.stat().st_size > art.budget:
                 problems.append(f"{path}: {path.stat().st_size} bytes > {art.budget}")
-        extra = sorted(p.name for p in art.folder.glob("*") if p.stem not in art.crops and p.stem not in art.kept)
-        problems += [f"unexpected file {name}" for name in extra]
+        expected = {f"{name}.webp" for name in (*art.crops, *art.kept)}
+        present = {path.name for path in art.folder.iterdir()}
+        problems += [f"unexpected file {name}" for name in sorted(present - expected)]
+        problems += [f"{name} is missing" for name in sorted({f"{name}.webp" for name in art.kept} - present)]
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

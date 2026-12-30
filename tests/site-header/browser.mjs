@@ -313,6 +313,8 @@ for (const width of [1019, 1440]) {
 	await phone.click('[data-hs-open="guides"]');
 	const boxes = await phone.locator('#hs-hdr-lv-guides .hs-hdr__tile').evaluateAll(items => items.map(item => { const b = item.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; }));
 	check(boxes.length === 3 && boxes[0][1] === boxes[1][1] && boxes[2][1] > boxes[0][1] && boxes[2][2] >= boxes[0][2] * 2, `Phone: three pictures of «Гайды» without a hole: ${JSON.stringify(boxes)}`);
+	await phone.locator('#hs-hdr-lv-guides .hs-hdr__tile').first().evaluate(item => item.setAttribute('aria-current', 'page'));
+	check(await reaches(phone, () => getComputedStyle(document.querySelector('#hs-hdr-lv-guides .hs-hdr__tile'), '::after').opacity === '1'), 'The picture of the current page keeps its gold frame');
 	await phoneContext.close();
 }
 
