@@ -5915,7 +5915,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 191
+        "line": 209
       },
       {
         "name": "hs_leaderboards_snapshot",
@@ -8176,7 +8176,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 496
+        "line": 497
       },
       {
         "name": "td_011",
