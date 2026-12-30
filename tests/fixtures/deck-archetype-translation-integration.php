@@ -362,6 +362,7 @@ $at_dictionary["C'Thun DH"] = "К'Тун Охотник на демонов";
 $at_http['table_map'] = array(
     'Thief Priest' => 'Азалина Жрец',
     'Holy Paladin' => 'Паладин Света',
+    'Fixture Paladin' => 'Первый Паладин',
 );
 $at_http['revision'] = 8;
 $at_http['etag'] = '"r8"';
@@ -776,13 +777,16 @@ delete_transient(Unified_HS_HSReplay_Titles::COOLDOWN);
 delete_option(Unified_HS_HSReplay_Titles::OPTION);
 
 // Dictionary update action marks graphs cache stale so next request sees revision 9 immediately.
+hs_integration_assert(hs_parses_graphs_translate_archetype('Fixture Paladin', $at_graph_names) === 'Первый Паладин', 'Initial radar fallback translation');
 $at_http['table_map']['Holy Paladin'] = 'Светлый Паладин';
+$at_http['table_map']['Fixture Paladin'] = 'Второй Паладин';
 $at_http['revision'] = 9;
 $at_http['etag'] = '"r9"';
 Unified_HS_Archetype_Translations::refresh_dictionary();
 $at_graph_names_after = hs_parses_graphs_archetype_names();
 hs_integration_assert(
-    hs_parses_graphs_translate_archetype('Holy Paladin', $at_graph_names_after) === 'Светлый Паладин',
+    hs_parses_graphs_translate_archetype('Holy Paladin', $at_graph_names_after) === 'Паладин Света'
+        && hs_parses_graphs_translate_archetype('Fixture Paladin', $at_graph_names_after) === 'Второй Паладин',
     'graphs archetype cache must refresh immediately after a dictionary update'
 );
 hs_parses_graphs_invalidate_archetype_cache(true);

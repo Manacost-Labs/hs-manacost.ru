@@ -213,7 +213,7 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 		}
 
 		if ( class_exists( 'HS_Archetypes_Labels' ) ) {
-			$labelled = HS_Archetypes_Labels::heading( $raw );
+			$labelled = HS_Archetypes_Labels::public_heading( $raw );
 			if ( '' !== $labelled && $labelled !== $raw && self::has_cyrillic( $labelled ) ) {
 				return array( $labelled, $permalink );
 			}

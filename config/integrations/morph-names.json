@@ -1,0 +1,21 @@
+{
+  "name": "morph-names",
+  "owner": "hs-archetypes MU plugin",
+  "purpose": "Refresh the public Russian archetype labels shared by the meta tables, guides and deck links.",
+  "direction": "outbound",
+  "endpoints": {
+    "revision": "GET https://api.github.com/repos/Manacost-Labs/Morph/commits/main with Accept application/vnd.github.sha",
+    "names": "GET https://raw.githubusercontent.com/Manacost-Labs/Morph/{sha}/data/names/{standard,wild}.json at the same 40-hex revision"
+  },
+  "authentication": {"provider": "none, public repository", "wordpress": "hourly catalogue cron under its existing lock"},
+  "data_classes": ["public Git revision", "public English and Russian archetype names"],
+  "timeout_seconds": 3,
+  "retry": {"max_attempts": 1, "redirects": "none", "backoff": "next hourly cron, honour numeric Retry-After on HTTP 403 and 429 for up to one day"},
+  "idempotency": "An unchanged commit needs no dictionary downloads or writes. Both formats are published as one non-autoloaded option.",
+  "rate_limit": "One revision check per hour plus two files on a new revision. Limit each response to 256 KiB.",
+  "observability": {"hooks": ["hs_archetypes_morph_result"], "fields": "result code only, with revision and publication time in hs_archetypes_morph_names"},
+  "degradation": "Retain the previous pair on any failure, including a loss of more than ten percent of entries. Start from the bundled JSON.",
+  "disable_switch": {"option": "hs_archetypes_morph_disabled", "disabled_value": 1, "owner": "site operator", "effect": "suspend remote refresh and keep the last local dictionary"},
+  "privacy": "No deck codes, visitor data, cookies or credentials are sent to GitHub.",
+  "rollback": "Disable refresh and revert the code via the release pipeline. No term, post or imported record is rewritten."
+}

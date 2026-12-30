@@ -221,7 +221,13 @@ final class HS_Leaderboards_Board {
 	 * @param bool                     $narrow Whether the name of the deck has no room.
 	 */
 	private static function deck( array $args, bool $narrow ): string {
-		$deck  = HS_Leaderboards_Places::deck( (string) $args['mode'], (string) $args['region'], (string) $args['player'] );
+		$deck = HS_Leaderboards_Places::deck( (string) $args['mode'], (string) $args['region'], (string) $args['player'] );
+		if ( ! empty( $deck['name'] ) && class_exists( HS_Archetypes_Morph::class ) ) {
+			$translated = HS_Archetypes_Morph::label( HS_Archetypes_Data::slug( $deck['name'] ) );
+			if ( '' !== $translated ) {
+				$deck['label'] = $translated;
+			}
+		}
 		$label = $deck && ! $narrow ? (string) $deck['label'] : 'Колоды';
 		$crest = $deck ? '<img src="' . esc_url( HS_Archetypes_Render_Parts::crest_url( (string) $deck['class'] ) ) . '" width="22" height="22" alt="" loading="lazy" decoding="async">' : '';
 		return '<a class="lb-deck" href="' . esc_url( self::url( $args ) ) . '#lb-decks" title="' . esc_attr( $deck ? 'Последняя колода: ' . $deck['label'] : 'Колоды игрока' ) . '">'

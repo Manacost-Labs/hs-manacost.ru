@@ -20,9 +20,9 @@ $mages = array(
 );
 $expected = $mages;
 $expected['summoner-mage']['name'] = 'Маг-призыватель';
-foreach ( array( HS_Archetypes_Data::items( 'standard' ), HS_Archetypes_Links::translate( $mages ) ) as $rows ) {
-	if ( $expected !== $rows ) {
-		throw new RuntimeException( 'Ambiguous mage names or changed measurements' );
-	}
+$public = $mages;
+$public['summoner-mage']['alias'] = 'Маг-призыватель';
+if ( $expected !== HS_Archetypes_Links::translate( $mages ) || $public !== HS_Archetypes_Data::items( 'standard' ) ) {
+	throw new RuntimeException( 'Changed mage identities, search aliases or measurements' );
 }
 echo "Mage identity OK\n";

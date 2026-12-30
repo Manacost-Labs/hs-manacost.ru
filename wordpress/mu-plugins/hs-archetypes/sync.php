@@ -57,7 +57,7 @@ final class HS_Archetypes_Sync {
 
 	/** Hourly entry point. */
 	public static function cron(): void {
-		self::run();
+		self::run( true, true );
 	}
 
 	/** Follow-up entry point: resume deferred slices, details and card names. */
@@ -69,9 +69,10 @@ final class HS_Archetypes_Sync {
 	 * One bounded import pass.
 	 *
 	 * @param bool $lists Whether to refresh the catalogue and slices too.
+	 * @param bool $morph Refresh the public dictionary on the hourly hook only.
 	 * @return Stats
 	 */
-	public static function run( bool $lists = true ): array {
+	public static function run( bool $lists = true, bool $morph = false ): array {
 		$stats = array(
 			'updated'   => 0,
 			'unchanged' => 0,
@@ -140,6 +141,7 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Data::mark_updated( $assets['paths'] );
 				$purge = array_merge( $purge, $assets['paths'] );
 			}
+			$purge = array_merge( $purge, self::refresh_names( $morph ) );
 			if ( $purge ) {
 				$purge[] = HS_Archetypes_Seo::SITEMAP_PATH;
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
@@ -153,6 +155,27 @@ final class HS_Archetypes_Sync {
 		}
 		do_action( 'hs_archetypes_sync_result', $stats );
 		return $stats;
+	}
+
+	/**
+	 * Invalidate cached deck cards and public pages only after publishing both files.
+	 *
+	 * @param bool $hourly Whether the hourly hook started this pass.
+	 * @return list<string>
+	 */
+	private static function refresh_names( bool $hourly ): array {
+		if ( ! $hourly || ! class_exists( HS_Archetypes_Morph::class ) || ! is_readable( __DIR__ . '/morph-sync.php' ) ) {
+			return array();
+		}
+		require_once __DIR__ . '/morph-sync.php';
+		if ( ! HS_Archetypes_Morph_Sync::refresh() ) {
+			return array();
+		}
+		do_action( 'hs_archetypes_lookup_updated' );
+		return array_merge(
+			HS_Archetypes_Page::paths(),
+			array( '/', '/meta/', '/meta/wild/', '/matchups/', '/matchups/wild/', '/vs-radar/', '/leaderboards/', '/streamers/', '/fun-decks/', '/hearthstone-top-decks/' )
+		);
 	}
 
 	/**

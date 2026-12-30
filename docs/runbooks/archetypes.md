@@ -308,6 +308,22 @@ The Data API collects the statistics upstream (see the API repository `Manacost-
   section is off.
 - Menu: Колоды → Мета → «Архетипы», hidden while the section is off.
 
+## Morph names
+
+The hourly catalogue hook checks the main commit of Manacost-Labs/Morph. Only a new
+commit triggers downloads of both files under data/names at that SHA. The last
+complete pair lives in the non-autoloaded option `hs_archetypes_morph_names` with
+`sha` and `updated`. Before the first success the site reads the packaged JSON.
+Malformed files or the loss of more than 10% of either dictionary retain the old pair.
+Check `hs_archetypes_morph_result` for the outcome. The option
+`hs_archetypes_morph_disabled` pauses downloads when set to 1.
+
+The display layer combines Standard and Wild in that order. The catalogue, guides,
+meta, matchups, radar and linked decks keep stable URLs even when names coincide.
+Imports, term assignments and manually authored titles retain their own identities.
+A change purges both formats and guide pages on both hosts. Individual library
+and player pages pick up the labels when their cached HTML expires.
+
 ## Operations
 
 - Switch the section off without a deploy: `wp option update hs_archetypes_disabled 1`.

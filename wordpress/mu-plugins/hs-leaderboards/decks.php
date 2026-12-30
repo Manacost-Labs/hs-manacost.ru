@@ -172,7 +172,8 @@ final class HS_Leaderboards_Decks {
 		$kinds = array();
 		foreach ( $decks as $deck ) {
 			// A deck without a name of its own is like no other.
-			$name             = self::kind( (string) $deck['label'] );
+			$identity         = (string) ( $deck['name'] ?? '' );
+			$name             = self::kind( '' !== $identity && HS_Archetypes_Data::normalize_class( $identity ) !== $deck['class'] ? $identity : (string) $deck['label'] );
 			$named            = '' !== $name && self::kind( HS_Archetypes_Data::CLASSES[ $deck['class'] ] ) !== $name;
 			$kind             = $deck['format'] . '|' . $deck['class'] . '|' . ( $named ? $name : $deck['code'] );
 			$kinds[ $kind ][] = $deck;
@@ -290,7 +291,7 @@ final class HS_Leaderboards_Decks {
 				'code'   => $code,
 				'class'  => $hero,
 				'format' => 1 === $data['format'] ? 'wild' : 'standard',
-				'name'   => '',
+				'name'   => class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::source( $id, $post->post_title ) : '',
 				'label'  => get_the_title( $post ),
 				'url'    => (string) get_permalink( $post ),
 				'played' => (int) get_post_time( 'U', true, $post ),

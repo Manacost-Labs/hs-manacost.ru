@@ -29,17 +29,19 @@ final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 		$found = self::listed( $home, $english );
 		if ( null === $found && $brawl ) {
 			$found = self::listed( 'standard', '' !== $short ? $short : $english );
-			if ( null !== $found && '' !== $short ) {
-				$found['name'] .= self::STANDARD_MARK;
-			}
 		}
-		return $found ?? array(
+		$found ??= array(
 			'slug'  => self::slug( $english ),
-			'name'  => self::russian( $english, '' !== $short ),
+			'name'  => self::russian( $english ),
 			'class' => self::class_of( $english ),
 			'art'   => $home,
 			'path'  => '',
 		);
+		// The Brawl lists both decks of such a pair, and Morph gives them one name.
+		if ( $brawl && '' !== $short && $found['name'] !== $english && ! str_ends_with( $found['name'], self::STANDARD_MARK ) ) {
+			$found['name'] .= self::STANDARD_MARK;
+		}
+		return $found;
 	}
 
 	/**
@@ -62,27 +64,22 @@ final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 	}
 
 	/**
-	 * Name from the site dictionary, from Morph, which drops the Standard mark, or from the class.
+	 * Name from Morph, the site dictionary or the class.
 	 *
-	 * @param string $english  Provider name.
-	 * @param bool   $standard Marked as a Standard deck.
+	 * @param string $english Provider name.
 	 */
-	private static function russian( string $english, bool $standard ): string {
+	private static function russian( string $english ): string {
 		$slug  = self::slug( $english );
 		$entry = array(
 			'en'   => $english,
 			'name' => $english,
 		);
 		$name  = HS_Archetypes_Data::display_name( $slug, (string) HS_Archetypes_Links::translate( array( $slug => $entry ) )[ $slug ]['name'] );
-		if ( $name !== $english ) {
-			return $name;
-		}
-		$name = HS_Archetypes_Data::morph_label( $english );
-		if ( '' === $name && preg_match( '/^(?:STD )?(XL )?(DH|DK|[A-Z][a-z]+(?: [A-Z][a-z]+)?)$/D', $english, $match ) ) {
+		if ( $name === $english && preg_match( '/^(?:STD )?(XL )?(DH|DK|[A-Z][a-z]+(?: [A-Z][a-z]+)?)$/D', $english, $match ) ) {
 			// Other decks of a class carry its name alone; XL decks have forty cards.
 			$class = 2 === strlen( $match[2] ) ? self::class_of( $match[2] ) : self::normalize_class( $match[2] );
-			$name  = '' === $class ? '' : ( '' === $match[1] ? '' : 'Ренатал ' ) . self::CLASSES[ $class ];
+			$name  = '' === $class ? $english : ( '' === $match[1] ? '' : 'Ренатал ' ) . self::CLASSES[ $class ];
 		}
-		return '' === $name ? $english : $name . ( $standard ? self::STANDARD_MARK : '' );
+		return $name;
 	}
 }

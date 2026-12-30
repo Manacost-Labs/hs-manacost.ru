@@ -34,7 +34,7 @@ curl -fsS "${url}?format=wild&hero=mage" > "$out/wild.html"
 curl -fsS "${url}?hero=warrior" > "$out/empty-warrior.html"
 grep -q 'Милл Паладин' "$out/default.html"
 grep -q 'data-hs-swap="fun-decks"' "$out/default.html"
-grep -q 'Чудесный Чудастер — Маг' "$out/wild.html"
+grep -q 'Колода Чудастера — Маг' "$out/wild.html"
 grep -q 'hs-fun-empty' "$out/empty-warrior.html"
 grep -q 'Показать все классы' "$out/empty-warrior.html"
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/default.html" --expect-canonical https://hs-manacost.ru/fun-decks/ --host primary

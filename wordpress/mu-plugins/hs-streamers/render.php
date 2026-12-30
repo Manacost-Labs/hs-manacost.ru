@@ -392,7 +392,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	 * @return array<string,mixed>
 	 */
 	public static function feed_item( array $deck ): array {
-		$name   = HS_Streamers_Parts::label( $deck );
+		$name   = HS_Streamers_Parts::display_label( $deck );
 		$hero   = $deck['class'];
 		$format = $deck['format'];
 		$slug   = HS_Archetypes_Data::slug( $deck['name'] );

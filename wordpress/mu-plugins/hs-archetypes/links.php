@@ -145,6 +145,40 @@ final class HS_Archetypes_Links {
 	}
 
 	/**
+	 * A saved title may already identify a different archetype after a manual reassignment.
+	 *
+	 * @param string $source English key recorded by a previous import.
+	 * @param string $title  Current stored title.
+	 */
+	public static function conflicting_title( string $source, string $title ): bool {
+		$key = trim( (string) apply_filters( 'hs_archetypes_term_key', '', $title ) );
+		if ( '' === $key ) {
+			return false;
+		}
+		$slug = HS_Archetypes_Values::slug( $source );
+		foreach ( self::lookup() as $set ) {
+			$matches = $set['names'][ $key ] ?? array();
+			if ( isset( $set['items'][ $slug ] ) && $matches && ! in_array( $slug, $matches, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Resolve compact deck names without loading the complete statistics.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function lookup(): array {
+		if ( null === self::$lookup ) {
+			$stored       = get_option( self::LOOKUP, array() );
+			self::$lookup = is_array( $stored ) ? $stored : array();
+		}
+		return self::$lookup;
+	}
+
+	/**
 	 * Archetype page of a feed deck: by the archetype of its code, else by its term, else by its names within its class.
 	 *
 	 * @param mixed $page Answer of an earlier filter.
@@ -156,16 +190,12 @@ final class HS_Archetypes_Links {
 			return $page;
 		}
 		$format = (string) ( $deck['format'] ?? '' );
-		if ( null === self::$lookup ) {
-			$stored       = get_option( self::LOOKUP, array() );
-			self::$lookup = is_array( $stored ) ? $stored : array();
-		}
 		/**
 		 * Lookup of the deck's format.
 		 *
 		 * @var array{terms: array<int, string>, names: array<string, list<string>>, items: array<string, array{0: string, 1: string}>}|null $set
 		 */
-		$set = self::$lookup[ $format ] ?? null;
+		$set = self::lookup()[ $format ] ?? null;
 		if ( ! is_array( $set ) ) {
 			return $page;
 		}

@@ -176,8 +176,8 @@
     $matrix = HS_Matchups_Data::view('standard', ['rank' => 'legend', 'class' => '', 'q' => '', 'deck' => 'archmage-paladin']);
     $meta = HS_Meta_Data::view('standard', HS_Meta_Data::selection(['rank' => 'all', 'period' => 'patch']));
     $rows = array_column($meta['rows'], null, 'slug');
-    foreach (['pure-paladin' => 'Чистый Паладин', 'archmage-paladin' => 'Паладин с Пленным верховным магом'] as $slug => $label) {
-        check($matrix['items'][$slug]['name'] === $label && $matrix['rows'][$slug] === $duel[$slug], 'Distinct names on the original matchup axes for ' . $slug);
+    foreach (['pure-paladin' => 'Чистый Паладин', 'archmage-paladin' => 'Чистый Паладин'] as $slug => $label) {
+        check($matrix['items'][$slug]['name'] === $label && $matrix['rows'][$slug] === $duel[$slug], 'Shared Morph labels on the original matchup axes for ' . $slug);
         check(($rows[$slug]['name'] ?? '') === $label && $rows[$slug]['games'] === 12345, 'Meta keeps each population under its own name for ' . $slug);
     }
     $card = HS_Archetypes_Links::deck_page(null, ['format' => 'wild', 'names' => ['XL HL Thief Priest'], 'class' => 'priest']);
@@ -206,14 +206,13 @@
         check(HS_Archetypes_Data::modified($format, HS_Archetypes_Data::slug($rhs)) === $prior,
             'An unchanged guide keeps its original date');
         $list = html_entity_decode(page(HS_Archetypes_Page::list_path($format)), ENT_QUOTES);
-        $names = [];
-        foreach ([$lhs => $distinctive, $rhs => $common] as $english => $word) {
+        foreach ([$lhs, $rhs] as $english) {
             $slug = HS_Archetypes_Data::slug($english);
             $url = HS_Archetypes_Page::detail_url($format, $slug);
             $item = HS_Archetypes_Data::item($format, $slug);
             $name = $item['name'];
-            $names[] = $name;
-            check(str_contains($name, $word) && ($item['class'] !== 'priest' || !str_contains($name, 'Разбойник')),
+
+            check($name === $listNames[$slug] && ($item['class'] !== 'priest' || !str_contains($name, 'Разбойник')),
                 'Russian name reflects the English identity and class of ' . $english . ': ' . $name);
             $html = html_entity_decode(page(wp_make_link_relative($url)), ENT_QUOTES);
             $graph->added = [];
@@ -232,7 +231,7 @@
                 'Consistent feed, heading, title, description and breadcrumbs for ' . $english);
             check(mb_strlen(HS_Archetypes_Seo::page_title()) <= 65, 'Long Wild names fit without a misleading or truncated topic');
         }
-        check($names[0] !== $names[1], 'Two distinct guides must not share a name: ' . $label);
+
     }
     $options = $initial;
     HS_Archetypes_Data::forget();
