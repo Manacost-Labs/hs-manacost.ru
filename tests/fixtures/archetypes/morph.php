@@ -32,3 +32,4 @@ foreach ([null, '{', '{}', str_replace('Burn Rogue', '<script>', $github[$base .
 $github[$head]['body'] = '../other';
 $count = count($fetches);
 check(!HS_Archetypes_Morph_Sync::refresh() && count($fetches) === $count + 1 && $options[$key] === $last, 'Reject invalid commit before forming URLs');
+check('Новое имя' === apply_filters('hs_decks_related_archetype_name', 'Burn Rogue'), 'Related deck heading uses the latest Morph version');

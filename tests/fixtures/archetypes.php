@@ -238,6 +238,7 @@ check($term === apply_filters('get_the_terms', [$term], 328131, 'deck_archetype'
     'Translate the related heading only, preserving terms for importers and matching');
 foreach ([
     ['Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'],
+    ['Aggro DK', 'Агро ДК', 'Агро Рыцарь смерти'],
     ['Archmage Paladin', 'Чистый Паладин', 'Чистый Паладин'],
     ['Pure Paladin', 'Чистый Паладин', 'Чистый Паладин'],
 ] as [$source, $stored, $expected]) {
@@ -812,6 +813,7 @@ check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131,
     && 'Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Command-line imports retain the English source');
 foreach ([
     ['Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'],
+    ['Aggro DK', 'Агро ДК', 'Агро Рыцарь смерти'],
     ['Archmage Paladin', 'Чистый Паладин', 'Чистый Паладин'],
 ] as [$source, $stored, $expected]) {
     $raw_title = $stored;

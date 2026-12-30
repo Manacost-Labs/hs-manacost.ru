@@ -172,7 +172,7 @@ final class HS_Archetypes_Labels {
 		add_filter( 'the_title', array( self::class, 'deck_title' ), 9, 2 );
 		add_filter( 'post_title', array( self::class, 'deck_title' ), 9, 3 );
 		add_filter( 'hs_decks_card_title', array( self::class, 'card_title' ), 10, 2 );
-		add_filter( 'hs_decks_related_archetype_name', array( self::class, 'heading' ) );
+		add_filter( 'hs_decks_related_archetype_name', array( self::class, 'public_heading' ) );
 	}
 
 	/**
@@ -225,9 +225,7 @@ final class HS_Archetypes_Labels {
 	 * @param int    $post_id WordPress ID.
 	 */
 	public static function card_title( string $title, int $post_id ): string {
-		static $stale = null;
-		$stale      ??= array_fill_keys( array_column( self::NAMES, 1 ), true );
-		if ( ! $post_id || ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) ) {
+		if ( ! $post_id || '' === $title ) {
 			return $title;
 		}
 
@@ -237,18 +235,29 @@ final class HS_Archetypes_Labels {
 		if ( ! $post || 'hs_deck' !== $post->post_type || $title !== $post->post_title || 'publish' !== get_post_status( $post ) ) {
 			return $title;
 		}
-		if ( isset( self::NAMES[ $title ] ) ) {
-			return self::public_heading( $title );
-		}
-
-		// A Russian label can belong to several archetypes. Verify the source
-		// and the last automated title so a later editorial change wins.
-		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
-		if ( ! is_string( $source ) || ( self::NAMES[ $source ][1] ?? '' ) !== $title
-			|| get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
+		$source = self::source( $post_id, $title );
+		if ( '' === $source ) {
 			return $title;
 		}
-		return self::public_heading( $source );
+		$label = self::public_heading( $source );
+		return $label === $source ? $title : $label;
+	}
+
+	/**
+	 * Preserve the original identity for grouping, even when two labels coincide.
+	 *
+	 * @param int    $post_id Deck ID.
+	 * @param string $title Stored title.
+	 */
+	public static function source( int $post_id, string $title ): string {
+		if ( isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/^[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) ) ) {
+			return $title;
+		}
+		if ( '' === $title || get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
+			return '';
+		}
+		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
+		return is_string( $source ) ? $source : '';
 	}
 
 	/**
@@ -256,7 +265,7 @@ final class HS_Archetypes_Labels {
 	 *
 	 * @param string $english Known automatic title.
 	 */
-	private static function public_heading( string $english ): string {
+	public static function public_heading( string $english ): string {
 		$label = class_exists( HS_Archetypes_Morph::class ) ? HS_Archetypes_Morph::label( HS_Archetypes_Values::slug( $english ) ) : '';
 		return '' !== $label ? $label : self::heading( $english );
 	}

@@ -433,7 +433,7 @@ function get_post_meta( $id, $key, $single ) {
 		return ( array( 16 => '_hide_from_feed', 17 => '_hs_deck_archived' )[ $id ] ?? '' ) === $key ? '1' : '0';
 	}
 	$meta = array( '_deck_peak' => '#3 Legend', '_deck_wins' => '30', '_deck_losses' => '10' );
-	return '_deck_code' === $key ? $GLOBALS['feed_codes'][ $id ] : $meta[ $key ];
+	return '_deck_code' === $key ? $GLOBALS['feed_codes'][ $id ] : ( $meta[ $key ] ?? '' );
 }
 $own        = HS_Streamers_Data::view( 'snow_ice', array() )['filtered'];
 $feed_codes = array_fill( 11, 7, 'AAEBAf0EAA8BAgMEBQYHCAkKCwwNDg8A' );
@@ -466,6 +466,11 @@ $version = static fn( string $code, string $label, int $day, int $games ): array
 	'wins'   => $games,
 	'losses' => 0,
 );
+$shared = array(
+	array( 'name' => 'Archmage Paladin', 'class' => 'paladin' ) + $version( 'p1', 'Чистый Паладин', 1, 5 ),
+	array( 'name' => 'Pure Paladin', 'class' => 'paladin' ) + $version( 'p2', 'Чистый Паладин', 2, 8 ),
+);
+check( 2 === count( ( new ReflectionMethod( HS_Leaderboards_Decks::class, 'main' ) )->invoke( null, $shared ) ), 'Shared public names must not merge player archetypes' );
 $versions = static fn(): array => array( $version( 'new', 'Дракон Воин', 1, 5 ), $version( 'main', 'Дракон Воин', 3, 40 ), $version( 'old', 'Дракон Воин', 60, 900 ), $version( 'a', 'Воин', 2, 1 ), $version( 'b', 'Воин', 4, 9 ) );
 $hooks_before = $hooks['hs_leaderboards_player_decks'] ?? array();
 add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versions' === $slug ? $versions() : $decks, 99, 2 );
