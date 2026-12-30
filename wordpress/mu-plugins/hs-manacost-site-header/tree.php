@@ -246,7 +246,7 @@ return array(
 			'id'     => 'bg',
 			'label'  => 'Поля сражений',
 			'url'    => '/category/polya-srazhenij/',
-			'icon'   => 'shield',
+			'icon'   => 'minion',
 			'also'   => array( '/battleground/video/' ),
 			'groups' => array(
 				array(
@@ -428,13 +428,6 @@ return array(
 				),
 			),
 		),
-		array(
-			'id'    => 'news',
-			'label' => 'Новости',
-			'url'   => '/category/novosti/',
-			'icon'  => 'news',
-			'also'  => array( '/category/blog/', '/lenta-sajta-hearthstone/' ),
-		),
 	),
 	// Desktop second row: plain words, the pictures belong to the first row and the dropdowns.
 	'secondary' => array(
@@ -480,10 +473,6 @@ return array(
 			'label' => 'Стратегии БГ',
 			'url'   => '/battleground/strategies/',
 		),
-		array(
-			'label' => 'Новости',
-			'url'   => '/category/novosti/',
-		),
 	),
 	// Phone panel, first level: sections by id (one with groups opens its second level) and links.
 	'panel'     => array(
@@ -497,7 +486,6 @@ return array(
 		'bg',
 		'arena',
 		'guides',
-		'news',
 		array(
 			'label' => 'Потасовки',
 			'url'   => '/category/pot/',
