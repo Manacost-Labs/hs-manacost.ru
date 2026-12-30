@@ -126,7 +126,7 @@ try {
         // Format switch to Wild shows disambiguated Russian Whizbang titles and preserves list view.
         await main.locator('[data-hs-mode="wild"]').tap();
         await page.waitForURL(link => link.searchParams.get('format') === 'wild');
-        await main.locator('.deck-list-title').filter({ hasText: /^Чудесный Чудастер — Маг$/ }).first().waitFor();
+        await main.locator('.deck-list-title').filter({ hasText: /^Колода Чудастера — Маг$/ }).first().waitFor();
         await fits();
 
         // Keyboard class filter + Back button navigation.
