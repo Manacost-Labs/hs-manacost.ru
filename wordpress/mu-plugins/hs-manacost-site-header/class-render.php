@@ -21,7 +21,7 @@ final class HS_Manacost_Site_Header_Render {
 	public const LINE_ICONS = array( 'home', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun' );
 
 	/** Pages and sections: colour pictures (ops/site-header/build-color-icons.py). */
-	public const ICONS = array( 'book', 'build', 'calendar', 'cards', 'compare', 'crown', 'deck', 'feed', 'grid', 'groups', 'hero', 'house', 'library', 'map', 'medal', 'minion', 'mug', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'sword', 'trend', 'trophy' );
+	public const ICONS = array( 'bob', 'build', 'calendar', 'cap', 'cards', 'compare', 'crown', 'deck', 'feed', 'gate', 'grid', 'groups', 'hero', 'house', 'library', 'map', 'mask', 'medal', 'mug', 'orb', 'patch', 'plane', 'rated', 'reader', 'report', 'route', 'sword', 'tier', 'trend', 'trophy' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;

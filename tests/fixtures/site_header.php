@@ -137,7 +137,17 @@ foreach ( $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"h
 	preg_match( '/hs-hdr__i--([a-z]+)/', $picture->getAttribute( 'class' ), $m );
 	$pictures[] = $m[1];
 }
-check( array( 'trophy', 'cards', 'trend', 'minion', 'sword', 'book' ) === $pictures, 'Every name of the bar has its own picture: ' . implode( ', ', $pictures ) );
+check( array( 'trophy', 'cards', 'trend', 'bob', 'sword', 'cap' ) === $pictures, 'Every name of the bar has its own picture: ' . implode( ', ', $pictures ) );
+$nav    = HS_Manacost_Site_Header::tree();
+// Pictures the renderer sets itself: VIP, the cabinet, Telegram, «Главная» and a section's footer link.
+$owners = array_fill_keys( array( 'crown', 'reader', 'plane', 'house', 'grid' ), array( '' => true ) );
+foreach ( array_merge( $nav['sections'], $nav['panel'], ...array_map( static fn( $section ) => array_merge( ...array_column( $section['groups'], 'items' ) ), $nav['sections'] ) ) as $entry ) {
+	if ( is_array( $entry ) && isset( $entry['icon'] ) && ! str_starts_with( $entry['icon'], 'cls-' ) ) {
+		$owners[ $entry['icon'] ][ $entry['label'] ] = true;
+	}
+}
+$shared = array_keys( array_filter( $owners, static fn( $labels ) => count( $labels ) > 1 ) );
+check( count( $owners ) > 20 && ! $shared, 'No picture stands for two entries of the menu: ' . implode( ', ', $shared ) );
 $feed = $xp->query( '//*[@id="hs-hdr-panel"]/*[@data-hs-level="root"]/ul/li[1]/a' );
 check( 1 === $feed->length && 'Лента колод' === trim( $feed->item( 0 )->textContent ) && 'https://hs-manacost.ru/hearthstone-top-decks/' === $feed->item( 0 )->getAttribute( 'href' ), 'The phone panel starts with «Лента колод»' );
 check( 1 === $xp->query( '//*[@id="hs-hdr-panel"]//a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' )->length, 'The phone panel names the feed once' );
