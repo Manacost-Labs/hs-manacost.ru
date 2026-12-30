@@ -334,7 +334,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 
 	/* From 1141px, where the theme's box is 1124px and wider, a picture stands before each name and the arrow is 24px
-	   wide: a finger still hits it, a tap on the name follows the link. */
+	   wide, the least a finger hits; a tap on the name follows the link. */
 	@media (min-width: 1141px) {
 		.hs-hdr .hs-hdr__home {
 			inline-size: 40px;
@@ -363,23 +363,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 			color: var(--hh-text);
 		}
 
-		.hs-hdr .hs-hdr__caret:focus-visible {
-			outline-offset: -2px;
-		}
-
 		.hs-hdr .hs-hdr__vip {
 			padding-inline: 4px 6px;
-		}
-	}
-
-	/* Under a mouse alone the pointer opens a dropdown by itself: the arrow only says that there is one. */
-	@media (min-width: 1141px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-		.hs-hdr .hs-hdr__section .hs-hdr__label::after {
-			inset-inline: 11px -16px;
-		}
-
-		.hs-hdr .hs-hdr__caret {
-			inline-size: 18px;
 		}
 	}
 
@@ -551,8 +536,16 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		padding: 0 0 12px;
 	}
 
-	.hs-hdr .hs-hdr__dd > .hs-hdr__group--crests + .hs-hdr__group--line {
-		padding-block-start: 4px;
+	/* Banners: the pictures of «Колоды» and «Гайды» in one row, as many as are switched on. */
+	.hs-hdr .hs-hdr__banners {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		gap: 10px;
+		padding-block: 6px 8px;
+	}
+
+	.hs-hdr .hs-hdr__banners .hs-hdr__tile {
+		block-size: 112px;
 	}
 
 	/* Eleven classes in one row: «Чернокнижник» takes the room its name needs, the rest share what is left. */
@@ -1341,6 +1334,11 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	.hs-hdr .hs-hdr__level .hs-hdr__tile {
 		block-size: 78px;
 		font-size: 15px;
+	}
+
+	/* An odd last picture takes the whole row. */
+	.hs-hdr .hs-hdr__level .hs-hdr__tiles li:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
 	}
 
 	.hs-hdr .hs-hdr__level .hs-hdr__group--heroes {

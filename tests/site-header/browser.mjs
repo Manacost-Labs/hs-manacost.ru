@@ -95,7 +95,7 @@ check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__car
 
 // The bar: every dropdown shows its arrow at any width. A colour picture stands before every name from 1141px; the
 // narrower bar has the trophy alone. Nothing overlaps at any width. The stand's bar is as wide as the window, the site's
-// box is 1124px from 1141px on: `need` is the room that the bar takes there, with the cabinet button (46px) added.
+// box is 1124px from 1141px on and the home page's 1120px with side pictures: `need` is the room that the bar takes there, with the cabinet button (46px) added.
 for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1199, false], [1440, false], [1024, true], [1141, true], [1280, true], [1366, true]]) {
 	const barContext = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
 	const barPage = await barContext.newPage();
@@ -110,10 +110,10 @@ for (const [width, touch] of [[1019, false], [1140, false], [1141, false], [1199
 		return {
 			need: Math.round(box.width - document.querySelector('.hs-hdr__tools').getBoundingClientRect().left + last + (document.querySelector('.hs-hdr__account') ? 0 : 46)),
 			apart: parts.every((r, i) => i === 0 || r.left >= parts[i - 1].right - 0.5), inside: parts.every(r => r.left >= box.left && r.right <= box.right + 0.5),
-			pictures: pictures.length, drawn: pictures.every(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml') && el.offsetWidth === 28), carets: carets.filter(el => getComputedStyle(el).opacity === '1' && el.offsetWidth >= 18 && el.querySelector('.hs-hdr__i').offsetWidth === 18).length,
+			pictures: pictures.length, drawn: pictures.every(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml') && el.offsetWidth === 28), carets: carets.filter(el => getComputedStyle(el).opacity === '1' && el.offsetWidth >= 24 && el.querySelector('.hs-hdr__i').offsetWidth === 18).length,
 		};
 	});
-	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (width >= 1141 ? 6 : 1) && bar.carets === 5 && (width < 1141 || bar.need <= 1124), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
+	check(bar.apart && bar.inside && bar.drawn && bar.pictures === (width >= 1141 ? 6 : 1) && bar.carets === 5 && (width < 1141 || bar.need <= 1120), `Bar at ${width}px${touch ? ', touch' : ''}: ${JSON.stringify(bar)}`);
 	if (width >= 1141 && !touch) {
 		await barPage.locator('.hs-hdr__section .hs-hdr__label').first().focus();
 		await barPage.keyboard.press('Tab');
@@ -259,7 +259,7 @@ for (const width of [1019, 1100, 1140, 1141, 1440]) {
 		const row = await crests.evaluate(name => {
 			const dd = document.getElementById(`hs-hdr-dd-${name}`), box = dd.getBoundingClientRect();
 			const names = [...dd.querySelectorAll('.hs-hdr__crest .hs-hdr__text')].map(el => el.getBoundingClientRect());
-			const links = [...dd.querySelectorAll('.hs-hdr__line .hs-hdr__link')].map(el => el.getBoundingClientRect());
+			const links = [...dd.querySelectorAll('.hs-hdr__line .hs-hdr__link, .hs-hdr__banners .hs-hdr__tile')].map(el => el.getBoundingClientRect());
 			return {
 				crests: names.length, rows: new Set([...dd.querySelectorAll('.hs-hdr__crest')].map(el => Math.round(el.getBoundingClientRect().top))).size,
 				apart: names.every((r, i) => r.left >= box.left && r.right <= box.right && (i === 0 || r.left >= names[i - 1].right)),
@@ -286,6 +286,35 @@ await page.evaluate(([newest, next]) => {
 await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr__caret').click());
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
 await context.close();
+
+// Banners of «Колоды» and «Гайды»: one row of four equal pictures under the crests, fetched when the dropdown opens; on a
+// phone two a row, an odd last one across the row.
+for (const width of [1019, 1440]) {
+	const { context: bannerContext, page: banners } = await open(`${base}/`, width, 900);
+	const fetched = [];
+	banners.on('request', r => { if (r.url().includes('/hs-manacost-nav-menu/tiles/')) fetched.push(r.url()); });
+	for (const id of ['decks', 'guides']) {
+		const before = fetched.length;
+		await banners.click(`[data-hs-section="${id}"] .hs-hdr__caret`);
+		await banners.waitForFunction(section => [...document.querySelectorAll(`#hs-hdr-dd-${section} .hs-hdr__banners img`)].every(img => img.complete && img.naturalWidth === 480), id, { timeout: 10000 }).catch(() => {});
+		const row = await banners.locator(`#hs-hdr-dd-${id} .hs-hdr__banners .hs-hdr__tile`).evaluateAll(items => {
+			const boxes = items.map(item => item.getBoundingClientRect());
+			const box = items[0].closest('.hs-hdr__dd').getBoundingClientRect();
+			return { count: items.length, tops: new Set(boxes.map(b => b.top)).size, widths: new Set(boxes.map(b => Math.round(b.width))).size, inside: boxes.every(b => b.left >= box.left && b.right <= box.right), drawn: items.every(item => item.querySelector('img').naturalWidth === 480), named: items.every(item => { const text = item.querySelector('.hs-hdr__text'); return text.scrollWidth <= item.clientWidth - 24; }) };
+		});
+		check(row.count === 4 && row.tops === 1 && row.widths === 1 && row.inside && row.drawn && row.named, `Banners of ${id} at ${width}px: ${JSON.stringify(row)}`);
+		check(before === (id === 'decks' ? 0 : 4) && fetched.length === before + 4, `Banners of ${id} are fetched on open, once: ${fetched.length}`);
+	}
+	await bannerContext.close();
+}
+{
+	const { context: phoneContext, page: phone } = await open(`${base}/`, 390, 844, true);
+	await phone.click('.hs-hdr__menu');
+	await phone.click('[data-hs-open="guides"]');
+	const boxes = await phone.locator('#hs-hdr-lv-guides .hs-hdr__tile').evaluateAll(items => items.map(item => { const b = item.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; }));
+	check(boxes.length === 3 && boxes[0][1] === boxes[1][1] && boxes[2][1] > boxes[0][1] && boxes[2][2] >= boxes[0][2] * 2, `Phone: three pictures of «Гайды» without a hole: ${JSON.stringify(boxes)}`);
+	await phoneContext.close();
+}
 
 // Arena class pictures: twelve tiles above the line of links; no picture is fetched until the dropdown opens, the tiles keep
 // their shape while the pictures arrive, the keyboard reaches them with a visible frame; light and dark.
