@@ -249,6 +249,9 @@ foreach ([
     $title_meta[328131]['_hs_english_title_auto'] = 'Другой перевод';
     check($stored === apply_filters('the_title', $stored, 328131), 'Do not replace an editorial correction after automatic translation');
 }
+$raw_title = '777 Miracle Rogue';
+unset($title_meta);
+check('777 Миракл Разбойник' === apply_filters('the_title', $raw_title, 328131), 'Exact Morph keys can begin with digits');
 $raw_title = 'Herald Shaman';
 $title_meta[328131] = ['_hs_english_title_source' => 'STD Harold Shaman', '_hs_english_title_auto' => 'Шаман на возвещении'];
 $card_label = apply_filters('hs_decks_card_title', $raw_title, 328131);

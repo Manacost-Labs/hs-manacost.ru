@@ -250,14 +250,22 @@ final class HS_Archetypes_Labels {
 	 * @param string $title Stored title.
 	 */
 	public static function source( int $post_id, string $title ): string {
-		if ( isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/^[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) ) ) {
+		if ( isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) ) ) {
 			return $title;
 		}
 		if ( '' === $title || get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
 			return '';
 		}
 		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
-		return is_string( $source ) ? $source : '';
+		if ( ! is_string( $source ) || '' === $source ) {
+			return '';
+		}
+		// Known shared legacy terms are precisely why the original English key is needed.
+		if ( ( self::NAMES[ $source ][1] ?? '' ) !== $title && class_exists( HS_Archetypes_Links::class )
+			&& HS_Archetypes_Links::conflicting_title( $source, $title ) ) {
+			return '';
+		}
+		return $source;
 	}
 
 	/**
