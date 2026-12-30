@@ -176,11 +176,14 @@ final class HS_Meta_Page {
 		}
 		$view = HS_Meta_Data::view( $format, $filters );
 		if ( $view['failed'] && HS_Meta_Source::warm( $format, $filters ) ) {
-			self::purge();
 			$view = HS_Meta_Data::view( $format, $filters );
+			// The answer can be an empty slice, which is not stored and would clear the cache on every visit.
+			if ( $view['fetched'] > 0 ) {
+				self::purge();
+			}
 		}
 		if ( $view['failed'] ) {
-			// An outage is over in minutes; neither a browser, an edge nor WP Rocket may keep the message longer.
+			// An outage is over in minutes: no page cache keeps the message, only an open tab for up to ten of them.
 			nocache_headers();
 			add_filter( 'do_rocket_generate_caching_files', '__return_false' );
 		}

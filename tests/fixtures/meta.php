@@ -266,7 +266,9 @@ $snapshot = $options[$key];
 unset($options[$key]); // The archetype import has no Standard yet.
 HS_Archetypes_Data::forget();
 foreach (['wild' => ['vs' => 'mage'], 'standard' => []] as $format => $query) {
+    $api::$asked = [];
     $page = open_page($format, $query);
+    check(count($api::$asked) === 1, "An outage is asked about once ($format)");
     check(!$page['cached'] && str_contains($page['html'], 'временно недоступна'), "The message of an outage is not cached ($format)");
     check(!isset($transients['hs_meta_warm_standard']), 'A finished attempt frees the next one');
 }
@@ -294,10 +296,13 @@ $page = open_page('standard', ['class' => 'mage']);
 check($page['cached'] && str_contains($page['html'], 'Огненный маг') && array_column($api::$asked, 'format') === ['standard'], 'The first visitor reads one slice');
 check($purges === $lists && array_keys($options['hs_meta_slices']) === ['standard'], 'Pages kept without numbers are dropped once they arrive');
 open_page('standard');
-check(count($api::$asked) === 1, 'The next visitor reads the option');
+check(!HS_Meta_Source::warm('standard', HS_Meta_Data::DEFAULTS) && count($api::$asked) === 1, 'The next visitor reads the option');
+check(!isset($options['hs_meta_slices']['standard']['options']['period']['']), 'A period without a name is skipped');
 $options['hs_meta_slices'] = [];
 $api::$answers['standard'] = ['at' => null, 'data' => ['available' => false, 'items' => [], 'dimensions' => $known]];
+$purges = [];
 $page = open_page('standard');
+check(!$purges, 'An empty slice is not stored and purges nothing');
 check($page['cached'] && str_contains($page['html'], 'Нет данных') && isset($hooks['wp_robots'][1000]) && !$options['hs_meta_slices'], 'A slice the source has not collected is empty, not an outage');
 $api::$answers['standard'] = $answer($now, $decks);
 $options[$key] = $snapshot;
@@ -350,6 +355,12 @@ check(!preg_match('/<option[^>]* selected disabled/', $page) && str_contains($pa
 check(str_contains($panel, '<option value="patch_36.6">') && str_contains($panel, '<option value="black_empire_ban">') && str_contains($panel, '<option value="black_empire">Чёрная империя') && !str_contains($panel, 'value="brawl"') && !str_contains($panel, 'value="patch_37"'), 'Earlier patches and events follow the windows, the current one is not repeated');
 check(true === $options['hs_meta_slices']['wild']['options']['period']['patch'], 'A nameless period of the provider is not the current patch');
 check(HS_Meta_Data::selection(['period' => 'patch_36.6'])['period'] === 'patch_36.6', 'An earlier patch can be chosen');
+$kept = $options['hs_meta_slices'];
+$options['hs_meta_slices']['standard']['options']['rank']['all'] = false;
+HS_Meta_Source::forget();
+check(HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS)['options']['rank']['all'], 'A rank of the snapshot can be chosen before the slice reaches it');
+$options['hs_meta_slices'] = $kept;
+HS_Meta_Source::forget();
 
 // A deck outside the catalogue has a readable name and no link.
 check(array_column($newer['rows'], 'path', 'en') === ['Fire Mage' => '/archetypes/fire-mage/', 'XL Deckless Warlock' => '', 'STD Ramp Druid' => '', 'Ramp Druid' => '/archetypes/ramp-druid/'], 'Pages of the archetypes');

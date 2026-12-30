@@ -708,6 +708,10 @@
 		if (keep && options.nav.closest('details[open]')) {
 			keep.closest('details')?.setAttribute('open', '');
 		}
+		// Lists the reader unfolded in the form stay unfolded: a folded one could not take the focus back.
+		if (old.querySelector('form[data-hs-soft] details[open]')) {
+			element.querySelector('form[data-hs-soft] details')?.setAttribute('open', '');
+		}
 		const parts = dimmed(element, keep);
 		const held = old.style.minHeight;
 		element.style.minHeight = held;
