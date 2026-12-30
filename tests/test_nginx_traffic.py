@@ -279,7 +279,7 @@ http {{
 
         linux = MAC.replace("Macintosh; Intel Mac OS X 10_15_7", "X11; Linux x86_64")
         for path in ("/leaderboards/?region=eu&season=1&rank=2", "/meta/wild/?sort=a&min=1&class=mage&period=day",
-                     "/meta/brawl/?rank=all&period=day&min=10", "/meta/?vs=mage&coin=first&data=fresh"):
+                     "/meta/?vs=mage&coin=first&data=fresh"):
             self.assertEqual(ask(path=path)[1], "MISS")
             self.assertEqual(ask(path=path, browser=linux)[1], "BYPASS")
             self.assertEqual(ask(161, path=path, browser=linux)[1], "BYPASS")

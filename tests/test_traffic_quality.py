@@ -437,7 +437,7 @@ class RequestsTest(unittest.TestCase):
 
 class DayTest(unittest.TestCase):
     def test_rank_filters_are_specific_to_the_page(self):
-        for path in ("/meta", "/meta/wild", "/meta/brawl"):
+        for path in ("/meta", "/meta/wild"):
             self.assertIsNotNone(collect.rank_filters(path, "vs=mage&coin=first&data=fresh"))
             self.assertEqual(collect.rank_filters(path, "min=2&class=mage&period=day&utm_source=x"),
                              collect.rank_filters(path, "period=day&min=2&class=mage"))
@@ -474,7 +474,7 @@ class DayTest(unittest.TestCase):
             return {int(k) for k, v in people.items() if v["class"] == classify.AUTOMATED}
 
         self.assertEqual(judge(30), set(range(30)))
-        for path in ("/meta/", "/meta/wild/", "/meta/brawl/"):
+        for path in ("/meta/", "/meta/wild/"):
             self.assertEqual(judge(30, path=path), set(range(30)))
             self.assertEqual(judge(40, path=path, shared=True), set())
         self.assertEqual(judge(29), set())

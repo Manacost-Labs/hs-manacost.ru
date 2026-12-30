@@ -103,7 +103,7 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 		// Meta lists are noindex until their own default slice has rows for the current patch.
 		if ( class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled() ) {
 			foreach ( HS_Meta_Page::PATHS as $format => $path ) {
-				if ( HS_Meta_Data::view( $format, HS_Meta_Data::defaults( $format ) )['rows'] ) {
+				if ( HS_Meta_Data::view( $format, HS_Meta_Data::DEFAULTS )['rows'] ) {
 					$urls[] = home_url( $path );
 				}
 			}

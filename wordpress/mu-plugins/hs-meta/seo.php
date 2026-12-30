@@ -1,6 +1,6 @@
 <?php
 /**
- * Canonical, indexing and structured data for the meta lists.
+ * Canonical, indexing and structured data for the two meta lists.
  *
  * @package HSManacost
  */
@@ -17,13 +17,6 @@ require_once __DIR__ . '/../common-virtual-page/list-seo.php';
 final class HS_Meta_Seo {
 	use HS_Virtual_List_Seo;
 
-	/** Format => array( heading, search title, what the description is about, banner art ). */
-	public const TEXTS = array(
-		'standard' => array( 'Мета Hearthstone', 'Мета Hearthstone — лучшие колоды Стандарта', 'Стандарта', 'brann' ),
-		'wild'     => array( 'Мета Вольного формата', 'Мета Вольного формата Hearthstone — лучшие колоды', 'Вольного формата', 'elise' ),
-		'brawl'    => array( 'Мета Потасовки', 'Мета Потасовки Hearthstone — лучшие колоды недели', 'Потасовки', 'brawl' ),
-	);
-
 	/**
 	 * Use the same breadcrumb path on screen and in the graph.
 	 *
@@ -36,8 +29,8 @@ final class HS_Meta_Seo {
 			array( 'Колоды', '/hearthstone-top-decks/' ),
 			array( 'Мета', '/meta/' ),
 		);
-		if ( 'standard' !== $format ) {
-			$trail[] = array( 'wild' === $format ? 'Вольный формат' : HS_Meta_Source::FORMATS[ $format ][1], HS_Meta_Page::PATHS[ $format ] );
+		if ( 'wild' === $format ) {
+			$trail[] = array( 'Вольный формат', '/meta/wild/' );
 		}
 		return $trail;
 	}
@@ -50,13 +43,12 @@ final class HS_Meta_Seo {
 	 * @phpstan-param View $view
 	 */
 	public static function register( array $view, bool $filtered ): void {
-		$canonical = 'https://hs-manacost.ru' . HS_Meta_Page::PATHS[ $view['format'] ];
-
-		list( , $name, $about, $art ) = self::TEXTS[ $view['format'] ];
-
-		$title       = $name . ' | Манакост';
-		$description = 'Мета ' . $about . ' Hearthstone по рангам и классам. Винрейт, популярность, длительность партий и набор звёзд за час по каждому архетипу.';
-		self::list_meta( $title, $description, $canonical, HS_Archetypes_Render::category_base() . 'art/' . $art . '-1400.webp', $filtered || ! $view['rows'] );
+		$format      = $view['format'];
+		$wild        = 'wild' === $format;
+		$canonical   = 'https://hs-manacost.ru' . HS_Meta_Page::PATHS[ $format ];
+		$title       = $wild ? 'Мета Вольного формата Hearthstone — лучшие колоды | Манакост' : 'Мета Hearthstone — лучшие колоды Стандарта | Манакост';
+		$description = 'Мета ' . ( $wild ? 'Вольного формата' : 'Стандарта' ) . ' Hearthstone по рангам и классам. Винрейт, популярность, длительность партий и набор звёзд за час по каждому архетипу.';
+		self::list_meta( $title, $description, $canonical, HS_Archetypes_Render::category_base() . 'art/' . ( $wild ? 'elise' : 'brann' ) . '-1400.webp', $filtered || ! $view['rows'] );
 		self::schema( $view, $canonical, $title );
 	}
 

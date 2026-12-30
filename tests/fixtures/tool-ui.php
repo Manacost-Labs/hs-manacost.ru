@@ -42,6 +42,7 @@ if ( '--catalog' === ( $argv[1] ?? '' ) ) {
 	// No public route. Render the real controls and tile with local assets only.
 	$mu    = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/';
 	$css   = file_get_contents( $mu . 'hs-soft-nav/tools.css' );
+	$sheet = 'data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-soft-nav/modes.webp' ) );
 	require_once $mu . 'hs-card-tile/tile.php';
 	require_once $mu . 'hs-card-tile/deck.php';
 	?>
@@ -52,10 +53,7 @@ if ( '--catalog' === ( $argv[1] ?? '' ) ) {
 <title>Manacost · Игровые компоненты</title>
 <style>
 <?php
-	foreach ( array( 'modes', 'mode-brawl' ) as $sheet ) {
-		$css = str_replace( 'url("' . $sheet . '.webp")', 'url("data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-soft-nav/' . $sheet . '.webp' ) ) . '")', $css );
-	}
-	echo $css;
+	echo str_replace( 'url("modes.webp")', 'url("' . $sheet . '")', $css );
 	echo file_get_contents( $mu . 'hs-card-tile/tile.css' );
 	$feed = file_get_contents( $mu . '../plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' );
 	// Keep the catalogue offline, without unrelated theme assets or viewport rules.
@@ -74,7 +72,7 @@ header button { font: inherit; background: var(--hs-filter-panel); color: var(--
 <header><h1>Игровые компоненты</h1><button type="button" aria-pressed="false">Тёмная тема</button></header>
 <h2>Формат</h2>
 <div class="hs-mode-strip"><nav aria-label="Формат" data-hs-modes>
-<?php echo HS_Tool_Controls::modes( array( 'standard' => '/s/', 'wild' => '/w/', 'brawl' => '/t/', 'bg' => '/b/' ), 'standard', true ); ?>
+<?php echo HS_Tool_Controls::modes( array( 'standard' => '/s/', 'wild' => '/w/', 'bg' => '/b/' ), 'standard', true ); ?>
 </nav></div>
 <h2>Выборка</h2>
 <?php
@@ -88,7 +86,7 @@ header button { font: inherit; background: var(--hs-filter-panel); color: var(--
 	$crest = static fn( string $key ): string => 'data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-manacost-category-archive/crests/' . $key . '.webp' ) );
 	echo HS_Tool_Controls::bar( HS_Tool_Controls::filter( 'kind', 'Раздел', array( 'a' => array( 'Облики', '/a/' ), 'b' => array( 'Монеты', '/b/' ) ), 'a' ), '/a/', '<label><span>Поиск</span><input type="search" name="q" placeholder="Герой"></label><label><span>Редкость</span><select name="r"><option value="">Любая редкость</option><option value="1">Легендарная</option></select></label>', str_replace( array( 'src="/mage"', 'src="/druid"' ), array( 'src="' . $crest( 'mage' ) . '"', 'src="' . $crest( 'druid' ) . '"' ), HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), 'mage' => array( 'Маг', '/m/', '/mage' ), 'druid' => array( 'Друид', '/d/', '/druid', 'Друид — нет колод', true ) ), '' ) ) );
 	$list = static fn( string $label, string ...$options ): string => '<label><span>' . $label . '</span><select name="' . md5( $label ) . '"><option value="">' . implode( '</option><option>', $options ) . '</option></select></label>';
-	echo HS_Tool_Controls::bar( HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( array( 'standard' => '/s/', 'wild' => '/w/', 'brawl' => '/t/' ), 'brawl' ) ), '/a/', $list( 'Ранг', 'Все ранги', 'Легенда' ) . $list( 'Период', 'Неделя', '3 дня' ) . HS_Tool_Controls::more( $list( 'Противник', 'Против всех', 'Против мага' ) . $list( 'Монетка', 'Любой ход', 'Первый ход' ) . $list( 'Регион', 'Все регионы', 'Европа' ), false ) );
+	echo HS_Tool_Controls::bar( HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( array( 'standard' => '/s/', 'wild' => '/w/' ), 'wild' ) ), '/a/', $list( 'Ранг', 'Все ранги', 'Легенда' ) . $list( 'Период', 'Неделя', '3 дня' ) . HS_Tool_Controls::more( $list( 'Противник', 'Против всех', 'Против мага' ) . $list( 'Монетка', 'Любой ход', 'Первый ход' ) . $list( 'Регион', 'Все регионы', 'Европа' ), false ) );
 	echo HS_Tool_Controls::section( 'Декабрь 2026', '9 обликов' );
 	echo HS_Section_Links::html( 'Ещё по мете', array( array( '/meta/', 'Мета' ), array( '/archetypes/', 'Архетипы' ), array( '/matchups/', 'Матчапы' ) ) );
 	echo '<div style="height:180px;max-width:240px;display:grid">' . HS_Tool_Controls::cover( '', '<strong>Арт не пришёл</strong><small>Маг</small>' ) . '</div>';

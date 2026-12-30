@@ -219,7 +219,7 @@ http {{
         self.start(chrome="on")
         agent = CHROME.replace("Windows NT 10.0; Win64; x64", "X11; Linux x86_64")
         for path in ("/leaderboards/?region=eu&season=1&rank=2", "/meta/?sort=a&min=1&class=mage&period=day",
-                     "/meta/wild/?rank=1&class=mage&sort=a&min=2", "/meta/brawl/?rank=all&period=day&min=10",
+                     "/meta/wild/?rank=1&class=mage&sort=a&min=2",
                      "/meta/?vs=mage&coin=first&data=fresh", "/meta/wild/?region=asia&vs=druid&period=3h"):
             self.assertEqual(self.hit(path, agent=agent), 403)
             self.assertIn("Открыть страницу", self.body)

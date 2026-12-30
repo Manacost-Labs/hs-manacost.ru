@@ -15,7 +15,6 @@ final class HS_Tool_Controls {
 	public const MODES = array(
 		'standard' => 'Стандарт',
 		'wild'     => 'Вольный',
-		'brawl'    => 'Потасовка',
 		'bg'       => 'Поля сражений',
 	);
 

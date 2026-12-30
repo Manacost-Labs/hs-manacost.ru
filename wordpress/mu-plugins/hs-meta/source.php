@@ -20,11 +20,6 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 
 	public const OPTION = 'hs_meta_slices';
 
-	/** Public format value => array( API value, Russian label, adjective for titles ). */
-	public const FORMATS = parent::FORMATS + array(
-		'brawl' => array( 'brawl', 'Потасовка', 'Потасовки' ),
-	);
-
 	/** Public rank value => array( API value, label ), from the widest sample to the narrowest. */
 	public const RANKS = array(
 		'all'      => array( 'all', 'Все ранги' ),
@@ -173,17 +168,8 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 			'region' => self::REGIONS[ $value ][0],
 			'data' => self::MODES[ $value ][0],
 			'vs' => '' === $value ? 'any' : strtoupper( $value ),
-			default => 'patch' === $value ? self::current( $format ) : ( self::PERIODS[ $value ][0] ?? $value ),
+			default => 'patch' === $value ? HS_Archetypes_Data::format_meta( $format )['patch'] : ( self::PERIODS[ $value ][0] ?? $value ),
 		};
-	}
-
-	/**
-	 * The balance change the catalogue describes. The Brawl has no catalogue and follows Standard.
-	 *
-	 * @param string $format Public format value.
-	 */
-	private static function current( string $format ): string {
-		return HS_Archetypes_Data::format_meta( isset( parent::FORMATS[ $format ] ) ? $format : self::DEFAULT_FORMAT )['patch'];
 	}
 
 	/**
@@ -193,7 +179,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * @param string $period API value.
 	 */
 	private static function public_period( string $format, string $period ): string {
-		if ( self::current( $format ) === $period ) {
+		if ( HS_Archetypes_Data::format_meta( $format )['patch'] === $period ) {
 			return 'patch';
 		}
 		$window = array_search( $period, array_column( self::PERIODS, 0 ), true );
@@ -214,7 +200,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * @return Slice|null Null while the clean page has not been imported for the current balance change.
 	 */
 	public static function slice( string $format, array $filters ): ?array {
-		if ( self::is_default( $format, $filters ) ) {
+		if ( self::is_default( $filters ) ) {
 			return self::stored()[ $format ] ?? null;
 		}
 		return self::fetch( $format, $filters );
@@ -230,7 +216,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		$stored = self::stored();
 		$fresh  = $stored;
 		foreach ( array_keys( self::FORMATS ) as $format ) {
-			$slice = self::fetch( $format, HS_Meta_Data::defaults( $format ) );
+			$slice = self::fetch( $format, HS_Meta_Data::DEFAULTS );
 			// An outage or an older answer never replaces numbers that are already shown.
 			if ( 'ok' === $slice['state'] && $slice['fetched'] >= ( $stored[ $format ]['fetched'] ?? 0 ) ) {
 				$fresh[ $format ] = $slice;
@@ -248,7 +234,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * @return bool Whether the page can be built again: the source answered, even with an empty slice.
 	 */
 	public static function warm( string $format, array $filters ): bool {
-		if ( ! self::is_default( $format, $filters ) || isset( self::stored()[ $format ] ) || get_transient( self::LOCK . $format ) ) {
+		if ( ! self::is_default( $filters ) || isset( self::stored()[ $format ] ) || get_transient( self::LOCK . $format ) ) {
 			return false;
 		}
 		set_transient( self::LOCK . $format, 1, self::LOCK_TTL );
@@ -293,7 +279,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		$stored = array();
 		foreach ( array_keys( self::FORMATS ) as $format ) {
 			$slice  = is_array( $option ) ? ( $option[ $format ] ?? null ) : null;
-			$period = self::api_value( $format, 'period', HS_Meta_Data::defaults( $format )['period'] );
+			$period = self::api_value( $format, 'period', HS_Meta_Data::DEFAULTS['period'] );
 			if ( is_array( $slice ) && '' !== $period && ( $slice['period'] ?? '' ) === $period && is_array( $slice['rows'] ?? null ) && is_array( $slice['options'] ?? null ) ) {
 				$stored[ $format ] = array(
 					'state'   => 'ok',
@@ -311,11 +297,10 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	/**
 	 * Whether a selection reads the same slice as the clean page.
 	 *
-	 * @param string                $format  Public format value.
 	 * @param array<string, string> $filters Validated filters.
 	 */
-	private static function is_default( string $format, array $filters ): bool {
-		return array() === array_intersect_key( array_diff_assoc( $filters, HS_Meta_Data::defaults( $format ) ), self::DIMENSIONS );
+	private static function is_default( array $filters ): bool {
+		return array() === array_intersect_key( array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS ), self::DIMENSIONS );
 	}
 
 	/**

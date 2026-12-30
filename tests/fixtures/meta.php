@@ -67,7 +67,7 @@ function check_redirect($from, $to) {
     }
 }
 function meta_sitemap() {
-    return array_values(array_intersect(HS_Manacost_SEO_Sections_Sitemap::section_urls(), array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/'])));
+    return array_values(array_intersect(HS_Manacost_SEO_Sections_Sitemap::section_urls(), array_map('home_url', ['/meta/', '/meta/wild/'])));
 }
 $plugins = __DIR__ . '/../../wordpress/mu-plugins/';
 require $plugins . 'hs-archetypes.php';
@@ -80,20 +80,20 @@ $renameHooks = ['edited_deck_archetype', 'hs_archetypes_lookup_updated'];
 $registered = $hooks;
 check(in_array(['HS_Meta_Page', 'pre_handle_404'], $hooks['pre_handle_404'][20], true), 'after Newspaper');
 $tables = $hooks['hs_meta_table_paths'][10][0] ?? null;
-check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/', 'brawl' => '/meta/brawl/'] === $tables([]), 'Expose the public tables to report archives');
+check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/'] === $tables([]), 'Expose the public tables to report archives');
 foreach (['hs_meta_disabled', 'hs_archetypes_disabled'] as $option) {
     $options[$option] = true;
     check([] === $tables([]), "Hide table links when $option is enabled");
     unset($options[$option]);
 }
-foreach (['/meta/' => 'standard', '/meta/wild/' => 'wild', '/meta/brawl/' => 'brawl', '/standard/meta/' => 'standard',
+foreach (['/meta/' => 'standard', '/meta/wild/' => 'wild', '/standard/meta/' => 'standard',
           '/standard/meta/wild' => 'wild', '/META' => 'standard'] as $path => $format) {
     $_SERVER['REQUEST_URI'] = $path;
     check(HS_Meta_Page::request([])['hs_meta'] === $format, "route $path");
 }
 $_SERVER['REQUEST_URI'] = '/category/meta-game/';
 check(HS_Meta_Page::request(['old']) === ['old'], 'leave unrelated paths alone');
-foreach (['/meta/unknown/', '/meta/wild/unknown/', '/meta/wild/extra/path/', '/meta/brawl/unknown/'] as $path) {
+foreach (['/meta/unknown/', '/meta/wild/unknown/', '/meta/wild/extra/path/', '/meta/brawl/'] as $path) {
     $_SERVER['REQUEST_URI'] = $path;
     check(HS_Meta_Page::request(['attachment' => 'unknown']) === ['error' => '404'], "404 for $path");
 }
@@ -222,7 +222,7 @@ unset($options['hs_meta_disabled']);
 HS_Meta_Page::synced(['updated' => 0]);
 check(!$purges, 'unchanged sync');
 HS_Meta_Page::synced(['updated' => 1]);
-$lists = [array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/'])];
+$lists = [array_map('home_url', ['/meta/', '/meta/wild/'])];
 check($purges === $lists, 'targeted purge');
 foreach ($renameHooks as $event) {
     $purges = [];
@@ -237,8 +237,6 @@ check(array_diff_assoc(HS_Meta_Data::selection($choice), HS_Meta_Data::DEFAULTS)
 foreach (['vs' => 'MAGE', 'coin' => 'on_coin', 'region' => ['EU'], 'data' => 'aggregated', 'rank' => 'top_100', 'period' => 'patch_99', 'min' => '99'] as $filter => $value) {
     check(HS_Meta_Data::selection([$filter => $value]) == HS_Meta_Data::DEFAULTS, "Unknown value of $filter is ignored");
 }
-check(HS_Meta_Data::selection([], 'brawl') == ['rank' => 'all', 'period' => 'week'] + HS_Meta_Data::DEFAULTS && HS_Meta_Page::url('brawl', HS_Meta_Data::selection([], 'brawl')) === '/meta/brawl/', 'The Brawl opens on its week at all ranks');
-check(HS_Meta_Page::url('brawl', HS_Meta_Data::selection(['rank' => 'diamond', 'period' => 'patch'], 'brawl')) === '/meta/brawl/?rank=diamond&period=patch', 'Values away from the Brawl defaults stay in the address');
 
 // An outage before the first import: a message for people, nothing for search engines and caches.
 $options['hs_meta_slices'] = [];
@@ -264,13 +262,16 @@ function open_page(string $format, array $query = []): array {
     check(($rocket === '__return_false') === ($GLOBALS['nocache'] === 1), 'Headers and WP Rocket agree on the cache');
     return ['html' => HS_Meta_Page::body(), 'cached' => $rocket === null];
 }
-foreach (['wild' => ['vs' => 'mage'], 'brawl' => []] as $format => $query) {
+$snapshot = $options[$key];
+unset($options[$key]); // The archetype import has no Standard yet.
+HS_Archetypes_Data::forget();
+foreach (['wild' => ['vs' => 'mage'], 'standard' => []] as $format => $query) {
     $page = open_page($format, $query);
     check(!$page['cached'] && str_contains($page['html'], 'временно недоступна'), "The message of an outage is not cached ($format)");
-    check(!isset($transients['hs_meta_warm_brawl']), 'A finished attempt frees the next one');
+    check(!isset($transients['hs_meta_warm_standard']), 'A finished attempt frees the next one');
 }
 
-// The clean page of every format is stored with the import. The Brawl has no catalogue behind it.
+// The clean page of every format is stored with the import.
 $now = strtotime('2026-12-30T10:00:00Z');
 $at = static fn(int $time): string => gmdate('Y-m-d\TH:i:s\Z', $time);
 $known = dimensions([
@@ -281,29 +282,31 @@ $known = dimensions([
 ]);
 $answer = static fn(int $time, array $decks): array => ['at' => $at($time), 'data' => ['available' => true, 'items' => $decks, 'dimensions' => $known]];
 $decks = [deck('Fire Mage', 58, 12, 900), deck('Ramp Druid', 51, 9, 30), deck('STD Ramp Druid', 53, 3, 800), deck('XL Deckless Warlock', 56, 2, 700), deck('Tiny Rogue', 90, 0.1, 9), deck('', 50, 1, 500)];
-foreach (['standard', 'wild', 'brawl'] as $format) { $api::$answers[$format] = $answer($now, $decks); }
+foreach (['standard', 'wild'] as $format) { $api::$answers[$format] = $answer($now, $decks); }
 // Before the hourly task: a page with a snapshot asks nobody, a page without one asks for itself alone.
 $api::$asked = [];
 check(str_contains(open_page('wild')['html'], 'Рамп') && !$api::$asked, 'The snapshot answers without a request');
 $purges = [];
-$transients['hs_meta_warm_brawl'] = 1;
-check(!open_page('brawl')['cached'] && !$api::$asked && !$purges, 'A parallel visitor does not wait for the same answer');
-unset($transients['hs_meta_warm_brawl']);
-$page = open_page('brawl', ['class' => 'mage']);
-check($page['cached'] && str_contains($page['html'], 'Огненный маг') && array_column($api::$asked, 'format') === ['brawl'], 'The first visitor reads one slice');
-check($purges === $lists && array_keys($options['hs_meta_slices']) === ['brawl'], 'Pages kept without numbers are dropped once they arrive');
-open_page('brawl');
+$transients['hs_meta_warm_standard'] = 1;
+check(!open_page('standard')['cached'] && !$api::$asked && !$purges, 'A parallel visitor does not wait for the same answer');
+unset($transients['hs_meta_warm_standard']);
+$page = open_page('standard', ['class' => 'mage']);
+check($page['cached'] && str_contains($page['html'], 'Огненный маг') && array_column($api::$asked, 'format') === ['standard'], 'The first visitor reads one slice');
+check($purges === $lists && array_keys($options['hs_meta_slices']) === ['standard'], 'Pages kept without numbers are dropped once they arrive');
+open_page('standard');
 check(count($api::$asked) === 1, 'The next visitor reads the option');
 $options['hs_meta_slices'] = [];
-$api::$answers['brawl'] = ['at' => null, 'data' => ['available' => false, 'items' => [], 'dimensions' => $known]];
-$page = open_page('brawl');
+$api::$answers['standard'] = ['at' => null, 'data' => ['available' => false, 'items' => [], 'dimensions' => $known]];
+$page = open_page('standard');
 check($page['cached'] && str_contains($page['html'], 'Нет данных') && isset($hooks['wp_robots'][1000]) && !$options['hs_meta_slices'], 'A slice the source has not collected is empty, not an outage');
-$api::$answers['brawl'] = $answer($now, $decks);
+$api::$answers['standard'] = $answer($now, $decks);
+$options[$key] = $snapshot;
+HS_Archetypes_Data::forget();
 
 $purges = [];
 HS_Meta_Page::synced(['updated' => 0]);
 check($purges === $lists && $autoload['hs_meta_slices'] === false, 'New numbers purge the lists and stay out of autoload');
-check(array_map(static fn($slice) => count($slice['rows']), $options['hs_meta_slices']) === ['standard' => 4, 'wild' => 4, 'brawl' => 4], 'Rows without a name or below ten games are dropped');
+check(array_map(static fn($slice) => count($slice['rows']), $options['hs_meta_slices']) === ['standard' => 4, 'wild' => 4], 'Rows without a name or below ten games are dropped');
 HS_Meta_Page::synced(['updated' => 0]);
 check($purges === $lists, 'The same numbers purge nothing');
 $stored = $options['hs_meta_slices'];
@@ -345,31 +348,31 @@ foreach (['value="top100" disabled>Топ-100', 'value="3h" disabled>3 часа'
 }
 check(!preg_match('/<option[^>]* selected disabled/', $page) && str_contains($page, '<option value="top100" selected>'), 'The active choice is never disabled');
 check(str_contains($panel, '<option value="patch_36.6">') && str_contains($panel, '<option value="black_empire_ban">') && str_contains($panel, '<option value="black_empire">Чёрная империя') && !str_contains($panel, 'value="brawl"') && !str_contains($panel, 'value="patch_37"'), 'Earlier patches and events follow the windows, the current one is not repeated');
-check(true === $options['hs_meta_slices']['brawl']['options']['period']['patch'], 'A nameless period of the provider is not the current patch');
+check(true === $options['hs_meta_slices']['wild']['options']['period']['patch'], 'A nameless period of the provider is not the current patch');
 check(HS_Meta_Data::selection(['period' => 'patch_36.6'])['period'] === 'patch_36.6', 'An earlier patch can be chosen');
 
-// The Brawl: Wild pages first, then Standard ones for decks marked STD, a plain name for the rest.
-$brawl = HS_Meta_Data::view('brawl', HS_Meta_Data::defaults('brawl'));
-check(array_column($brawl['rows'], 'path', 'en') === ['Fire Mage' => '/archetypes/wild/fire-mage/', 'XL Deckless Warlock' => '', 'STD Ramp Druid' => '/archetypes/ramp-druid/', 'Ramp Druid' => '/archetypes/wild/ramp-druid/'], 'Pages of the Brawl archetypes');
-foreach (['XL Warlock' => 'Ренатал Чернокнижник', 'STD Warrior' => 'Воин из Стандарта', 'XL DK' => 'Ренатал Рыцарь смерти', 'XL Deckless Warlock' => 'Ренатал Чернокнижник без колоды', 'Drilling Rogue' => 'Drilling Rogue'] as $english => $name) {
-    check(HS_Meta_Archetypes::find('brawl', $english)['name'] === $name, "Name of $english");
+// A deck outside the catalogue has a readable name and no link.
+check(array_column($newer['rows'], 'path', 'en') === ['Fire Mage' => '/archetypes/fire-mage/', 'XL Deckless Warlock' => '', 'STD Ramp Druid' => '', 'Ramp Druid' => '/archetypes/ramp-druid/'], 'Pages of the archetypes');
+foreach (['XL Warlock' => 'Ренатал Чернокнижник', 'STD Warrior' => 'Воин', 'XL DK' => 'Ренатал Рыцарь смерти', 'XL Deckless Warlock' => 'Ренатал Чернокнижник без колоды', 'Drilling Rogue' => 'Drilling Rogue'] as $english => $name) {
+    check(HS_Meta_Archetypes::find('wild', $english)['name'] === $name, "Name of $english");
 }
 foreach (['tiers', 'table'] as $look) {
-    $markup = HS_Meta_Render::page(['filters' => ['view' => $look] + $brawl['filters']] + $brawl);
-    check(str_contains($markup, 'Мета Потасовки') && str_contains($markup, 'data-hs-mode="brawl"') && str_contains($markup, 'Рамп &lt;Друид&gt; из Стандарта'), "Brawl as $look");
-    check(!str_contains($markup, 'href=""') && !preg_match('/hearthpulse|hsguru|phoenix/i', $markup), "No empty links or source names in $look");
+    $markup = HS_Meta_Render::page(['filters' => ['view' => $look] + $newer['filters']] + $newer);
+    check(str_contains($markup, 'Ренатал Чернокнижник без колоды') && !str_contains($markup, 'href=""') && !preg_match('/hearthpulse|hsguru|phoenix|потасов/iu', $markup), "No empty links or source names in $look");
 }
-check(meta_sitemap() === array_map('home_url', ['/meta/', '/meta/wild/', '/meta/brawl/']), 'Sitemap with the Brawl');
 $hooks = [];
-HS_Meta_Seo::register($brawl, false);
-check(!isset($hooks['wp_robots']) && $hooks['indexpilot_canonical'][20][0]() === 'https://hs-manacost.ru/meta/brawl/', 'The clean Brawl page can be indexed');
+HS_Meta_Seo::register($newer, false);
+$graph = new class { public array $nodes = []; function add($node) { $this->nodes[] = $node; } function nodes() { return []; } };
+$hooks['indexpilot_schema_graph'][20][0]($graph);
+check(array_column($graph->nodes[1]['mainEntity']['itemListElement'], 'url') === ['https://hs-manacost.ru/archetypes/fire-mage/', 'https://hs-manacost.ru/archetypes/ramp-druid/'], 'The graph lists archetypes with a page only');
+check(meta_sitemap() === array_map('home_url', ['/meta/', '/meta/wild/']), 'Both lists are in the sitemap');
 
 // The catalogue moves to the next balance change while the provider is down: old numbers are not the current patch.
 foreach (['standard', 'wild'] as $format) { $options['hs_archetypes_index']['formats'][$format]['patch'] = 'patch_38'; }
 HS_Archetypes_Data::forget();
 HS_Meta_Source::forget();
 $api::$answers = [];
-check(meta_sitemap() === [home_url('/meta/brawl/')], 'A page about the previous patch leaves the sitemap');
+check(!meta_sitemap(), 'A page about the previous patch leaves the sitemap');
 $page = open_page('standard');
 check(!$page['cached'] && str_contains($page['html'], 'временно недоступна') && !str_contains($page['html'], 'Огненный маг'), 'The previous patch is not shown as the current one');
 $api::$answers['standard'] = $answer($now - 60, $decks);

@@ -151,7 +151,7 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	assert.equal(await field('sort').isVisible(), width < 768);
 	assert.equal(await more.isVisible(), width < 768);
 	for (const name of rare) assert.equal(await field(name).isVisible(), width >= 768, name + ' at ' + width);
-	assert(await page.locator('#hs-meta [data-hs-swap-nav="format"] ul').evaluate(list => list.scrollWidth <= list.clientWidth), 'three formats in one line at ' + width);
+	assert(await page.locator('#hs-meta [data-hs-swap-nav="format"] ul').evaluate(list => list.scrollWidth <= list.clientWidth), 'formats in one line at ' + width);
 	if (width < 768) {
 		assert.equal(await rows.first().locator('td:visible').count(), 2, 'winrate and one more number beside the name');
 	}
@@ -233,16 +233,14 @@ await page.goBack();
 await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, visited);
 assert(await page.locator('#hs-meta .hm-empty').isVisible());
 assert(await page.evaluate(() => window.sameDocument));
-// The Brawl opens from its tab. An archetype without a page is plain text of the same look.
-await swap(nav('format', '/meta/brawl/'));
-assert.match(await page.locator('h1').textContent(), /Потасовки/);
+// An archetype without a page is plain text of the same look.
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.goto('/meta/brawl/');
-assert.equal(await field('rank').locator('option:checked').textContent(), 'Все ранги');
-assert(await page.locator('#hs-meta .hm-tier li > span').count() > 0 && await page.locator('#hs-meta .hm-tier li > a').count() > 0);
+await page.goto('/meta/?vs=mage&min=10');
+assert(await page.locator('#hs-meta .hm-tier li > span').count() > 0);
+assert(await page.locator('#hs-meta .hm-tier li > a').count() > 0);
+assert.equal(await page.locator('#hs-meta a[href=""], #hs-meta a:not([href])').count(), 0);
 assert.deepEqual(await page.evaluate(unevenTiles), []);
-assert.equal(await page.locator('#hs-meta .hm-tier a:not([href^="/archetypes/"])').count(), 0);
-await page.screenshot({ path: out + '/brawl.png' });
+await page.screenshot({ path: out + '/opponent.png' });
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');

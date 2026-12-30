@@ -62,26 +62,12 @@ final class HS_Meta_Data {
 	);
 
 	/**
-	 * Filters of a clean address. The Brawl changes every week and is hardly played above Diamond.
-	 *
-	 * @param string $format Format from the route.
-	 * @return array<string,string>
-	 */
-	public static function defaults( string $format ): array {
-		return 'brawl' === $format ? array(
-			'rank'   => 'all',
-			'period' => 'week',
-		) + self::DEFAULTS : self::DEFAULTS;
-	}
-
-	/**
 	 * Accept only scalar values available in the UI.
 	 *
-	 * @param array<mixed> $query  Request arguments.
-	 * @param string       $format Format from the route.
+	 * @param array<mixed> $query Request arguments.
 	 * @return array<string,string>
 	 */
-	public static function selection( array $query, string $format = 'standard' ): array {
+	public static function selection( array $query ): array {
 		$allowed = array(
 			'view'   => self::VIEWS,
 			'rank'   => HS_Meta_Source::RANKS,
@@ -98,7 +84,7 @@ final class HS_Meta_Data {
 				'desc' => true,
 			),
 		);
-		$filters = self::defaults( $format );
+		$filters = self::DEFAULTS;
 		// The sorting list sends the direction with its column («games-asc»), so another column starts with its own.
 		if ( is_string( $query['sort'] ?? null ) && preg_match( '/^(.+)-(asc|desc)$/D', $query['sort'], $sort ) ) {
 			list( , $query['sort'], $query['order'] ) = $sort;
@@ -148,13 +134,9 @@ final class HS_Meta_Data {
 	 */
 	public static function view( string $format, array $filters ): array {
 		$slice   = HS_Meta_Source::slice( $format, $filters );
-		$options = $slice['options'] ?? array();
-		$fetched = 0;
+		$options = self::imported_options( $format, $filters, $slice['options'] ?? array() );
+		$fetched = self::imported( $format, $filters );
 		$rows    = array();
-		if ( isset( HS_Archetypes_Data::FORMATS[ $format ] ) ) {
-			$options = self::imported_options( $format, $filters, $options );
-			$fetched = self::imported( $format, $filters );
-		}
 		if ( null !== $slice && 'ok' === $slice['state'] && $slice['fetched'] > $fetched ) {
 			$fetched = $slice['fetched'];
 			foreach ( $slice['rows'] as $row ) {
@@ -168,10 +150,7 @@ final class HS_Meta_Data {
 		} elseif ( $fetched > 0 ) {
 			foreach ( HS_Archetypes_Data::rows( $format, $filters['rank'], $filters['period'], $filters['class'] ) as $row ) {
 				if ( self::enough( $row, $filters['min'] ) ) {
-					$rows[] = array(
-						'art'  => $format,
-						'path' => HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] ),
-					) + $row;
+					$rows[] = array( 'path' => HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] ) ) + $row;
 				}
 			}
 		}

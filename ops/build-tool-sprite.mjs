@@ -23,9 +23,3 @@ await sharp({ create: { width: size * cells.length, height: size, channels: 4, b
     .composite(cells)
     .webp({ quality: 92, effort: 6 })
     .toFile(fileURLToPath(new URL('mu-plugins/hs-soft-nav/modes.webp', wp)));
-
-// The Brawl tab is on one page only. Its own file keeps the cells of the shared sprite, which browsers hold for a year.
-await sharp(fileURLToPath(new URL('mu-plugins/hs-assets/images/play-icon-tavernbrawl.png', wp)))
-    .resize(size, size, { fit: 'contain', background: transparent })
-    .webp({ quality: 92, effort: 6 })
-    .toFile(fileURLToPath(new URL('mu-plugins/hs-soft-nav/mode-brawl.webp', wp)));

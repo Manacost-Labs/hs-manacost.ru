@@ -13,7 +13,6 @@ final class HS_Meta_Page {
 	public const PATHS = array(
 		'standard' => '/meta/',
 		'wild'     => '/meta/wild/',
-		'brawl'    => '/meta/brawl/',
 	);
 
 	private const DISABLE_OPTION = 'hs_meta_disabled';
@@ -64,7 +63,7 @@ final class HS_Meta_Page {
 		}
 	}
 
-	/** Purge only the meta lists on the primary and mirror. */
+	/** Purge only the two meta lists on the primary and mirror. */
 	public static function purge(): void {
 		HS_Archetypes_Page::purge( array_values( self::PATHS ) );
 	}
@@ -76,7 +75,7 @@ final class HS_Meta_Page {
 	 * @param array<string,string> $filters Validated filters.
 	 */
 	public static function url( string $format, array $filters = array() ): string {
-		$args = array_diff_assoc( $filters, HS_Meta_Data::defaults( $format ) );
+		$args = array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS );
 		if ( 'name' === ( $args['sort'] ?? '' ) ) {
 			$args['order'] = $filters['order']; // Names run from A by default, the other columns from the largest.
 		}
@@ -91,7 +90,7 @@ final class HS_Meta_Page {
 	 */
 	public static function request( $vars ) {
 		$path = strtolower( HS_Archetypes_Page::request_path() );
-		if ( ! preg_match( '#^/(?:standard/)?meta(?:/(standard|wild|brawl))?/?$#D', $path, $match ) ) {
+		if ( ! preg_match( '#^/(?:standard/)?meta(?:/(standard|wild))?/?$#D', $path, $match ) ) {
 			return self::legacy_detail( $path, $vars );
 		}
 		if ( self::disabled() ) {
@@ -146,7 +145,7 @@ final class HS_Meta_Page {
 	}
 
 	/**
-	 * Override the theme attachment check for our lists.
+	 * Override the theme attachment check for our two lists.
 	 *
 	 * @param mixed    $handled Previous decision.
 	 * @param WP_Query $query   WordPress query.
@@ -170,7 +169,7 @@ final class HS_Meta_Page {
 			exit;
 		}
 		$query   = wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public read-only filters.
-		$filters = HS_Meta_Data::selection( $query, $format );
+		$filters = HS_Meta_Data::selection( $query );
 		if ( HS_Archetypes_Page::request_path() !== self::PATHS[ $format ] || isset( $query['format'] ) ) {
 			wp_safe_redirect( self::url( $format, $filters ), 301, 'Manacost' );
 			exit;

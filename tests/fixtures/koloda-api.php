@@ -148,9 +148,9 @@ if ($scenario === 'success') {
     foreach ([['base' => '../'], ['card' => ['BE_044']], ['format' => 'arena'], ['base' => 0], ['other' => 1]] as $bad) {
         check(is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $bad + $query)), 'Reject invalid selection');
     }
-    $slice = ['format' => 'brawl', 'rank' => 'top_5k', 'period' => 'patch_37.2.2', 'coin' => 'on_coin', 'opponent_class' => 'MAGE', 'region' => 'EU', 'mode' => 'fresh', 'min_games' => '10'];
+    $slice = ['format' => 'wild', 'rank' => 'top_5k', 'period' => 'patch_37.2.2', 'coin' => 'on_coin', 'opponent_class' => 'MAGE', 'region' => 'EU', 'mode' => 'fresh', 'min_games' => '10'];
     check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', $slice)), 'Meta slice is readable');
-    foreach ([['format' => 'arena'], ['rank' => 'top_9000'], ['period' => '../x'], ['period' => ['past_day']], ['coin' => ''], ['opponent_class' => 'mage'], ['region' => 'XX'], ['mode' => 'raw'], ['min_games' => '1'], ['limit' => '9']] as $bad) {
+    foreach ([['format' => 'brawl'], ['rank' => 'top_9000'], ['period' => '../x'], ['period' => ['past_day']], ['coin' => ''], ['opponent_class' => 'mage'], ['region' => 'XX'], ['mode' => 'raw'], ['min_games' => '1'], ['limit' => '9']] as $bad) {
         check(is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', $bad + $slice)), 'Reject an unknown filter of the slice');
     }
     check(is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', array_diff_key($slice, ['region' => 1]))), 'A slice names every filter');
@@ -162,7 +162,7 @@ if ($scenario === 'success') {
     $values = ['format' => $first(HS_Meta_Source::FORMATS), 'rank' => $first(HS_Meta_Source::RANKS), 'period' => [...$first(HS_Meta_Source::PERIODS), 'black_empire', 'arcane_seal_nerf'],
         'coin' => $first(HS_Meta_Source::COINS), 'region' => $first(HS_Meta_Source::REGIONS), 'mode' => $first(HS_Meta_Source::MODES),
         'opponent_class' => ['any', ...array_map('strtoupper', array_keys(HS_Meta_Source::OPPONENTS))]];
-    check(array_map('count', $values) === ['format' => 3, 'rank' => 9, 'period' => 9, 'coin' => 3, 'region' => 6, 'mode' => 2, 'opponent_class' => 12], 'The filters of the page are counted');
+    check(array_map('count', $values) === ['format' => 2, 'rank' => 9, 'period' => 9, 'coin' => 3, 'region' => 6, 'mode' => 2, 'opponent_class' => 12], 'The filters of the page are counted');
     foreach ($values as $name => $list) {
         foreach ($list as $value) {
             check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsguru/meta/slice', [$name => $value] + $slice)), "The client accepts $name=$value");

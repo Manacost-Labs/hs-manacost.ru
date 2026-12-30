@@ -335,7 +335,7 @@ final class Manacost_Koloda_API {
 	 */
 	private static function slice_query( array $query ): bool {
 		$rules = array(
-			'format'         => 'standard|wild|brawl',
+			'format'         => 'standard|wild',
 			'rank'           => 'all|bronze_plat|diamond_4to1|diamond_to_legend|legend|top_(?:5k|legend|500|100)',
 			'period'         => '[a-z][a-z0-9_.]{1,39}',
 			'coin'           => 'any_player|going_first|on_coin',

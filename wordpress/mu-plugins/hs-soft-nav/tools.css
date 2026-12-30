@@ -172,7 +172,7 @@ html[data-hs-theme="dark"] {
 [data-hs-modes] [data-hs-mode="wild"] { --hs-mode-position: 50%; }
 [data-hs-modes] [data-hs-mode="bg"] { --hs-mode-position: 100%; }
 
-[data-hs-modes] :is([data-hs-mode="standard"], [data-hs-mode="standart"], [data-hs-mode="wild"], [data-hs-mode="volnyj"], [data-hs-mode="brawl"], [data-hs-mode="bg"])::before {
+[data-hs-modes] :is([data-hs-mode="standard"], [data-hs-mode="standart"], [data-hs-mode="wild"], [data-hs-mode="volnyj"], [data-hs-mode="bg"])::before {
 	content: "";
 	width: 26px;
 	height: 26px;
@@ -180,7 +180,6 @@ html[data-hs-theme="dark"] {
 	background: url("modes.webp") var(--hs-mode-position) 50% / 300% 100% no-repeat;
 	pointer-events: none;
 }
-[data-hs-modes] [data-hs-mode="brawl"]::before { background: url("mode-brawl.webp") 50% / contain no-repeat; }
 
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] label:hover input:not(:checked) + [data-hs-mode],
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] a[data-hs-mode]:not([aria-current]):hover {
@@ -852,13 +851,7 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
 	:is(#hs-bar, .hs-bar) form:has(.hs-bar__more) select { padding-inline: 8px; }
 	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
 }
-/* Three formats share one line down to the narrowest phone, where their pictures step aside. */
-@media (max-width: 460px) {
-	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode] { gap: 3px; padding-inline: 3px; font-size: 14px; }
-	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode]::before { width: 20px; height: 20px; }
-}
 @media (max-width: 359px) {
-	:is(#hs-bar, .hs-bar) [data-hs-modes]:has([data-hs-mode="brawl"]) [data-hs-mode]::before { display: none; }
 	:is(#hs-bar, .hs-bar) .hs-bar__more label:nth-child(n) { flex-basis: 100%; }
 }
 

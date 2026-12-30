@@ -64,11 +64,6 @@ class ToolUiTest(unittest.TestCase):
         sprite = (UI / "modes.webp").read_bytes()
         self.assertEqual(sprite[8:12], b"WEBP")
         self.assertLessEqual(len(sprite), 16384)
-        # The Brawl has its own file: a page with the cached sprite would show a shifted picture otherwise.
-        self.assertIn('[data-hs-mode="brawl"]::before { background: url("mode-brawl.webp")', css)
-        brawl = (UI / "mode-brawl.webp").read_bytes()
-        self.assertEqual(brawl[8:12], b"WEBP")
-        self.assertLessEqual(len(brawl), 4096)
 
     def test_design_context_finds_the_real_components(self):
         design = json.loads((ROOT / "config/quality-guard.json").read_text())["design"]

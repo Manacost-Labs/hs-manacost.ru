@@ -32,7 +32,7 @@ ATTRIBUTION_FIELDS = {"time", "status", "endpoint", "owner", "upstream_status",
                       "retry_after_present"}
 ENDPOINTS = {"page", "login", "admin", "rest", "analytics", "views", "media"}
 OWNERS = {"wordpress", "plausible", "views", "media_fallback", "nginx"}
-FILTER_PATHS = {"/library/", "/library/wild/", "/meta/", "/meta/wild/", "/meta/brawl/"}
+FILTER_PATHS = {"/library/", "/library/wild/", "/meta/", "/meta/wild/"}
 ASSET_PROBE = re.compile(r"/wp-content/cache/min/1/__health_missing_[0-9]+_[0-9]+[.]js")
 GATEWAY_5XX_FAIL_AT = 3
 NON_WAF_5XX_FAIL_ABOVE = 20

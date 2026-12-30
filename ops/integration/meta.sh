@@ -49,7 +49,6 @@ audit() {
 }
 audit /meta/ standard primary
 audit /meta/wild/ wild primary
-audit /meta/brawl/ brawl primary
 audit /meta/ standard-mirror mirror
 audit /meta/wild/ wild-mirror mirror
 audit '/meta/?rank=legend' filtered primary --expect-noindex
