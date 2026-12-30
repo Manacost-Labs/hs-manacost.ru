@@ -34,7 +34,7 @@ $count = count($fetches);
 check(!HS_Archetypes_Morph_Sync::refresh() && count($fetches) === $count + 1 && $options[$key] === $last, 'Reject invalid commit before forming URLs');
 check('Новое имя' === apply_filters('hs_decks_related_archetype_name', 'Burn Rogue'), 'Related deck heading uses the latest Morph version');
 foreach ([403, 429] as $status) {
-    $github[$head] = ['code' => $status, 'retry-after' => '7200'];
+    $github[$head] = ['code' => $status, 'body' => '', 'retry-after' => '7200'];
     $count = count($fetches);
     check(!HS_Archetypes_Morph_Sync::refresh() && $transient_ttl['hs_archetypes_morph_wait'] === 7200, 'Honour Retry-After');
     check(!HS_Archetypes_Morph_Sync::refresh() && count($fetches) === $count + 1 && $options[$key] === $last, 'No requests while throttled');
