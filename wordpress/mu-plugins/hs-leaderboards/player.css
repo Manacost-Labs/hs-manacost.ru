@@ -82,6 +82,12 @@
 /* Decks */
 #hs-leaderboards .lb-decks .hs-decks-view-switch { margin-bottom: 14px; }
 #hs-leaderboards .lb-feed .deck-title { font-weight: 700; }
+/* Decks of the leaders: the player goes before the date. */
+#hs-leaderboards > .hs-decks-view-switch { margin-block: 14px; }
+#hs-leaderboards .lb-who { display: block; padding-block: 8px 4px; overflow: hidden; color: var(--hs-tool-text); font: 700 15px/1.3 Roboto, Arial, sans-serif; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
+#hs-leaderboards .lb-who b { color: #96650c; }
+html[data-hs-theme="dark"] #hs-leaderboards .lb-who b { color: #f0c15c; }
+#hs-leaderboards .lb-who:hover { text-decoration: underline; }
 #hs-leaderboards .lb-feed.hs-view-cards .hs-decks-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; }
 
 @media (min-width: 1020px) {
@@ -118,6 +124,6 @@
 	#hs-leaderboards .lb-daily [data-lb-season]:focus-visible { outline-offset: -3px; }
 	#hs-leaderboards .lb-history :is(.lb-plot__box, .lb-plot__grid) { height: 170px; }
 	/* Pictures of decks turn sideways: the next one peeks out, neighbours and seasons stay near. */
-	#hs-leaderboards .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid { display: flex; overflow-x: auto; gap: 12px; padding-bottom: 10px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-	#hs-leaderboards .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid > * { flex: 0 0 86%; min-width: 0; margin: 0; scroll-snap-align: start; }
+	#hs-leaderboards .lb-decks .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid { display: flex; overflow-x: auto; gap: 12px; padding-bottom: 10px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+	#hs-leaderboards .lb-decks .lb-feed:is(.hs-view-deckview, .hs-view-cards) .hs-decks-grid > * { flex: 0 0 86%; min-width: 0; margin: 0; scroll-snap-align: start; }
 }

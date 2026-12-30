@@ -5,10 +5,12 @@ define('DAY_IN_SECONDS', 86400);
 function check($ok, $what) { if (!$ok) throw new RuntimeException($what); }
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$callback[0]] = $priority; }
 function add_action(...$args) { add_filter(...$args); }
-function do_action(...$args) {}
+function do_action($hook, ...$args) { $GLOBALS['done'][] = $hook; }
 function apply_filters($key, $value) { return $GLOBALS['filtered'][$key] ?? $value; }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 function admin_url($path) { return '/wp-admin/' . $path; }
+class HS_Archetypes_Render { public static function section_head(...$parts) { return ''; } }
 class HS_Soft_Nav { public static function region($key, $html) { return '<div data-hs-swap="' . $key . '">' . $html . '</div>'; } }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
@@ -17,7 +19,7 @@ function wp_unslash($s) { return $s; }
 function wp_parse_url($url, $component) { return parse_url($url, $component); }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 function update_option($key, $value, $autoload = null) {
-    check(false === $autoload && in_array($key, ['hs_leaderboards_snapshot', 'hs_leaderboards_decks'], true), 'Only own non-autoloaded options');
+    check(false === $autoload && in_array($key, ['hs_leaderboards_snapshot', 'hs_leaderboards_decks', 'hs_leaderboards_names', 'hs_leaderboards_players'], true), 'Only own non-autoloaded options');
     $GLOBALS['options'][$key] = $value;
     return true;
 }
@@ -29,6 +31,9 @@ class WP_Error {
     public function get_error_code() { return $this->code; }
 }
 function is_wp_error($result) { return $result instanceof WP_Error; }
+/** Feed posts are covered by the streamers' test; here every indexed deck has left the feed. */
+function _prime_post_caches($ids) {}
+function get_post($id) { return null; }
 function wp_date($format, $time) { return gmdate($format, $time); }
 /** Authors of the deck feed, newest first. */
 final class Feed_Database {
@@ -66,6 +71,37 @@ $responses['/v1/leaderboards/stats'] = ['thresholds'=>[['rank'=>100,'reached'=>t
 HS_Leaderboards_Sync::run();
 $initial = $options['hs_leaderboards_snapshot'];
 check($options['hs_leaderboards_decks'] === ['bravo'=>[9, 7]], 'Decks are indexed by nickname without channel endings, repeats and placeholders');
+// Nicknames of the first thousand: whole boards only, read again after the table has changed.
+check($options['hs_leaderboards_names'] === ['standard'=>['EU'=>['at'=>'2026-12-27T11:15:28+00:00','season'=>158,'top'=>['alpha'=>[1,'Alpha'],'bravo'=>[2,'Bravo']]]]], 'Places by nickname');
+check($options['hs_leaderboards_players'] === ['standard'=>['bravo'=>['places'=>['EU'=>[2,'Bravo']],'deck'=>[]]]], 'Only players with decks are kept');
+check(in_array('hs_leaderboards_places_changed', $done, true), 'Pages with the places are told');
+$scans = static fn(): array => array_values(array_filter($GLOBALS['calls'], static fn(array $call): bool => '/v1/leaderboards' === $call[0] && 100 === ($call[1]['limit'] ?? 0)));
+$before_scan = count($scans());
+$done = [];
+HS_Leaderboards_Sync::run();
+check(1 === $before_scan && 1 === count($scans()) && !in_array('hs_leaderboards_places_changed', $done, true), 'An unchanged table is not read again');
+$names = new ReflectionMethod(HS_Leaderboards_Sync::class, 'names');
+$board = $responses['/v1/leaderboards'];
+$newer = $options['hs_leaderboards_snapshot'];
+$newer['standard']['EU']['table']['snapshot']['captured_at'] = '2026-12-27T17:15:28+00:00';
+$kept = $options['hs_leaderboards_names'];
+foreach ([false, $board, array_replace($board, ['snapshot'=>['captured_at'=>'2026-12-27T17:15:28+00:00'],'total'=>5])] as $bad) {
+    $responses['/v1/leaderboards'] = $bad;
+    check($kept === $names->invoke(null, $newer), 'A failed, older or partial scan keeps the saved nicknames');
+}
+$next = $newer;
+$next['standard']['EU']['table']['board']['season_id'] = 159;
+$responses['/v1/leaderboards'] = false;
+check([] === $names->invoke(null, $next)['standard'], 'Places of a finished season are not called the present ones');
+$options['hs_leaderboards_names'] = $kept;
+$done = [];
+HS_Leaderboards_Page::switched();
+check(in_array('hs_leaderboards_places_changed', $done, true), 'Streamer profiles keep links to a disabled section');
+$responses['/v1/leaderboards'] = array_replace($board, ['snapshot'=>['captured_at'=>'2026-12-27T17:15:28+00:00'],'total'=>5000,'rows'=>array_map(static fn(int $n): array => ['rank'=>$n,'name'=>'Same','rating'=>null,'previous_rank'=>null], range(7, 106))]);
+$before_scan = count($scans());
+check($names->invoke(null, $newer)['standard']['EU']['top'] === ['same'=>[7,'Same']] && 10 === count($scans()) - $before_scan, 'The first thousand in ten requests, the best place of a repeated nickname');
+$options['hs_leaderboards_names'] = $kept;
+$responses['/v1/leaderboards'] = $board;
 $wpdb->rows = [];
 check(!HS_Leaderboards_Decks::refresh() && $options['hs_leaderboards_decks'], 'A failed feed query keeps the index');
 
@@ -79,8 +115,27 @@ $view = HS_Leaderboards_Data::local($args);
 $html = HS_Leaderboards_Render::table($args, $view);
 check(count($calls) === $count && str_contains($html, 'Alpha') && str_contains($html, '+2'), 'Offline first page with rank change');
 check(str_contains($html, '2.5') === false, 'Unrated board');
-check(1 === substr_count($html, 'lb-known') && 1 === preg_match('~>Bravo</a><small class="lb-known">~', $html), 'Players with decks are marked');
-check(!str_contains(HS_Leaderboards_Render::table(['mode'=>'arena'] + $args, $view), 'lb-known'), 'Decks belong to the constructed ladder');
+check(1 === substr_count($html, 'class="lb-deck"') && 1 === preg_match('~>Bravo</a><a class="lb-deck" href="[^"]*player=Bravo[^"]*#lb-decks"[^>]*><span>Колоды</span>~', $html), 'Players with decks lead to them');
+check(!str_contains(HS_Leaderboards_Render::table(['mode'=>'arena'] + $args, $view), 'lb-deck'), 'Decks belong to the constructed ladder');
+$options['hs_leaderboards_players']['standard']['bravo']['deck'] = ['class'=>'mage','label'=>'Маг <Х>','code'=>'AAE','played'=>1];
+$html = HS_Leaderboards_Render::table($args, $view);
+check(1 === preg_match('~<a class="lb-deck"[^>]*><img src="[^"]*crests/mage\.webp"[^>]*alt=""[^>]*><span>Маг &lt;Х&gt;</span>~', $html), 'The latest deck is named in the row');
+check(str_contains(HS_Leaderboards_Board::overview($args), 'crests/mage.webp') && !str_contains(HS_Leaderboards_Board::overview($args), '<span>Маг'), 'Three narrow tables show only the class');
+
+// The decks of the leaders are a view of the same board.
+$tabs = HS_Leaderboards_Board::controls($args, [158], true);
+check(str_contains($tabs, 'href="/leaderboards/?view=decks"') && 1 === preg_match('~<nav aria-label="Раздел">(?!.*data-hs-swap-nav.*Колоды лидеров)~', $tabs), 'A tab with a normal visit');
+check(!str_contains(HS_Leaderboards_Board::controls(['mode'=>'arena'] + $args, [9], true), 'Колоды лидеров'), 'No decks in the arena');
+$leaders = HS_Leaderboards_Data::selection(['view'=>'decks','mode'=>'wild']);
+check($leaders['view'] === 'decks' && HS_Leaderboards_Data::overview(['view'=>'decks','mode'=>'wild']), 'All regions by default');
+check(HS_Leaderboards_Data::selection(['view'=>'decks','mode'=>'arena'])['view'] === '' && HS_Leaderboards_Data::selection(['view'=>'decks','q'=>'Al'])['view'] === '' && HS_Leaderboards_Data::selection(['view'=>['decks']])['view'] === '', 'Decks only for a constructed mode without a search');
+$tabs = HS_Leaderboards_Board::controls($leaders, [158], true);
+check(str_contains($tabs, '?region=US&amp;mode=wild&amp;view=decks"') && str_contains($tabs, '"/leaderboards/?view=decks"') && str_contains($tabs, '?mode=battlegrounds"'), 'The view stays between the ladder modes and regions');
+HS_Leaderboards_Page::$overview = true;
+$page = HS_Leaderboards_Render::page($leaders, $view);
+check(!str_contains($page, 'data-hs-swap=') && str_contains($page, 'Свежих колод игроков из этой таблицы пока нет') && !str_contains($page, 'lb-list'), 'An empty view says so, without the table');
+HS_Leaderboards_Page::$overview = false;
+$options['hs_leaderboards_players']['standard']['bravo']['deck'] = [];
 check(1 === preg_match('~<a href="[^"]*player=Alpha[^"]*">~', $html), 'A player page opens with its own styles, without a soft swap');
 
 // Distinguish genuine zero movement from unavailable daily data.
@@ -109,11 +164,14 @@ $final_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['se
 check(!str_contains($final_html, 'За сутки') && str_contains($final_html, 'Итоги 30.11.2026'), 'Finalized archive omits daily delta and uses as_of_day');
 
 // Daily movement exists only for a running season; three leaders and streamers stand out.
-$filtered['hs_leaderboards_faces'] = ['alpha'=>['best'=>1,'avatar'=>'https://cdn.example/alpha.png'],'steady'=>['best'=>1,'avatar'=>'https://cdn.example/steady.png'],'fresh'=>['best'=>9,'avatar'=>'https://cdn.example/fresh.png']];
+$filtered['hs_leaderboards_faces'] = ['alpha'=>['best'=>1,'avatar'=>'https://cdn.example/alpha.png'],'steady'=>['best'=>1,'avatar'=>'https://cdn.example/steady.png','url'=>'/streamers/steady/'],'fresh'=>['best'=>9,'avatar'=>'https://cdn.example/fresh.png']];
 $face_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection([]), $zero_vs_na);
 check(str_contains($face_html, 'steady.png') && !str_contains($face_html, 'fresh.png'), 'A namesake who never stood this high gets no streamer picture');
 check(1 === preg_match('~<span class="hs-avatar"[^>]*>S<img [^>]*steady\.png"[^>]*is-broken[^>]*></span>~', $face_html), 'A picture that does not load leaves the first letter of the name');
 check(!str_contains(HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['mode'=>'arena']), $zero_vs_na), 'steady.png'), 'Streamer pictures belong to the ladder only');
+$filtered['hs_leaderboards_faces']['steady']['avatar'] = '';
+$face_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection([]), $zero_vs_na);
+check(!str_contains($face_html, 'hs-avatar') && str_contains($face_html, 'player=Steady#lb-decks'), 'A streamer without a picture still has decks');
 check(str_contains($face_html, 'lb-top lb-top--1'), 'Leaders are marked');
 unset($filtered);
 

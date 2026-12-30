@@ -21,7 +21,7 @@ html[data-hs-theme="dark"] [data-hs-swap="streamers"] .td-main-content-wrap { ba
 #hs-streamers .hs-stream-sample { margin-bottom: 14px; }
 #hs-streamers .hs-stream-empty { padding-block: 24px; }
 #hs-streamers .hs-stream-note { margin-top: 16px; font-size: 13px; }
-#hs-streamers :is(.hs-stream-sample, .hs-stream-empty) a { margin-left: 8px; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+#hs-streamers :is(.hs-stream-sample, .hs-stream-empty) a { display: inline-block; margin-left: 8px; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 #hs-streamers .hs-stream-live { color: var(--hs-bad); font-weight: 700; }
 #hs-streamers > p[data-stream-live] { margin-bottom: 12px; }
 

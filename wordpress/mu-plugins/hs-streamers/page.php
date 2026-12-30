@@ -39,6 +39,7 @@ final class HS_Streamers_Page {
 		add_filter( 'hs_leaderboards_faces', array( self::class, 'faces' ) );
 		add_filter( 'hs_leaderboards_player_decks', array( self::class, 'player_decks' ), 10, 2 );
 		add_filter( 'hs_leaderboards_deck_rows', array( self::class, 'deck_rows' ), 10, 2 );
+		add_action( 'hs_leaderboards_places_changed', array( self::class, 'purge_all' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -60,6 +61,11 @@ final class HS_Streamers_Page {
 		if ( self::disabled() ) {
 			wp_clear_scheduled_hook( HS_Streamers_Sync::HOOK );
 		}
+		self::purge_all();
+	}
+
+	/** Every profile of the directory shows the places of its streamer in the leaderboards. */
+	public static function purge_all(): void {
 		self::purge( array_keys( HS_Streamers_Data::index()['players'] ?? array() ) );
 	}
 
@@ -70,13 +76,20 @@ final class HS_Streamers_Page {
 	 * @return array<string,array{avatar:string,best:int}>
 	 */
 	public static function faces( array $faces ): array {
-		foreach ( self::disabled() ? array() : (array) ( HS_Streamers_Data::index()['players'] ?? array() ) as $player ) {
-			$faces[ HS_Leaderboards_Board::nick( (string) $player['name'] ) ] = array(
-				'avatar' => (string) $player['avatar'],
-				'best'   => (int) $player['best'],
-				'slug'   => (string) $player['slug'],
-				'url'    => home_url( self::path( (string) $player['slug'] ) ),
-			);
+		$players = self::disabled() ? array() : (array) ( HS_Streamers_Data::index()['players'] ?? array() );
+		// The name of the channel goes first: another channel may have it as its login.
+		foreach ( array( 'name', 'login' ) as $field ) {
+			foreach ( $players as $player ) {
+				$key = HS_Leaderboards_Decks::key( (string) $player[ $field ] );
+				if ( '' !== $key ) {
+					$faces[ $key ] ??= array(
+						'avatar' => (string) $player['avatar'],
+						'best'   => (int) $player['best'],
+						'slug'   => (string) $player['slug'],
+						'url'    => home_url( self::path( (string) $player['slug'] ) ),
+					);
+				}
+			}
 		}
 		return $faces;
 	}
@@ -89,7 +102,11 @@ final class HS_Streamers_Page {
 	 * @return array<mixed>
 	 */
 	public static function player_decks( array $decks, string $slug ): array {
-		return '' === $slug || self::disabled() ? $decks : array_merge( $decks, (array) ( HS_Streamers_Data::view( $slug, array() )['filtered'] ?? array() ) );
+		if ( '' === $slug || self::disabled() ) {
+			return $decks;
+		}
+		$own = (array) ( HS_Streamers_Data::view( $slug, array() )['filtered'] ?? array() );
+		return array_merge( $decks, array_map( static fn( array $deck ): array => array( 'label' => HS_Streamers_Parts::label( $deck ) ) + $deck, $own ) );
 	}
 
 	/**

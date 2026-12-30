@@ -12,6 +12,9 @@ final class HS_Leaderboards_Sync {
 	public const HOOK  = 'hs_leaderboards_sync';
 	private const API  = '/v1/leaderboards';
 	private const LOCK = 'hs_leaderboards_busy';
+	/** Largest page of the source and the seconds one import may spend on nicknames. */
+	private const SCAN_PAGE = 100;
+	private const SCAN_TIME = 60;
 
 	/** Register both guest and authenticated readers. */
 	public static function register(): void {
@@ -75,6 +78,7 @@ final class HS_Leaderboards_Sync {
 				}
 			}
 			$changed = HS_Leaderboards_Decks::refresh();
+			$changed = HS_Leaderboards_Places::refresh( self::names( $snapshot ) ) || $changed;
 			if ( ( $snapshot !== $before && update_option( HS_Leaderboards_Data::OPTION, $snapshot, false ) ) || $changed ) {
 				HS_Leaderboards_Page::purge();
 			}
@@ -125,6 +129,67 @@ final class HS_Leaderboards_Sync {
 			}
 		}
 		return $saved;
+	}
+
+	/**
+	 * Nicknames of the first thousand of the constructed boards. A board is read again only after its table has changed.
+	 *
+	 * @param array<string,mixed> $snapshot Saved boards.
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	private static function names( array $snapshot ): array {
+		$saved    = get_option( HS_Leaderboards_Places::NAMES, array() );
+		$names    = is_array( $saved ) ? $saved : array();
+		$deadline = time() + self::SCAN_TIME;
+		foreach ( HS_Leaderboards_Decks::MODES as $mode ) {
+			foreach ( $snapshot[ $mode ] ?? array() as $region => $entry ) {
+				$at = $entry['table']['snapshot']['captured_at'];
+				if ( ( $names[ $mode ][ $region ]['at'] ?? '' ) !== $at ) {
+					$season = (int) $entry['table']['board']['season_id'];
+					$top    = self::top( $mode, (string) $region, $season, $at, $deadline );
+					if ( $top ) {
+						$names[ $mode ][ $region ] = compact( 'at', 'season', 'top' );
+					} elseif ( ( $names[ $mode ][ $region ]['season'] ?? $season ) !== $season ) {
+						// Places of a finished season are not the present ones.
+						unset( $names[ $mode ][ $region ] );
+					}
+				}
+			}
+		}
+		if ( $names !== $saved ) {
+			update_option( HS_Leaderboards_Places::NAMES, $names, false );
+		}
+		return $names;
+	}
+
+	/**
+	 * First thousand of one board, whole or nothing.
+	 *
+	 * @param string $mode     Mode.
+	 * @param string $region   Region.
+	 * @param int    $season   Season.
+	 * @param string $at       Time of the saved table: a newer one waits for the next import.
+	 * @param int    $deadline Stop before another request.
+	 * @return array<array-key,array{0:int,1:string}> Rank and spelling by nickname key.
+	 */
+	private static function top( string $mode, string $region, int $season, string $at, int $deadline ): array {
+		$top   = array();
+		$total = HS_Leaderboards_Places::DEPTH;
+		for ( $offset = 0; $offset < $total; $offset += self::SCAN_PAGE ) {
+			$query = compact( 'mode', 'region', 'season', 'offset' ) + array( 'limit' => self::SCAN_PAGE );
+			$table = time() < $deadline ? self::fetch( '', $query ) : array();
+			if ( ! $table || ! HS_Leaderboards_Data::valid( $table, $query ) || $table['snapshot']['captured_at'] !== $at ) {
+				return array();
+			}
+			$total = min( $total, $table['total'] );
+			foreach ( $table['rows'] as $row ) {
+				$key = HS_Leaderboards_Decks::key( $row['name'] );
+				if ( '' !== $key ) {
+					$top[ $key ] ??= array( $row['rank'], $row['name'] );
+				}
+			}
+		}
+		return $top;
 	}
 
 	/** Public read with no account, stored user state or privileged operations. */

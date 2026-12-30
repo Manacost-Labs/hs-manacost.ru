@@ -17,4 +17,5 @@ require_once __DIR__ . '/hs-leaderboards/seo.php';
 require_once __DIR__ . '/hs-leaderboards/page.php';
 
 HS_Leaderboards_Page::register();
+HS_Leaderboards_Places::register();
 HS_Leaderboards_Sync::register();

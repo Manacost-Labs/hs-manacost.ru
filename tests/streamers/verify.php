@@ -2,6 +2,7 @@
 define( 'ABSPATH', __DIR__ );
 define( 'DAY_IN_SECONDS', 86400 );
 define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
 require __DIR__ . '/provider.php';
 function check( $ok, $message ) { if ( ! $ok ) { fwrite( STDERR, $message . PHP_EOL ); exit( 1 ); } }
 function add_filter( $hook, $fn, $priority = 10 ) { $GLOBALS['hooks'][ $hook ][ $priority ][] = $fn; }
@@ -64,12 +65,16 @@ class HS_Archetypes_Page {
 class WP_Error {}
 class Manacost_Koloda_API {
 	public static string $mode = '';
+	public static bool $fresh = false;
 	public static int $calls = 0;
 	public static array $paths = array();
 	public static function get( $path, $query ) {
 		++self::$calls;
 		self::$paths[] = $path;
 		check( ! str_starts_with( $path, '/v1/leaderboards' ), 'Nickname-guessing leaderboard request forbidden: ' . $path );
+		if ( ! self::$fresh && '/datasets/hsreplay_streamer_decks' === $path ) {
+			return new WP_Error();
+		}
 		$data = streamers_response( $path );
 		if ( 'paged' === self::$mode && '/v1/hsguru/streamers/snow_ice/decks' === $path ) {
 			$data['meta']['count'] = 201;
@@ -449,7 +454,6 @@ check( str_contains( $section, 'id="lb-decks"' ) && str_contains( $section, 'htt
 $options['hs_leaderboards_decks'] = array( 'snowice' => array( 12, 13, 14, 15, 16, 17 ) );
 check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'standard', array() ), 'Private, broken, archived decks or decks taken out of the feed are shown' );
 check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'battlegrounds', $faces['snowice'] ), 'Decks shown outside the constructed ladder' );
-unset( $hooks['hs_decks_embed'], $options['hs_leaderboards_decks'] );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
 $purged = array();
 HS_Streamers_Page::switched();
@@ -458,6 +462,78 @@ foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host 
 		check( in_array( $host . $path, $purged, true ), 'Switch left a stale page on ' . $host . $path );
 	}
 }
+
+// Where the players with known decks stand and what they played last.
+$options['hs_leaderboards_decks'] = array( 'feedauthor' => array( 11 ), 'snowice' => array( 11 ) );
+$board = static fn( array $top ): array => array( 'at' => 'now', 'top' => $top );
+$names = array(
+	'standard' => array(
+		'EU' => $board( array( 'snowice' => array( 40, 'SnowIce' ), 'stranger' => array( 1, 'Stranger' ), 'feedauthor' => array( 3, 'FeedAuthor' ) ) ),
+		'US' => $board( array( 'snowice' => array( 30, 'Snow_Ice' ), 'singledaypro' => array( 9, 'SingleDayPro' ) ) ),
+		'AP' => $board( array( 'snowice' => array( 2, 'SnowIce' ) ) ),
+	),
+	'wild'     => array( 'EU' => $board( array( 'singledaypro' => array( 20, 'SingleDayPro' ) ) ) ),
+);
+$changes = 0;
+add_action( 'hs_leaderboards_places_changed', static function () use ( &$changes ): void { ++$changes; } );
+check( HS_Leaderboards_Places::refresh( $names ) && 1 === $changes, 'The index of known players is not built' );
+$known = $options['hs_leaderboards_players'];
+check( array( 'US', 'EU' ) === array_keys( $known['standard']['snowice']['places'] ) && ! isset( $known['standard']['stranger'] ), 'Places are not sorted, unknown players are kept or a namesake gets the decks of the streamer' );
+check( ! isset( $known['standard']['singledaypro'] ) && isset( $known['wild']['singledaypro'] ), 'A namesake above the best place of the streamer is taken for them' );
+check( array() === $known['standard']['feedauthor']['deck'] && 'deathknight' === $known['standard']['snowice']['deck']['class'] && '' !== $known['standard']['snowice']['deck']['label'], 'An old deck is called the latest or a recent one has no name' );
+check( array() !== HS_Leaderboards_Places::deck( 'standard', 'US', 'SnowIce' ) && array() === HS_Leaderboards_Places::deck( 'standard', 'AP', 'SnowIce' ), 'The row of a namesake shows the deck of the streamer' );
+check( ! HS_Leaderboards_Places::refresh( $names ) && 1 === $changes, 'An unchanged index is written again' );
+$places = apply_filters( 'hs_leaderboards_player_places', array(), HS_Streamers_Data::index()['players']['snow_ice'] );
+check( array( 'Америка №30', 'Европа №40' ) === array_column( $places, 'label' ) && str_contains( $places[1]['url'], 'player=SnowIce' ), 'Wrong places of a streamer' );
+check( str_contains( HS_Streamers_Render::page( HS_Streamers_Data::view( 'snow_ice', array() ), array() ), 'Сейчас в таблице лидеров: <a href="' ), 'A profile does not lead to the leaderboard' );
+check( 'https://hs-manacost.ru/leaderboards/?region=EU&player=FeedAuthor' === apply_filters( 'hs_deck_player_url', '', 'Feed_Author_TV' ), 'The author of a deck has no player page' );
+check( '' === apply_filters( 'hs_deck_player_url', '', 'Stranger' ) && '' === apply_filters( 'hs_deck_player_url', '', 'Unknown' ), 'A deck leads to a page without decks' );
+$leaders = HS_Leaderboards_Decks::leaders( 'standard', '' );
+check( 1 === count( $captured ) && str_contains( $captured[0]['played_html'], '<b>№30</b> Snow_Ice</a><span class="lb-where">Америка · ' ) && ! str_contains( $captured[0]['played_html'], '#' ), 'A deck of the leaders does not name its player and place' );
+HS_Leaderboards_Decks::leaders( 'standard', 'EU' );
+check( str_contains( $captured[0]['played_html'], '№40' ), 'The region does not choose the place' );
+$options['hs_leaderboards_players']['standard']['snowice']['deck']['id'] = 12;
+check( str_contains( HS_Leaderboards_Decks::leaders( 'standard', '' ), 'пока нет' ), 'A deck that has left the feed is shown' );
+$options['hs_leaderboards_disabled'] = true;
+check( array() === apply_filters( 'hs_leaderboards_player_places', array(), HS_Streamers_Data::index()['players']['snow_ice'] ), 'Links to a disabled section' );
+unset( $options['hs_leaderboards_disabled'] );
+// Many decks and no channel: the feed has the rest.
+$options['hs_leaderboards_decks'] = array( 'feedauthor' => range( 21, 27 ) );
+foreach ( range( 1, 7 ) as $n ) {
+	$feed_codes[ 20 + $n ] = base64_encode( "\0\1\1\1\xfd\4\0\x0f\1\2\3\4\5\6\7\x08\x09\x0a\x0b\x0c\x0d\x0e" . chr( 15 + $n ) . "\0" );
+}
+$section = HS_Leaderboards_Decks::section( 'Feed_Author_TV', 'wild', array() );
+check( 6 === count( $captured ) && str_contains( $section, 'hs_search=Feed_Author"' ), 'No way to the other decks of the author' );
+unset( $hooks['hs_decks_embed'], $options['hs_leaderboards_decks'], $options['hs_leaderboards_players'], $options['hs_leaderboards_disabled'] );
+
+// Decks of the second source: a channel the directory does not know gets a profile, a known one its fresh deck.
+$old_index = $options['hs_streamers_index'];
+Manacost_Koloda_API::$fresh = true;
+$purged = array();
+HS_Streamers_Sync::run();
+check( ! isset( $options['hs_streamers_index']['players']['fresh_face'] ), 'The saved directory is mixed with the second source' );
+check( array( 'pocketbacon_live', 'fresh_face' ) === array_keys( $options['hs_streamers_fresh']['players'] ) && 1 === count( $options['hs_streamers_fresh']['players']['fresh_face']['decks'] ), 'Fresh decks are not saved or a brawl and broken rows are' );
+check( in_array( 'https://hs-manacost.ru/streamers/pocketbacon_tv/', $purged, true ) && in_array( 'https://hs-manacost.ru/streamers/fresh_face/', $purged, true ), 'Pages with fresh decks stay cached' );
+check( isset( route( '/streamers/fresh_face/' )['hs_streamers'] ), 'No profile for a new channel' );
+$new = HS_Streamers_Data::view( 'fresh_face', array() );
+check( ! $new['archived'] && 7 === $new['profile']['best'] && 'Fresh Face' === $new['profile']['name'] && 'https://www.twitch.tv/videos/77?t=1h2m3s' === $new['rows'][0]['vod'], 'Wrong profile of a new channel' );
+$bacon = HS_Streamers_Data::view( 'pocketbacon_tv', array() );
+check( 7 === $bacon['profile']['best'] && 1 < count( $bacon['rows'] ) && $bacon['rows'][0]['played'] > time() - 120, 'The fresh deck of a known channel is missing' );
+$mage = array_values( array_filter( $bacon['rows'], static fn( array $deck ): bool => 'mage' === $deck['class'] ) );
+check( 1 === count( $mage ) && 7 === $mage[0]['wins'] && 4 === $mage[0]['losses'] && 7 === $mage[0]['peak'], 'A shorter record replaced the longer one of the same deck' );
+check( isset( apply_filters( 'hs_leaderboards_faces', array() )['pocketbaconlive'] ), 'A streamer is not found by the Twitch login' );
+$options['hs_streamers_index']['players']['pocketbacon_tv']['last_played'] = time();
+check( $bacon['profile']['fresh'] > 0 && 0 === HS_Streamers_Data::index()['players']['pocketbacon_tv']['fresh'], 'The second source vouches for the date although the directory knows a later game' );
+$saved_fresh = $options['hs_streamers_fresh'];
+HS_Streamers_Fresh::sync();
+check( $saved_fresh === $options['hs_streamers_fresh'], 'The same dataset is written twice' );
+// A month later the channel leaves the directory, the page stays.
+$options['hs_streamers_fresh']['players']['fresh_face']['decks'][0]['played'] -= 31 * DAY_IN_SECONDS;
+$new = HS_Streamers_Data::view( 'fresh_face', array() );
+check( ! isset( HS_Streamers_Data::index()['players']['fresh_face'] ) && $new['archived'] && 1 === count( $new['rows'] ), 'The page of a silent channel is lost' );
+Manacost_Koloda_API::$fresh = false;
+$options['hs_streamers_index'] = $old_index;
+unset( $options['hs_streamers_fresh'] );
 
 // Names by deck code: a wrong class is ignored, a name found earlier stays when the service gives none.
 final class HS_Morph_Client {

@@ -30,7 +30,9 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		$entry    = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
 		$seasons  = $entry['seasons'] ?? array();
 		$html     = HS_Leaderboards_Board::controls( $args, $seasons, $overview );
-		if ( $overview ) {
+		if ( '' !== $args['view'] ) {
+			$html .= HS_Leaderboards_Decks::leaders( (string) $args['mode'], $overview ? '' : (string) $args['region'] );
+		} elseif ( $overview ) {
 			$html .= HS_Leaderboards_Board::overview( $args );
 		} elseif ( ! $seasons ) {
 			$html .= '<p role="status">Для этого режима и региона пока нет данных.</p>';
@@ -44,7 +46,8 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main class="hs-tools" id="hs-leaderboards">' . $html . '</main></div></div></div></div>';
-		return HS_Soft_Nav::region( 'leaderboards', $head . $frame );
+		// The decks need the assets of the feed: their page is left by a normal visit.
+		return '' !== $args['view'] ? $head . $frame : HS_Soft_Nav::region( 'leaderboards', $head . $frame );
 	}
 
 	/**

@@ -390,6 +390,14 @@ body.hs-modal-open { overflow: hidden; }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta-secondary span:empty {
     display: none;
 }
+/* Ссылка на страницу игрока в таблице лидеров. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-profile a {
+    margin: -10px 0;
+    padding: 10px 0;
+    color: var(--mc-card-ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
 /* Имя стримера со ссылкой на Twitch. Вертикальные поля расширяют зону касания, не сдвигая строку. */
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch {
     display: inline-flex;

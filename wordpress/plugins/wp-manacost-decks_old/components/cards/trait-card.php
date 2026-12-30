@@ -193,6 +193,7 @@ trait HS_Decks_Card {
                     <?php if ($display_player): ?>
                     <span class="deck-player"><?php echo $deck_page ? '<span class="deck-meta-label">Игрок</span> ' : ''; ?><?php echo esc_html($display_player); ?></span>
                     <?php endif; ?>
+                    <?php echo $this->render_player_link((bool) $article, array($display_streamer, $display_player)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_player_link() экранирует сам. ?>
                     <?php if ($article) { echo Unified_HS_Article_Deck::contents($list_cards); } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped card names and links. ?>
                 </div>
                 <?php endif; ?>

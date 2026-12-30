@@ -182,8 +182,8 @@ final class Manacost_Koloda_API {
 			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
-			// Only the published datasets used by the tier lists.
-			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
+			// Only the published datasets used by the tier lists and the streamers.
+			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps|streamer_decks)|firestone_bg_composition_strategies)$#D',
 			// Card statistics of the card library, one dataset per format and rank group.
 			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_(?:1d|3d|7d|patch)$#D',
 			'#^/datasets/hsguru_matchups_(?:legend|wild_legend|diamond_4to1)$#D',
@@ -207,7 +207,7 @@ final class Manacost_Koloda_API {
 	 * @return bool
 	 */
 	private static function valid_query( array $query, string $path = '' ): bool {
-		if ( in_array( $path, array( '/datasets/hsguru_fun_decks', '/v1/leaderboards/seasons' ), true ) ) {
+		if ( in_array( $path, array( '/datasets/hsguru_fun_decks', '/datasets/hsreplay_streamer_decks', '/v1/leaderboards/seasons' ), true ) ) {
 			return array() === $query;
 		}
 		if ( str_starts_with( $path, '/v1/leaderboards' ) || str_starts_with( $path, '/v1/hsguru/stream' ) ) {

@@ -331,11 +331,20 @@ final class HS_Streamers_Data {
 	}
 
 	/**
-	 * Read the last successful directory.
+	 * Directory of the pages: the saved one with the fresh decks of the second source.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public static function index(): array {
+		return HS_Streamers_Fresh::merge( self::stored() );
+	}
+
+	/**
+	 * Read the last successful directory import.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function stored(): array {
 		$data = get_option( 'hs_streamers_index', array() );
 		return is_array( $data ) && is_array( $data['players'] ?? null ) ? $data : array();
 	}
@@ -346,9 +355,20 @@ final class HS_Streamers_Data {
 	 * @param string $slug Validated channel slug.
 	 * @return array<string,mixed>
 	 */
-	private static function history_record( string $slug ): array {
+	public static function history_record( string $slug ): array {
 		$history = get_option( 'hs_streamers_decks_' . $slug, array() );
 		return is_array( $history ) ? $history : array();
+	}
+
+	/**
+	 * Saved decks of a channel that is not in the directory.
+	 *
+	 * @param string $slug Validated channel slug.
+	 * @return array<string,mixed>
+	 */
+	private static function archived_record( string $slug ): array {
+		$history = self::history_record( $slug );
+		return $history ? $history : HS_Streamers_Fresh::history( $slug );
 	}
 
 	/**
@@ -379,8 +399,8 @@ final class HS_Streamers_Data {
 	 * @param array<string,mixed>|null $history Optional pre-loaded history option.
 	 * @return array<string,mixed>
 	 */
-	private static function archived_profile( string $slug, ?array $history = null ): array {
-		$history = null === $history ? self::history_record( $slug ) : $history;
+	public static function archived_profile( string $slug, ?array $history = null ): array {
+		$history = $history ?? self::archived_record( $slug );
 		$decks   = is_array( $history['decks'] ?? null ) ? $history['decks'] : array();
 		$meta    = is_array( $history['profile'] ?? null ) ? $history['profile'] : array();
 		$meta   += array(
@@ -416,26 +436,45 @@ final class HS_Streamers_Data {
 	}
 
 	/**
-	 * Merge history and recent decks by format and code, keeping the fresher record.
+	 * Merge history and recent decks by format and code, keeping the fresher record. The two sources count games over
+	 * different periods: the longer record and the best place stay.
 	 *
 	 * @param array<mixed> $history Stored history decks.
 	 * @param array<mixed> $recent  Directory recent preview decks.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function merge_decks( array $history, array $recent ): array {
+	public static function merge_decks( array $history, array $recent ): array {
 		$by_key = array();
 		foreach ( array_merge( $history, $recent ) as $deck ) {
 			if ( ! is_array( $deck ) || ! is_string( $deck['code'] ?? null ) ) {
 				continue;
 			}
-			$key = (string) ( $deck['format'] ?? '' ) . ':' . $deck['code'];
-			if ( ! isset( $by_key[ $key ] ) || self::is_fresher_deck( $deck, $by_key[ $key ] ) ) {
-				$by_key[ $key ] = $deck;
+			$key   = (string) ( $deck['format'] ?? '' ) . ':' . $deck['code'];
+			$other = $by_key[ $key ] ?? null;
+			if ( null !== $other && ! self::is_fresher_deck( $deck, $other ) ) {
+				list( $deck, $other ) = array( $other, $deck );
 			}
+			if ( null !== $other && self::games( $other ) > self::games( $deck ) ) {
+				$deck['wins']   = $other['wins'];
+				$deck['losses'] = $other['losses'];
+			}
+			if ( null !== $other && ! empty( $other['peak'] ) && ( empty( $deck['peak'] ) || $other['peak'] < $deck['peak'] ) ) {
+				$deck['peak'] = $other['peak'];
+			}
+			$by_key[ $key ] = $deck;
 		}
 		$decks = array_values( $by_key );
 		usort( $decks, static fn( array $a, array $b ): int => (int) $b['played'] <=> (int) $a['played'] );
 		return $decks;
+	}
+
+	/**
+	 * Games of a deck, or -1 without a full record.
+	 *
+	 * @param array<string,mixed> $deck Deck record.
+	 */
+	private static function games( array $deck ): int {
+		return isset( $deck['wins'], $deck['losses'] ) ? (int) $deck['wins'] + (int) $deck['losses'] : -1;
 	}
 
 	/**
@@ -450,12 +489,8 @@ final class HS_Streamers_Data {
 		if ( $cand_played !== $curr_played ) {
 			return $cand_played > $curr_played;
 		}
-		$cand_games = null !== ( $candidate['wins'] ?? null ) && null !== ( $candidate['losses'] ?? null )
-			? (int) $candidate['wins'] + (int) $candidate['losses']
-			: -1;
-		$curr_games = null !== ( $current['wins'] ?? null ) && null !== ( $current['losses'] ?? null )
-			? (int) $current['wins'] + (int) $current['losses']
-			: -1;
+		$cand_games = self::games( $candidate );
+		$curr_games = self::games( $current );
 		if ( $cand_games !== $curr_games ) {
 			return $cand_games > $curr_games;
 		}
@@ -568,7 +603,8 @@ final class HS_Streamers_Data {
 				$history_played = max( $history_played, (int) ( $deck['played'] ?? 0 ) );
 			}
 		}
-		if ( (int) ( $profile['last_played'] ?? 0 ) > $history_played ) {
+		// Fresh decks of the second source are on the page already.
+		if ( empty( $profile['fresh'] ) && (int) ( $profile['last_played'] ?? 0 ) > $history_played ) {
 			return true;
 		}
 		$history_total = HS_Archetypes_Data::count( $history['total'] ?? null );
@@ -803,7 +839,7 @@ final class HS_Streamers_Data {
 	 * @param array<string,array<string,mixed>> $players Stored directory players.
 	 * @return array<string,string>
 	 */
-	private static function logins_map( array $players ): array {
+	public static function logins_map( array $players ): array {
 		$by_login = array();
 		foreach ( $players as $slug => $player ) {
 			$login = self::player_login( $player );
@@ -828,7 +864,7 @@ final class HS_Streamers_Data {
 		$profile['live']  = $live[ self::player_login( $profile ) ] ?? null;
 		$history_decks    = is_array( $history['decks'] ?? null ) ? $history['decks'] : array();
 		$history_loaded   = array() !== $history_decks;
-		$history_fetched  = $history_loaded ? (int) ( $history['fetched'] ?? 0 ) : 0;
+		$history_fetched  = max( $history_loaded ? (int) ( $history['fetched'] ?? 0 ) : 0, (int) ( $profile['fresh'] ?? 0 ) );
 		$history_complete = $history_loaded && (bool) ( $history['complete'] ?? true );
 		$history_stale    = self::history_is_stale( $profile, $history, $history_decks, $archived );
 		$decks            = self::merge_decks( $history_decks, $profile['decks'] );
@@ -867,8 +903,8 @@ final class HS_Streamers_Data {
 		$stream          = get_option( 'hs_streamers_live', array() );
 		$expires         = (int) ( $stream['observed'] ?? 0 ) + self::LIVE_TTL;
 		$live            = $expires > time() && is_array( $stream['channels'] ?? null ) ? $stream['channels'] : array();
-		$history         = '' !== $slug ? self::history_record( $slug ) : array();
 		$archived        = '' !== $slug && ! isset( $players[ $slug ] );
+		$history         = $archived ? self::archived_record( $slug ) : ( '' !== $slug ? self::history_record( $slug ) : array() );
 		$profile         = $archived ? self::archived_profile( $slug, $history ) : ( $players[ $slug ] ?? array() );
 		$by_login        = self::logins_map( $players );
 		$directory_count = count( $players );
