@@ -87,6 +87,15 @@ try {
     const deckLink = name => main.getByRole('link', {name});
     await page.setViewportSize({width:1440,height:900});
     await page.goto(base + '/leaderboards/?region=EU');
+    // A deck link of any length leaves the daily change in its column.
+    const gap = await main.locator('.lb-deck').first().evaluate(link => {
+        const label = link.querySelector('span'), text = label.textContent;
+        label.textContent = 'К';
+        const room = link.parentElement.getBoundingClientRect().right - link.nextElementSibling.getBoundingClientRect().right;
+        label.textContent = text;
+        return room;
+    });
+    assert(gap <= 8, 'The daily change has left its column: ' + gap);
     await deckLink(/^Колода Альфы\s*, последняя колода игрока Alpha$/).click();
     await page.waitForURL(url => url.searchParams.get('player') === 'Alpha' && url.hash === '#lb-decks');
     await main.getByRole('heading', {name:'Колоды игрока'}).waitFor();
