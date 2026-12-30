@@ -39,6 +39,10 @@ try {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Player page overflows at ' + width);
         const size = await plot.boundingBox();
         assert(size.width > 220 && size.height >= 200, 'The chart is too small at ' + width);
+        // From a laptop up the months share the line of the heading without touching it or the row above.
+        const boxes = await chart.evaluate(el => ['h2', '.lb-strip', '.lb-plot'].map(name => el.querySelector(name === '.lb-plot' ? '[data-lb-panel]:not([hidden]) .lb-plot' : name).getBoundingClientRect().toJSON()));
+        const [title, months, drawing] = boxes;
+        assert(months.bottom <= drawing.top && (width < 1020 ? months.top >= title.bottom : months.left > title.right), 'Months cover the chart or the heading at ' + width);
     }
     assert.equal(await main.locator('.lb-player button, .hs-bar button.lb-remember').evaluateAll(items => items.filter(item => item.offsetHeight < 44).length), 0, 'Small touch targets');
     await main.getByRole('button', {name:'Запомнить ник'}).click();

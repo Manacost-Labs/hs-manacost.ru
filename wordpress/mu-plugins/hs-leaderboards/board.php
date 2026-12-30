@@ -159,7 +159,7 @@ final class HS_Leaderboards_Board {
 			$known  = $ladder && ( ! empty( $face['url'] ) || isset( $decks[ HS_Leaderboards_Decks::key( (string) $row['name'] ) ] ) );
 			$html  .= '<li' . ( $rank <= 3 ? ' class="lb-top lb-top--' . $rank . '"' : '' ) . ( $active ? ' aria-current="true"' : '' ) . '><b>' . $rank . '</b>'
 				. ( $face ? HS_Card_Image::avatar( (string) $face['avatar'], (string) $row['name'], 28 ) : '' ) . self::link( array( 'player' => $row['name'] ) + $args, $row['name'] )
-				. ( $known ? '<small class="lb-known">колоды</small>' : '' )
+				. ( $known ? '<small class="lb-known">Колоды</small>' : '' )
 				. ( $rated ? '<span class="lb-rating">' . esc_html( self::rating( $row['rating'] ?? null ) ) . '</span>' : '' )
 				. ( $final ? '' : self::delta( $row, $has_days ) ) . '</li>';
 		}

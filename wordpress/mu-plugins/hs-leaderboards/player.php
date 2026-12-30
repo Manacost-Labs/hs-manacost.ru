@@ -16,8 +16,8 @@ require_once __DIR__ . '/decks.php';
 final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 	/** Seasons listed before «Ещё». */
 	private const SEASONS = 10;
-	/** Seasons with a daily chart. */
-	private const CHARTS = 4;
+	/** Seasons with a daily chart: their names fit beside the heading. */
+	private const CHARTS = 3;
 
 	/**
 	 * Masthead, search and decks. The career fills the marked places.
@@ -36,7 +36,7 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 		$art   = class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( 'brawl', self::category_base() ) : self::no_art();
 		return self::masthead( $name, $trail, $art, '', self::region( $args ), array(), HS_Card_Image::avatar( (string) ( $face['avatar'] ?? '' ), $name, 72 ), '<div class="lb-facts" data-lb-facts></div>' )
 			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><main class="hs-tools" id="hs-leaderboards">'
-			. self::bar( $args, $table, '' !== $decks )
+			. self::bar( $args, $table )
 			. '<div class="lb-player"><div class="lb-career" data-ladder="' . esc_url( $endpoint ) . '"><p role="status"></p><div class="lb-career__in"><div class="lb-wait" aria-hidden="true"></div><noscript>Чтобы увидеть график, включите JavaScript.</noscript></div></div>'
 			. $decks . '</div></main></div></div></div></div>';
 	}
@@ -64,9 +64,8 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 	 *
 	 * @param array<string,int|string> $args  Selection.
 	 * @param array<string,int|string> $table Selection without the player.
-	 * @param bool                     $decks Whether the page has a section with decks.
 	 */
-	private static function bar( array $args, array $table, bool $decks ): string {
+	private static function bar( array $args, array $table ): string {
 		$fields = HS_Card_Library_Render::hidden(
 			array(
 				'mode'   => 'standard' === $args['mode'] ? '' : (string) $args['mode'],
@@ -74,8 +73,7 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 			)
 		) . '<label><span>Ник игрока</span><input type="search" maxlength="32" name="q" placeholder="Найти игрока" autocomplete="off" enterkeyhint="search" value=""></label>';
 		return HS_Tool_Controls::bar(
-			HS_Leaderboards_Board::link( $table, '' !== $args['q'] ? 'К результатам' : 'К таблице', 'class="lb-back"' )
-				. ( $decks ? '<a class="lb-back" href="#lb-decks">Колоды</a>' : '' ),
+			HS_Leaderboards_Board::link( $table, '' !== $args['q'] ? 'К результатам' : 'К таблице', 'class="lb-back"' ),
 			HS_Leaderboards_Page::PATH,
 			$fields,
 			'<button class="lb-remember" type="button" data-remember="' . esc_attr( (string) $args['player'] ) . '">Запомнить ник</button>'
@@ -276,7 +274,7 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 			$buttons .= '<button type="button" data-lb-season="' . $id . '" aria-pressed="' . ( $id === $open ? 'true' : 'false' ) . '">' . esc_html( $label ) . '</button>';
 			$panels  .= '<div data-lb-panel="' . $id . '"' . ( $id === $open ? '' : ' hidden' ) . '>' . self::season_plot( $item, $label, $rated ) . '</div>';
 		}
-		return '<section class="lb-daily">' . HS_Tool_Controls::section( $rated ? 'Рейтинг по дням' : 'Место по дням', self::mode( $args ) )
+		return '<section class="lb-daily">' . HS_Tool_Controls::section( $rated ? 'Рейтинг по дням' : 'Место по дням', count( $shown ) > 1 ? '' : self::mode( $args ) )
 			. ( count( $shown ) > 1 ? '<div class="lb-strip" role="group" aria-label="Сезон">' . $buttons . '</div>' : '' ) . $panels . '</section>';
 	}
 
