@@ -15,8 +15,10 @@ require_once __DIR__ . '/places.php';
 
 /** The same row stands in the overview and in the full table. */
 final class HS_Leaderboards_Board {
-	private const OVERVIEW = 25;
-	private const MONTHS   = array( 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь' );
+	public const OVERVIEW = 25;
+	/** Rows a phone shows of each region. */
+	private const SHORT  = 10;
+	private const MONTHS = array( 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь' );
 	/** Months of year 0 before the first ladder season: season 158 is December 2026. */
 	private const FIRST_SEASON = 24165;
 
@@ -66,7 +68,7 @@ final class HS_Leaderboards_Board {
 			$modes[ $key ] = array( $label, self::url( array( 'mode' => $key ) + $view + $region + $keep ) );
 		}
 		$mode['view'] = $args['view'];
-		$regions      = array( '' => array( 'Все регионы', self::url( $mode ) ) );
+		$regions      = array( '' => array( 'Все регионы', self::url( $mode + $keep ) ) );
 		foreach ( HS_Leaderboards_Data::REGIONS as $key => $label ) {
 			$regions[ $key ] = array( $label, self::url( $mode + array( 'region' => $key ) + $keep ) );
 		}
@@ -75,7 +77,7 @@ final class HS_Leaderboards_Board {
 			$fields = HS_Card_Library_Render::hidden(
 				array(
 					'mode'   => 'standard' === $args['mode'] ? '' : (string) $args['mode'],
-					'region' => (string) $args['region'],
+					'region' => $overview ? '' : (string) $args['region'],
 				)
 			) . '<label><span>Ник игрока</span><input type="search" maxlength="32" name="q" placeholder="Найти игрока" autocomplete="off" enterkeyhint="search" value="' . esc_attr( (string) $args['q'] ) . '"></label>';
 			if ( ! $overview && '' === $args['view'] ) {
@@ -157,6 +159,30 @@ final class HS_Leaderboards_Board {
 				. self::link( $target, 'Вся таблица', 'class="lb-more" aria-label="' . esc_attr( 'Вся таблица: ' . $label ) . '"' ) . '</section>';
 		}
 		return '' === $html ? '<p role="status">Для этого режима пока нет данных.</p>' : '<div class="lb-boards">' . $html . '</div>';
+	}
+
+	/**
+	 * Players found by nickname in every region side by side.
+	 *
+	 * @param array<string,int|string>          $args  Selection with the search.
+	 * @param array<string,array<string,mixed>> $views Validated tables by region; an empty one was not answered.
+	 */
+	public static function found( array $args, array $views ): string {
+		$html = '';
+		foreach ( $views as $region => $view ) {
+			$label  = HS_Leaderboards_Data::REGIONS[ $region ];
+			$total  = (int) ( $view['total'] ?? 0 );
+			$target = array( 'region' => $region ) + $args;
+			$html  .= '<section class="lb-board">' . HS_Tool_Controls::section( $label, $total ? self::players( $total ) : '' );
+			if ( $total ) {
+				$html .= self::rows( $target, $view, true )
+					. ( $total > self::SHORT ? self::link( $target, 'Все найденные', 'class="lb-more' . ( $total > self::OVERVIEW ? '' : ' lb-more--phone' ) . '" aria-label="' . esc_attr( 'Все найденные: ' . $label ) . '"' ) : '' );
+			} else {
+				$html .= '<p>' . ( $view ? 'Никого не нашли.' : 'Не удалось загрузить.' ) . '</p>';
+			}
+			$html .= '</section>';
+		}
+		return '<div class="lb-boards">' . $html . '</div>';
 	}
 
 	/**

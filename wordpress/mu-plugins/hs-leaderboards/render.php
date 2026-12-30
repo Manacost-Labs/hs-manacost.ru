@@ -20,19 +20,21 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed>      $view Cached first page.
 	 */
 	public static function page( array $args, array $view ): string {
-		$endpoint = admin_url( 'admin-ajax.php', 'relative' ) . '?action=hs_leaderboards&' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
+		$overview = HS_Leaderboards_Page::$overview;
+		// A search without a region goes through all of them.
+		$asked    = $overview ? array_intersect_key( $args, array_flip( array( 'mode', 'q' ) ) ) : $args;
+		$endpoint = admin_url( 'admin-ajax.php', 'relative' ) . '?action=hs_leaderboards&' . http_build_query( $asked, '', '&', PHP_QUERY_RFC3986 );
 		if ( '' !== $args['player'] ) {
 			// Not a soft region: every link of this long page opens its table from the top.
 			return '<div class="lb-page">' . HS_Leaderboards_Player::page( $args, $endpoint ) . '</div>';
 		}
-		$head     = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
-		$overview = HS_Leaderboards_Page::$overview;
-		$entry    = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
-		$seasons  = $entry['seasons'] ?? array();
-		$html     = HS_Leaderboards_Board::controls( $args, $seasons, $overview );
+		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
+		$entry   = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
+		$seasons = $entry['seasons'] ?? array();
+		$html    = HS_Leaderboards_Board::controls( $args, $seasons, $overview );
 		if ( '' !== $args['view'] ) {
 			$html .= HS_Leaderboards_Decks::leaders( (string) $args['mode'], $overview ? '' : (string) $args['region'] );
-		} elseif ( $overview ) {
+		} elseif ( $overview && '' === $args['q'] ) {
 			$html .= HS_Leaderboards_Board::overview( $args );
 		} elseif ( ! $seasons ) {
 			$html .= '<p role="status">Для этого режима и региона пока нет данных.</p>';
@@ -129,7 +131,8 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		}
 		if ( '' !== $args['q'] ) {
 			return '<p role="status">По запросу «' . esc_html( (string) $args['q'] ) . '» в этом режиме и регионе игроков не найдено.</p>'
-				. '<p class="lb-empty-links">' . HS_Leaderboards_Board::link( $clean, 'Показать всю таблицу' ) . '</p>';
+				. '<p class="lb-empty-links">' . HS_Leaderboards_Board::link( array_intersect_key( $args, array_flip( array( 'mode', 'q' ) ) ), 'Искать во всех регионах' ) . ' '
+				. HS_Leaderboards_Board::link( $clean, 'Показать всю таблицу' ) . '</p>';
 		}
 		return '<p role="status">Нет игроков для этой выборки.</p>';
 	}
@@ -184,7 +187,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * List suggestions from all regions, preserving search context and surfacing active positions.
+	 * Namesakes from the other tables when the present one has none, with their active positions.
 	 *
 	 * @param array<string,int|string> $args Selection.
 	 * @param array<mixed>             $hits Matches across all regions.
@@ -210,11 +213,11 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			if ( $region === $args['region'] && $mode === $args['mode'] && $args['season'] ) {
 				$target['season'] = $args['season'];
 			}
-			$label   = $name . ' · ' . $region
+			$label   = $name . ' · ' . HS_Leaderboards_Data::REGIONS[ $region ]
 				. ( $active ? ' · ' . HS_Leaderboards_Data::MODES[ $active['mode'] ] . ' №' . $active['rank'] : '' );
 			$links[] = HS_Leaderboards_Board::link( $target, $label );
 		}
-		return $links ? '<nav class="lb-strip" aria-label="Игроки во всех регионах"><strong>Игроки во всех регионах</strong>' . implode( ' ', $links ) . '</nav>' : '';
+		return $links ? '<nav class="lb-strip" aria-label="В других таблицах"><strong>В других таблицах</strong>' . implode( ' ', $links ) . '</nav>' : '';
 	}
 
 	/**

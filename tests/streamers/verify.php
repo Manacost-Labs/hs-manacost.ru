@@ -452,7 +452,27 @@ check( in_array( 'AAEBAf0EAA8BAgMEBQYHCAkKCwwNDg8A', $codes, true ), 'Decks of t
 check( 'standard' === $own[0]['format'] && end( $codes ) === $own[0]['code'], 'Channel decks are missing or the viewed mode does not come first' );
 check( str_contains( $section, 'id="lb-decks"' ) && str_contains( $section, 'https://hs-manacost.ru/streamers/snow_ice/' ), 'No way from the decks to the channel page' );
 $options['hs_leaderboards_decks'] = array( 'snowice' => array( 12, 13, 14, 15, 16, 17 ) );
-check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'standard', array() ), 'Private, broken, archived decks or decks taken out of the feed are shown' );
+$captured = array();
+$empty    = HS_Leaderboards_Decks::section( 'Snow_Ice', 'standard', array() );
+check( array() === $captured && str_contains( $empty, 'на сайте пока нет' ) && str_contains( $empty, 'view=decks' ), 'Private, broken, archived decks or decks taken out of the feed are shown' );
+// Versions of one deck: the most played of the last month stands for them, a deck without a name stays alone.
+$version = static fn( string $code, string $label, int $day, int $games ): array => array(
+	'code'   => $code,
+	'class'  => 'warrior',
+	'format' => 'standard',
+	'name'   => '',
+	'label'  => $label,
+	'played' => 1700000000 - $day * DAY_IN_SECONDS,
+	'wins'   => $games,
+	'losses' => 0,
+);
+$versions = static fn(): array => array( $version( 'new', 'Дракон Воин', 1, 5 ), $version( 'main', 'Дракон Воин', 3, 40 ), $version( 'old', 'Дракон Воин', 60, 900 ), $version( 'a', 'Воин', 2, 1 ), $version( 'b', 'Воин', 4, 9 ) );
+$hooks_before = $hooks['hs_leaderboards_player_decks'] ?? array();
+add_filter( 'hs_leaderboards_player_decks', static fn( $decks, $slug ) => 'versions' === $slug ? $versions() : $decks, 99, 2 );
+HS_Leaderboards_Decks::section( 'Nobody', 'standard', array( 'slug' => 'versions' ) );
+check( array( 'main', 'a', 'b' ) === array_column( $captured, 'code' ) && str_contains( $captured[0]['played_html'], ' · ещё 2 похожие' ) && ! str_contains( $captured[1]['played_html'], 'похож' ), 'Versions of one deck are repeated or the least played one is shown' );
+check( 'main' === HS_Leaderboards_Decks::latest( array(), 'versions', 'standard', 1700000000 - 30 * DAY_IN_SECONDS )['code'], 'A trial version stands for the deck of a player' );
+$hooks['hs_leaderboards_player_decks'] = $hooks_before;
 check( '' === HS_Leaderboards_Decks::section( 'Snow_Ice', 'battlegrounds', $faces['snowice'] ), 'Decks shown outside the constructed ladder' );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
 $purged = array();
