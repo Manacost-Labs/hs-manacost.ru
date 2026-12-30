@@ -141,9 +141,7 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Data::mark_updated( $assets['paths'] );
 				$purge = array_merge( $purge, $assets['paths'] );
 			}
-			if ( $morph ) {
-				$purge = array_merge( $purge, self::refresh_names() );
-			}
+			$purge = array_merge( $purge, self::refresh_names( $morph ) );
 			if ( $purge ) {
 				$purge[] = HS_Archetypes_Seo::SITEMAP_PATH;
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
@@ -162,10 +160,11 @@ final class HS_Archetypes_Sync {
 	/**
 	 * Invalidate cached deck cards and public pages only after publishing both files.
 	 *
+	 * @param bool $hourly Whether the hourly hook started this pass.
 	 * @return list<string>
 	 */
-	private static function refresh_names(): array {
-		if ( ! class_exists( HS_Archetypes_Morph::class ) || ! is_readable( __DIR__ . '/morph-sync.php' ) ) {
+	private static function refresh_names( bool $hourly ): array {
+		if ( ! $hourly || ! class_exists( HS_Archetypes_Morph::class ) || ! is_readable( __DIR__ . '/morph-sync.php' ) ) {
 			return array();
 		}
 		require_once __DIR__ . '/morph-sync.php';
