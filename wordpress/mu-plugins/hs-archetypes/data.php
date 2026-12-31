@@ -347,6 +347,19 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * Archetype of a page: from the catalogue, else a rarer one another section has numbers for. The latter names
+	 * its own sample and date (`sample`, `fetched`), and stays out of the lists, the sitemap and search engines.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return array<string, mixed>|null
+	 */
+	public static function page_item( string $format, string $slug ): ?array {
+		$item = self::item( $format, $slug ) ?? apply_filters( 'hs_archetypes_page_item', null, $format, $slug );
+		return is_array( $item ) ? $item : null;
+	}
+
+	/**
 	 * Decks and site term of an archetype, read by its page only.
 	 *
 	 * @param string $format Public format value.
@@ -717,7 +730,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @param array<string, mixed> $item Archetype.
 	 */
 	public static function indexable( array $item ): bool {
-		return (int) $item['games'] >= self::INDEX_GAMES;
+		return ! isset( $item['sample'] ) && (int) $item['games'] >= self::INDEX_GAMES;
 	}
 
 	/**

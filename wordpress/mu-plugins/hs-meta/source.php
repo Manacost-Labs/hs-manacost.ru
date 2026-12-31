@@ -81,6 +81,15 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 		'warrior'     => 'воина',
 	);
 
+	/** Archetypes outside the catalogue with their numbers of the widest sample. */
+	public const RARE_OPTION = 'hs_meta_rare';
+
+	/** The sample that holds every archetype any other selection can show. */
+	public const WIDEST = array(
+		'rank'   => 'all',
+		'period' => '30d',
+	);
+
 	private const PATH = '/v1/hsguru/meta/slice';
 
 	/** One visitor at a time asks for a missing clean page. */
@@ -111,6 +120,13 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * @var array<string, Slice>|null
 	 */
 	private static ?array $clean = null;
+
+	/**
+	 * Rare archetypes of this request.
+	 *
+	 * @var array<string, array{fetched: int, rows: array<string, array<string, mixed>>}>|null
+	 */
+	private static ?array $rare = null;
 
 	// --- Filter values ----------------------------------------------------------------
 
@@ -222,7 +238,44 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 				$fresh[ $format ] = $slice;
 			}
 		}
-		return $fresh !== $stored && self::store( $fresh );
+		$changed = $fresh !== $stored && self::store( $fresh );
+		self::refresh_rare();
+		return $changed;
+	}
+
+	/**
+	 * Archetypes of a format that have too few games for the catalogue. Each of them has a page with these numbers.
+	 *
+	 * @param string $format Public format value.
+	 * @return array{fetched: int, rows: array<string, array<string, mixed>>}
+	 */
+	public static function rare( string $format ): array {
+		self::$rare ??= (array) get_option( self::RARE_OPTION, array() );
+		return self::$rare[ $format ] ?? array(
+			'fetched' => 0,
+			'rows'    => array(),
+		);
+	}
+
+	/**
+	 * Refresh the rare archetypes. The fresh mode adds those of the last hours to the usual numbers, and it can have
+	 * none. Without either answer the previous list stays, so an outage takes no page away.
+	 */
+	private static function refresh_rare(): void {
+		$rare = array();
+		foreach ( array_keys( self::FORMATS ) as $format ) {
+			$usual           = self::fetch( $format, self::WIDEST + HS_Meta_Data::DEFAULTS );
+			$latest          = self::fetch( $format, self::WIDEST + array( 'data' => 'fresh' ) + HS_Meta_Data::DEFAULTS );
+			$rare[ $format ] = self::rare( $format );
+			if ( 'ok' === $usual['state'] && 'error' !== $latest['state'] && $usual['fetched'] >= $rare[ $format ]['fetched'] ) {
+				$rare[ $format ] = array(
+					'fetched' => $usual['fetched'],
+					'rows'    => array_diff_key( $usual['rows'] + $latest['rows'], HS_Archetypes_Data::items( $format ) ),
+				);
+			}
+		}
+		update_option( self::RARE_OPTION, $rare, false );
+		self::$rare = null;
 	}
 
 	/**
@@ -254,6 +307,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	/** Read the option again. */
 	public static function forget(): void {
 		self::$clean = null;
+		self::$rare  = null;
 	}
 
 	/**

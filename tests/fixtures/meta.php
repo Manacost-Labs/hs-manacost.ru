@@ -5,13 +5,13 @@ define('ABSPATH', '/');
 define('DAY_IN_SECONDS', 86400);
 define('HOUR_IN_SECONDS', 3600);
 $options = $hooks = $purges = [];
-// The meta slice endpoint: answers by format, or null for an outage.
+// The meta slice endpoint: answers by format, or by format and mode, or null for an outage.
 final class Manacost_Koloda_API {
     public static array $asked = [], $answers = [];
     public static function get(string $path, array $query, int $keep) {
         check($path === '/v1/hsguru/meta/slice', 'Only the slice endpoint is read');
         self::$asked[] = $query;
-        $answer = self::$answers[$query['format']] ?? null;
+        $answer = self::$answers[$query['format'] . ' ' . $query['mode']] ?? self::$answers[$query['format']] ?? null;
         if (null === $answer) { return new WP_Error(); }
         return ['data' => ['data' => ($answer['data'] ?? []) + $query, 'meta' => ['fetched_at' => $answer['at']]]];
     }
@@ -41,7 +41,10 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_attr($text) { return esc_html($text); }
 function esc_url($text) { return esc_html($text); }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args); }
-function apply_filters($hook, $value) { return $value; }
+function apply_filters($hook, $value, ...$args) {
+    // The one filter between the two sections; the page registers it in register().
+    return 'hs_archetypes_page_item' === $hook ? HS_Meta_Archetypes::page_item($value, ...$args) : $value;
+}
 function sanitize_key($value) { return preg_replace('/[^a-z0-9-]/', '', $value); }
 function wp_date($pattern, $timestamp) { return gmdate($pattern, $timestamp); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
@@ -79,6 +82,7 @@ require $plugins . 'hs-manacost-seo-audit/class-sections-sitemap.php';
 $renameHooks = ['edited_deck_archetype', 'hs_archetypes_lookup_updated'];
 $registered = $hooks;
 check(in_array(['HS_Meta_Page', 'pre_handle_404'], $hooks['pre_handle_404'][20], true), 'after Newspaper');
+check($hooks['hs_archetypes_page_item'][10] === [['HS_Meta_Archetypes', 'page_item']], 'The archetype section asks for rare archetypes');
 $tables = $hooks['hs_meta_table_paths'][10][0] ?? null;
 check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/'] === $tables([]), 'Expose the public tables to report archives');
 foreach (['hs_meta_disabled', 'hs_archetypes_disabled'] as $option) {
@@ -117,7 +121,7 @@ check($hooks['indexpilot_own_url'][20][0]() === 'https://hs-manacost.ru/meta/', 
 $items = [];
 foreach ([['mage','Fire Mage','Огненный маг',55,3,200], ['druid','Ramp Druid','Рамп <Друид>',51,5,1200]] as [$class,$en,$name,$wr,$pop,$games]) {
     $slug = HS_Archetypes_Data::slug($en);
-    $items[$slug] = compact('name', 'en', 'class', 'slug', 'games', 'wr', 'pop');
+    $items[$slug] = compact('name', 'en', 'class', 'slug', 'games', 'wr', 'pop') + ['turns' => null, 'mins' => null, 'climb' => null];
     $raw[] = ['archetype' => $en, 'winrate' => $wr, 'games' => $games, 'popularity' => $pop, 'climbing_speed' => -0.5];
 }
 unset($raw[0]['climbing_speed']);
@@ -362,17 +366,71 @@ check(HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS)['options']['rank'][
 $options['hs_meta_slices'] = $kept;
 HS_Meta_Source::forget();
 
-// A deck outside the catalogue has a readable name and no link.
-check(array_column($newer['rows'], 'path', 'en') === ['Fire Mage' => '/archetypes/fire-mage/', 'XL Deckless Warlock' => '', 'STD Ramp Druid' => '', 'Ramp Druid' => '/archetypes/ramp-druid/'], 'Pages of the archetypes');
+// Every archetype leads to its page, also one with too few games for the catalogue.
+$small = HS_Meta_Data::selection(['min' => '10']);
+$paths = static fn(): array => array_column(HS_Meta_Data::view('standard', $small)['rows'], 'path', 'en');
+$pages = ['Fire Mage' => '/archetypes/fire-mage/', 'XL Deckless Warlock' => '/archetypes/xl-deckless-warlock/', 'STD Ramp Druid' => '/archetypes/std-ramp-druid/', 'Ramp Druid' => '/archetypes/ramp-druid/'];
+check(array_column($newer['rows'], 'path', 'en') === $pages, 'Pages of the archetypes');
+$rare = $options['hs_meta_rare'];
+check(array_keys($rare['standard']['rows']) === ['std-ramp-druid', 'xl-deckless-warlock'] && false === $autoload['hs_meta_rare'], 'Only archetypes outside the catalogue are kept, out of autoload');
+/** Route an archetype address as WordPress does. */
+function archetype_request(string $path): array {
+    $_SERVER['REQUEST_URI'] = $path;
+    return HS_Archetypes_Page::request(['attachment' => 'old']);
+}
+foreach (['standard' => '/archetypes/', 'wild' => '/archetypes/wild/'] as $format => $base) {
+    check(array_values(archetype_request($base . 'xl-deckless-warlock/')) === ['detail', $format, 'xl-deckless-warlock'], "A rare archetype has a page ($format)");
+}
+check(archetype_request('/archetypes/no-such-deck/') === ['error' => '404'], 'An unknown archetype has none');
+$item = HS_Archetypes_Data::page_item('standard', 'xl-deckless-warlock');
+check($item['name'] === 'Ренатал Чернокнижник без колоды' && $item['class'] === 'warlock' && $item['games'] === 700 && $item['wr'] === 56.0, 'The page has its numbers');
+check(!HS_Archetypes_Data::indexable(['games' => 5000] + $item) && HS_Archetypes_Data::indexable(HS_Archetypes_Data::page_item('standard', 'ramp-druid')), 'Only a page of the catalogue can be indexed');
+check(!isset(HS_Archetypes_Data::items('standard')['xl-deckless-warlock']), 'The lists and the sitemap of the archetypes do not change');
+$sections = [];
+$detail = HS_Archetypes_Render::detail('standard', 'xl-deckless-warlock', $sections);
+foreach (['<h1', 'Ренатал Чернокнижник без колоды', 'Все ранги', '30 дней', '>56,0%<', '>700<'] as $part) {
+    check(str_contains($detail, $part), "The page of a rare archetype shows $part");
+}
+check(!$sections && !str_contains($detail, 'Патч 37') && !preg_match('/hearthpulse|hsguru|phoenix/i', $detail), 'It has no empty sections, foreign period or source name');
+check(str_contains(HS_Archetypes_Render::detail('standard', 'ramp-druid', $sections), 'атч 37') && !str_contains(HS_Archetypes_Render::detail('standard', 'ramp-druid', $sections), '30 дней'), 'A page of the catalogue keeps its period');
+$options['hs_meta_disabled'] = true;
+check(archetype_request('/archetypes/xl-deckless-warlock/') === ['error' => '404'] && archetype_request('/archetypes/ramp-druid/')['hs_archetypes'] === 'detail', 'The switch of the meta removes its pages only');
+unset($options['hs_meta_disabled']);
+// Both modes of the widest sample are read: the fresh one adds the decks of the last hours.
+$api::$asked = [];
+HS_Meta_Source::refresh();
+check(array_map(static fn($query) => [$query['rank'], $query['period'], $query['mode'], $query['region'], $query['opponent_class']], array_slice($api::$asked, 2)) === array_merge(...array_fill(0, 2, [['all', 'past_30_days', 'aggregated', 'any', 'any'], ['all', 'past_30_days', 'fresh', 'any', 'any']])), 'The widest sample of every format');
+$api::$answers['standard'] = null;
+HS_Meta_Source::refresh();
+check($options['hs_meta_rare'] === $rare && $paths() === $pages, 'An outage takes no page away');
+$api::$answers['standard'] = $answer($now - 60, []);
+HS_Meta_Source::refresh();
+check($options['hs_meta_rare'] === $rare, 'Neither does an older or empty answer');
+$api::$answers['standard'] = null;
+$api::$answers['standard aggregated'] = $answer($now, array_slice($decks, 0, 3));
+HS_Meta_Source::refresh();
+check($options['hs_meta_rare'] === $rare, 'Nor an outage of the fresh mode alone');
+$api::$answers['standard fresh'] = ['at' => null, 'data' => ['available' => false, 'items' => [], 'dimensions' => $known]];
+HS_Meta_Source::refresh();
+check(array_keys($options['hs_meta_rare']['standard']['rows']) === ['std-ramp-druid'], 'An empty fresh mode does not hold back the usual numbers');
+unset($api::$answers['standard aggregated'], $api::$answers['standard fresh']);
+$api::$answers['standard'] = $answer($now, $decks);
+HS_Meta_Source::refresh();
+unset($options['hs_meta_rare']);
+HS_Meta_Source::forget();
+check(array_filter($paths()) === ['Fire Mage' => '/archetypes/fire-mage/', 'Ramp Druid' => '/archetypes/ramp-druid/'], 'Before the first import a rare archetype is not a dead link');
+$unlinked = HS_Meta_Data::view('standard', $small);
 foreach (['XL Warlock' => 'Ренатал Чернокнижник', 'STD Warrior' => 'Воин', 'XL DK' => 'Ренатал Рыцарь смерти', 'XL Deckless Warlock' => 'Ренатал Чернокнижник без колоды', 'Drilling Rogue' => 'Drilling Rogue'] as $english => $name) {
     check(HS_Meta_Archetypes::find('wild', $english)['name'] === $name, "Name of $english");
 }
 foreach (['tiers', 'table'] as $look) {
-    $markup = HS_Meta_Render::page(['filters' => ['view' => $look] + $newer['filters']] + $newer);
+    $markup = HS_Meta_Render::page(['filters' => ['view' => $look] + $unlinked['filters']] + $unlinked);
     check(str_contains($markup, 'Ренатал Чернокнижник без колоды') && !str_contains($markup, 'href=""') && !preg_match('/hearthpulse|hsguru|phoenix|потасов/iu', $markup), "No empty links or source names in $look");
 }
+$options['hs_meta_rare'] = $rare;
+HS_Meta_Source::forget();
 $hooks = [];
-HS_Meta_Seo::register($newer, false);
+HS_Meta_Seo::register($unlinked, false);
 $graph = new class { public array $nodes = []; function add($node) { $this->nodes[] = $node; } function nodes() { return []; } };
 $hooks['indexpilot_schema_graph'][20][0]($graph);
 check(array_column($graph->nodes[1]['mainEntity']['itemListElement'], 'url') === ['https://hs-manacost.ru/archetypes/fire-mage/', 'https://hs-manacost.ru/archetypes/ramp-druid/'], 'The graph lists archetypes with a page only');
