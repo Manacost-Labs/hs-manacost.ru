@@ -11,6 +11,26 @@ OPTIMIZER = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
 
 
 class PerformanceOptimizerTest(unittest.TestCase):
+    def test_absent_widgets_do_not_block_reading(self):
+        script = r'''
+        define('ABSPATH', '/');
+        function add_action(...$args) {}
+        function add_filter(...$args) {}
+        require $argv[1];
+        echo Manacost_Performance_Optimizer::first_screen_assets(stream_get_contents(STDIN));
+        '''
+        for handle, widget in [('khs-poll-style', 'khs-poll-wrapper'), ('dlm-frontend', 'dlm-download')]:
+            link = f'<link rel="stylesheet" id="{handle}-css" href="/widget.css" media="all">'
+            for body in ['', f'<div class="{widget}"></div>']:
+                scripts = '<script id="khs-poll-script-js"></script><script id="dlm-xhr-js"></script>'
+                html = f'<html><head>{link}</head><body>{body}{scripts}</body></html>'
+                result = subprocess.check_output(['php', '-r', script, OPTIMIZER], input=html, text=True)
+                if body:
+                    self.assertEqual(html, result)
+                else:
+                    self.assertIn('media="print"', result)
+                    self.assertIn('<noscript>', result)
+
     def test_guest_feed_skips_rocket_copies_only_for_card_strips(self):
         script = r'''
         define('ABSPATH', '/');
