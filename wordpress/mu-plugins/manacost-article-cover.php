@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Prioritizes the public article cover without changing content image sources. */
 final class Manacost_Article_Cover {
+	private const COVER_VERSION     = '?mc-cover=1';
 	private const MOBILE_MIN_WIDTH  = 640;
 	private const MOBILE_MAX_WIDTH  = 768;
 	private const SITE_MEDIA_PREFIX = 'https://(?:hs-manacost\.ru|hs-manacost\.com|test\.hs-manacost\.ru)/wp-content/uploads/';
@@ -152,6 +153,14 @@ final class Manacost_Article_Cover {
 		$source_url = $attributes['src'];
 		$attributes = self::archive_cover( $cover, $attributes );
 		$attributes = self::bound_mobile_candidates( $attributes );
+
+		$attributes['src']    = self::negotiated_cover_url( $attributes['src'] );
+		$attributes['srcset'] = preg_replace_callback(
+			'~(^|,\s*)(https://[^,\s]+)(?=\s+\d+w(?:,|$))~i',
+			static fn( array $candidate ): string => $candidate[1] . self::negotiated_cover_url( $candidate[2] ),
+			$attributes['srcset'],
+			12
+		) ?? $attributes['srcset'];
 
 		foreach ( $attributes as $name => $value ) {
 			if ( '' !== $value ) {
@@ -370,6 +379,32 @@ final class Manacost_Article_Cover {
 	}
 
 	/**
+	 * Use a fresh Accept-aware cache key only for a smaller, ready AVIF.
+	 * Rocket can force .webp and edges may still hold the pre-conversion JPEG.
+	 *
+	 * @param string $url Cover or responsive candidate.
+	 */
+	public static function negotiated_cover_url( string $url ): string {
+		$pattern = '~^(' . self::SITE_MEDIA_PREFIX . ')(20(?:2[1-9]|[3-9][0-9])/(?:0[1-9]|1[0-2])/[a-z0-9_-]+\.(?:jpe?g|png))(?:\.webp(?:\?mc-cover=1)?)?$~iD';
+		if ( ! preg_match( $pattern, $url, $parts ) ) {
+			return $url;
+		}
+
+		$uploads = wp_get_upload_dir();
+		$path    = trailingslashit( $uploads['basedir'] ) . $parts[2];
+		$avif    = $path . '.avif';
+		if ( ! is_readable( $avif ) || ! is_readable( $path ) ) {
+			return $url;
+		}
+
+		$bytes = filesize( $avif );
+		if ( ! $bytes || $bytes >= filesize( $path ) || ( is_readable( $path . '.webp' ) && $bytes >= filesize( $path . '.webp' ) ) ) {
+			return $url;
+		}
+		return $parts[1] . $parts[2] . self::COVER_VERSION;
+	}
+
+	/**
 	 * Resolves a prepared mobile crop shared by article covers and the homepage grid.
 	 *
 	 * Requires both the original-format fallback and the negotiated WebP sidecar.
@@ -435,6 +470,7 @@ final class Manacost_Article_Cover {
 		$template_depth = 0;
 		$in_noscript    = false;
 		$mobile         = wp_is_mobile();
+		$menu_card      = false;
 		while ( $processor->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			$tag = $processor->get_tag();
 			// With scripting enabled, NOSCRIPT remains inert until its own closer.
@@ -450,12 +486,34 @@ final class Manacost_Article_Cover {
 				continue;
 			}
 			if ( 'IMG' === $tag ) {
+				if ( $menu_card ) {
+					self::reuse_menu_cover( $processor, $attributes['src'] );
+				}
 				self::normalize_content_loading( $processor, $mobile );
 			} elseif ( 'LINK' === $tag ) {
 				self::align_preload_tag( $processor, $attributes, $source_url );
 			}
+			$menu_card = 'SPAN' === $tag && ! $processor->is_tag_closer() && $processor->has_class( 'hs-hdr__card-media' );
 		}
 		return $processor->get_updated_html();
+	}
+
+	/**
+	 * Rocket can promote the same cover inside a hidden navigation card.
+	 *
+	 * @param WP_HTML_Tag_Processor $image Menu card image.
+	 * @param string                $cover Selected cover URL.
+	 */
+	private static function reuse_menu_cover( WP_HTML_Tag_Processor $image, string $cover ): void {
+		if ( ! str_ends_with( $cover, self::COVER_VERSION ) ) {
+			return;
+		}
+		$original = substr( $cover, 0, -strlen( self::COVER_VERSION ) );
+		if ( in_array( $image->get_attribute( 'src' ), array( $original, $original . '.webp', $cover ), true ) ) {
+			$image->set_attribute( 'src', $cover );
+			$image->set_attribute( 'loading', 'lazy' );
+			$image->remove_attribute( 'fetchpriority' );
+		}
 	}
 
 	/**
@@ -475,11 +533,19 @@ final class Manacost_Article_Cover {
 			return;
 		}
 		// Nginx negotiates formats on the original URL; do not force a sidecar.
-		$original = preg_replace( '/(\.(?:jpe?g|png))\.(?:webp|avif)(?=[?#]|$)/i', '$1', $href );
-		$sources  = array( $source_url, $attributes['src'] );
+		$original   = preg_replace( '/(\.(?:jpe?g|png))\.(?:webp|avif)(?=[?#]|$)/i', '$1', $href );
+		$sources    = array( $source_url, $attributes['src'] );
+		$negotiated = str_ends_with( $attributes['src'], self::COVER_VERSION );
+		if ( $negotiated ) {
+			$sources[] = substr( $attributes['src'], 0, -strlen( self::COVER_VERSION ) );
+			$sources[] = preg_replace( '/\.webp$/i', '', $source_url );
+		}
 		if ( ! in_array( $href, $sources, true ) && ! in_array( $original, $sources, true )
 			&& ! self::is_original_for_prepared_cover( $attributes['src'], $href ) ) {
 			return;
+		}
+		if ( $negotiated ) {
+			$processor->remove_attribute( 'type' );
 		}
 		$preload_attributes = array(
 			'href'        => 'src',

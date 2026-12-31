@@ -14,7 +14,9 @@ sample (rank bracket and period).
 
 `wild`, `standard`, `page` and `feed` are reserved and are never archetype slugs (an archetype whose name
 reduces to one of them gets `-deck` appended). Any other `/archetypes/...` path, an unknown slug, or a
-retired archetype is a real 404. Old addresses `/standard/archetypes/`, `/standard/archetypes/wild/`,
+retired archetype is a real 404, unless `/meta/` still counts it: a deck below 100 games has a short
+`noindex` page there ([rare archetypes](meta.md#редкие-архетипы), filter `hs_archetypes_page_item`).
+Old addresses `/standard/archetypes/`, `/standard/archetypes/wild/`,
 `/standard/archetypes/(standard|wild)/<slug>/` and `?format=wild` move here with one 301 that keeps
 `?class`. Slashless paths get a 301 to the slashed one.
 

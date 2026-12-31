@@ -190,12 +190,12 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 		}
 		// Phones have room for the winrate and one more number: the one sorted by, popularity otherwise.
 		$second = in_array( $sort, array( 'name', 'winrate' ), true ) ? 'popularity' : $sort;
-		$html   = '<table class="hm-table hm-table--' . esc_attr( $second ) . '"><caption>Статистика архетипов</caption><thead><tr>' . $html . '</tr></thead><tbody>';
+		$html   = '<div class="hm-rows"><table class="hm-table hm-table--' . esc_attr( $second ) . '"><caption>Статистика архетипов</caption><thead><tr>' . $html . '</tr></thead><tbody>';
 		$leader = max( 0.0, ...array_map( static fn( array $row ): float => (float) $row['pop'], $view['rows'] ) );
 		foreach ( $view['rows'] as $index => $row ) {
 			$html .= self::row( $view['format'], $row, $index + 1, $leader );
 		}
-		return $html . '</tbody></table>';
+		return $html . '</tbody></table></div>';
 	}
 
 	/**

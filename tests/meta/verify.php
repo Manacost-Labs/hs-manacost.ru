@@ -13,6 +13,11 @@ $slices = get_option( HS_Meta_Source::OPTION );
 if ( array( 'standard', 'wild' ) !== array_keys( $slices ) || count( $slices['wild']['rows'] ) < 5 || isset( $autoload[ HS_Meta_Source::OPTION ] ) ) {
 	throw new RuntimeException( 'Missing or autoloaded meta slices' );
 }
+// Archetypes outside the catalogue have pages of their own.
+$rare = get_option( HS_Meta_Source::RARE_OPTION );
+if ( ! isset( $rare['standard']['rows']['xl-deckless-warlock'], $rare['wild'] ) || isset( $autoload[ HS_Meta_Source::RARE_OPTION ] ) || array_intersect_key( $rare['standard']['rows'], HS_Archetypes_Data::items( 'standard' ) ) ) {
+	throw new RuntimeException( 'Missing, autoloaded or repeated rare archetypes' );
+}
 if ( ! wp_next_scheduled( 'hs_archetypes_sync' ) ) {
 	throw new RuntimeException( 'Missing hourly importer' );
 }

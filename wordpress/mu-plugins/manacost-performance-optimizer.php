@@ -236,6 +236,14 @@ final class Manacost_Performance_Optimizer {
 	 * @param bool   $deck_feed Whether the page contains the public deck feed.
 	 */
 	public static function restore_image_sizes( string $html, bool $deck_feed = false ): string {
+		// Rocket can append .webp between grid generation and cache storage.
+		if ( str_contains( $html, '.webp?mc-cover=1' ) && class_exists( 'Manacost_Article_Cover' ) ) {
+			$html = preg_replace_callback(
+				'~(\s(?:href|src|srcset)=")(https://[^"\s]+\.webp\?mc-cover=1)(?=")~',
+				static fn( array $candidate ): string => $candidate[1] . Manacost_Article_Cover::negotiated_cover_url( $candidate[2] ),
+				$html
+			) ?? $html;
+		}
 		return Manacost_Listing_Images::restore_image_sizes( $html, $deck_feed );
 	}
 
@@ -599,6 +607,11 @@ final class Manacost_Performance_Optimizer {
 					if ( '' !== $compact ) {
 						$mobile_url = $compact;
 					}
+				}
+
+				if ( $use_compact ) {
+					$mobile_url  = Manacost_Article_Cover::negotiated_cover_url( $mobile_url );
+					$desktop_url = Manacost_Article_Cover::negotiated_cover_url( $desktop_url );
 				}
 
 				$alt      = self::extract_attr( $matches[1], 'title' );

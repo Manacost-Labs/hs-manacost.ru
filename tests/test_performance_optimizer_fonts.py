@@ -155,6 +155,30 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         self.assertIn('loading="eager" fetchpriority="high"', result)
         self.assertNotIn('data-bg="https://hs-manacost.ru/wp-content/uploads/2026/09/first-', result)
 
+    def test_grid_negotiates_only_ready_smaller_covers_with_matching_preload(self) -> None:
+        base = "https://hs-manacost.ru/wp-content/uploads/2026/12/"
+        url = base + "lead-1176x597-1.jpg"
+        grid = ('<div class="td-big-grid-flex"><a class="td-image-wrap" href="/post/">'
+                f'<span class="entry-thumb" data-bg="{url}"></span></a></div>')
+        page = PAGE.replace("</body>", grid + "</body>")
+        with tempfile.TemporaryDirectory() as uploads:
+            folder = Path(uploads) / "2026/12"
+            folder.mkdir(parents=True)
+            source = folder / "lead-1176x597-1.jpg"
+            source.write_bytes(b"original")
+            avif = folder / (source.name + ".avif")
+            avif.write_bytes(b"too large")
+            self.assertNotIn("?mc-cover", self.render_page(uploads=uploads, page=page))
+            avif.write_bytes(b"small")
+            result = self.render_page(uploads=uploads, page=page)
+            for attr in ("href", "src", "srcset"):
+                self.assertIn(f'{attr}="{url}?mc-cover=1"', result)
+            for other in (url + "?signed=abc", url.replace(".ru/", ".ru.invalid/"),
+                          url.replace("/2026/", "/2020/"), url.replace("lead-", "../12/lead-")):
+                self.assertNotIn("?mc-cover", self.render_page(uploads=uploads, page=page.replace(url, other)))
+            source.unlink()
+            self.assertNotIn("?mc-cover", self.render_page(uploads=uploads, page=page))
+
     def test_home_grid_shares_prepared_mobile_source_with_preload(self) -> None:
         base_url = "https://hs-manacost.ru/wp-content/uploads/2026/12/"
         grid = '<div class="td-big-grid-flex">'
