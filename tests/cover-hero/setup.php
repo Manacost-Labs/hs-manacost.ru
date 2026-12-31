@@ -86,8 +86,10 @@ $ids      = array(
 	'carnival' => $article( 'cover-hero-carnival', 3, $carnival, 'Гайд по Пират Охотнику на демонов', $subtitle ),
 	'none'     => $article( 'cover-hero-none', 3, 0, 'Статья без обложки' ),
 	'deleted'  => $article( 'cover-hero-deleted', 3, $deleted, 'Статья с удалённой обложкой' ),
-	'video'    => $article( 'cover-hero-video', 11, $cover, 'Статья с другим шаблоном' ),
+	'eleven'   => $article( 'cover-hero-eleven', 11, $cover, 'Статья с другим шаблоном' ),
+	'video'    => $article( 'cover-hero-video', 3, $cover, 'Статья с роликом вместо обложки' ),
 );
+set_post_format( $ids['video'], 'video' );
 
 // The palette is stored together with the cover.
 $same( get_post_meta( $cover, MC_COVER_META, true ), $approved['cover'] );
@@ -121,9 +123,14 @@ rename( $file, $file . '.away' );
 delete_post_meta( $carnival, MC_COVER_META );
 $check( mc_cover_palette_store( $carnival ), 'A cover in the cloud has a palette' );
 $same( get_post_meta( $carnival, MC_COVER_META, true ), $approved['carnival'] );
+$saved  = get_post_meta( $carnival, MC_COVER_META, true );
+$status = 503;
+$check( ! mc_cover_palette_store( $carnival ) && get_post_meta( $carnival, MC_COVER_META, true ) === $saved, 'A silent cloud changes nothing' );
 $status = 404;
-$check( ! mc_cover_palette_store( $carnival ), 'A missing object is not a cover' );
-$check( 2 === count( $asked ) && str_ends_with( $asked[0][0], '/' . _wp_relative_upload_path( $file ) ), 'Wrong object: ' . wp_json_encode( $asked ) );
+$check( ! mc_cover_palette_store( $carnival ) && array( 'failed' => 1 ) === get_post_meta( $carnival, MC_COVER_META, true ), 'A missing object is marked once' );
+$check( ! str_contains( mc_cover_hero_style( $ids['carnival'] ), '--mc-top' ), 'A marked cover keeps the usual colours' );
+update_post_meta( $carnival, MC_COVER_META, $saved );
+$check( 3 === count( $asked ) && str_ends_with( $asked[0][0], '/' . _wp_relative_upload_path( $file ) ), 'Wrong object: ' . wp_json_encode( $asked ) );
 foreach ( $asked as $request ) {
 	$check( ! file_exists( $request[1] ), 'A temporary copy stays on disk' );
 }
@@ -135,12 +142,13 @@ $check( 'auto' === mc_cover_frame_type( $ids['main'] ) && 'none' === mc_cover_fr
 $save = static function ( string $type, string $nonce, string $role ) use ( $ids ): string {
 	$user = get_user_by( 'login', 'cover-hero-' . $role );
 	wp_set_current_user( $user ? $user->ID : wp_insert_user( array( 'user_login' => 'cover-hero-' . $role, 'user_pass' => wp_generate_password(), 'role' => $role ) ) );
-	$_POST = array( 'mc_cover_frame' => $type, 'mc_cover_frame_nonce' => 'right' === $nonce ? wp_create_nonce( 'mc_cover_frame' ) : $nonce );
+	$_POST = array( 'mc_cover_frame' => $type, 'mc_cover_frame_nonce' => in_array( $nonce, array( 'right', 'other' ), true ) ? wp_create_nonce( 'mc_cover_frame_' . $ids['right' === $nonce ? 'carnival' : 'main'] ) : $nonce );
 	wp_update_post( array( 'ID' => $ids['carnival'] ) );
 	$_POST = array();
 	return mc_cover_frame_type( $ids['carnival'] );
 };
 $check( 'auto' === $save( 'gold', 'wrong', 'editor' ), 'A frame needs the form of the editor' );
+$check( 'auto' === $save( 'gold', 'other', 'editor' ), 'The form of another article is not enough' );
 $check( 'auto' === $save( 'gold', 'right', 'subscriber' ), 'A reader cannot choose a frame' );
 $check( 'auto' === $save( 'unknown', 'right', 'editor' ), 'An unknown frame is not saved' );
 $check( 'carnival' === $save( 'carnival', 'right', 'editor' ), 'An editor chooses a frame' );

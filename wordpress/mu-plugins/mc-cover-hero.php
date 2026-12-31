@@ -23,14 +23,13 @@ const MC_FRAME_TYPES = array(
 
 /** Включено для всех опцией mc_cover_hero_enabled; редакторы видят предпросмотр по ?mc_hero=1. */
 function mc_cover_hero_active(): bool {
-	// Обложку могли удалить из медиатеки, а номер у статьи остался: такой статье нужна прежняя шапка.
-	if ( ! is_singular( 'post' ) || ! has_post_thumbnail() || ! wp_get_attachment_image_src( (int) get_post_thumbnail_id() ) ) {
+	if ( get_option( 'mc_cover_hero_enabled' ) !== '1' && ! ( isset( $_GET['mc_hero'] ) && current_user_can( 'edit_posts' ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 		return false;
 	}
-	if ( get_option( 'mc_cover_hero_enabled' ) === '1' ) {
-		return true;
-	}
-	return isset( $_GET['mc_hero'] ) && current_user_can( 'edit_posts' ); // phpcs:ignore WordPress.Security.NonceVerification
+	// Прежняя шапка остаётся там, где обложки на странице нет: в формате «Видео» тема ставит вместо неё ролик,
+	// а удалённая из медиатеки обложка оставляет у статьи только свой номер.
+	return is_singular( 'post' ) && 'video' !== get_post_format() && has_post_thumbnail()
+		&& wp_get_attachment_image_src( (int) get_post_thumbnail_id() );
 }
 
 /**
@@ -62,7 +61,7 @@ function mc_cover_hero_styles(): void {
  * Оригиналы обложек лежат в облаке: берёт файл оттуда на время подсчёта, на диске ничего не остаётся.
  *
  * @param string $path Путь, по которому файл лежал бы на диске.
- * @return array<string, int|string>|null
+ * @return array<string, int|string>|null Палитра; failed, если обложки там нет или она не читается; null, если облако не ответило.
  */
 function mc_cover_palette_from_cloud( string $path ): ?array {
 	if ( ! defined( 'HS_MANACOST_S3_PUBLIC_BASE_URL' ) || ! defined( 'HS_MANACOST_S3_UPLOAD_PREFIX' ) || ! class_exists( PathPolicy::class ) ) {
@@ -70,7 +69,7 @@ function mc_cover_palette_from_cloud( string $path ): ?array {
 	}
 	$relative = PathPolicy::relativeImagePath( $path, (string) wp_get_upload_dir()['basedir'] );
 	if ( null === $relative ) {
-		return null;
+		return array( 'failed' => 1 );
 	}
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	$copy     = wp_tempnam( 'mc-cover' );
@@ -83,27 +82,33 @@ function mc_cover_palette_from_cloud( string $path ): ?array {
 			'filename'    => $copy,
 		)
 	);
-	$pal      = 200 === wp_remote_retrieve_response_code( $response ) ? MC_Cover_Palette::from_file( $copy ) : null;
+	$code     = wp_remote_retrieve_response_code( $response );
+	$pal      = 200 === $code ? MC_Cover_Palette::from_file( $copy ) : null;
 	wp_delete_file( $copy );
+	if ( ! $pal && in_array( $code, array( 200, 403, 404 ), true ) ) {
+		return array( 'failed' => 1 );
+	}
 	return $pal;
 }
 
 /**
  * Считает и сохраняет палитру обложки. При отрисовке страницы не вызывается.
+ * Нечитаемая обложка получает пометку failed, при сбое облака не меняется ничего.
  *
  * @param int $attachment_id Номер вложения.
  */
 function mc_cover_palette_store( int $attachment_id ): bool {
 	$path = get_attached_file( $attachment_id );
-	$pal  = null;
-	if ( $path ) {
-		$pal = is_readable( $path ) ? MC_Cover_Palette::from_file( $path ) : mc_cover_palette_from_cloud( $path );
+	if ( $path && ! is_readable( $path ) ) {
+		$pal = mc_cover_palette_from_cloud( $path );
+	} else {
+		$pal = ( $path ? MC_Cover_Palette::from_file( $path ) : null ) ?? array( 'failed' => 1 );
 	}
 	if ( ! $pal ) {
 		return false;
 	}
 	update_post_meta( $attachment_id, MC_COVER_META, $pal );
-	return true;
+	return ! isset( $pal['failed'] );
 }
 
 /**
@@ -189,6 +194,8 @@ function mc_cover_hero_style( int $post_id ): string {
 	}
 	$src = wp_get_attachment_image_url( $thumb, 'medium_large' );
 	if ( $src ) {
+		// Тот же адрес, что у самой обложки: телефон не скачивает картинку второй раз ради низа рамки.
+		$src  = class_exists( 'Manacost_Article_Cover' ) ? Manacost_Article_Cover::negotiated_cover_url( $src ) : $src;
 		$out .= "--mc-cover:url('" . esc_url( $src ) . "');";
 	}
 	return $out;
@@ -216,7 +223,7 @@ add_action(
 			'mc-cover-frame',
 			'Рамка обложки',
 			static function ( $post ) {
-				wp_nonce_field( 'mc_cover_frame', 'mc_cover_frame_nonce' );
+				wp_nonce_field( 'mc_cover_frame_' . $post->ID, 'mc_cover_frame_nonce' );
 				$cur = get_post_meta( $post->ID, MC_FRAME_META, true );
 				echo '<label class="screen-reader-text" for="mc_cover_frame">Рамка обложки</label><select id="mc_cover_frame" name="mc_cover_frame" style="width:100%">';
 				foreach ( MC_FRAME_TYPES as $k => $label ) {
@@ -233,7 +240,7 @@ add_action(
 	'save_post_post',
 	static function ( $post_id ) {
 		$nonce = isset( $_POST['mc_cover_frame_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['mc_cover_frame_nonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'mc_cover_frame' ) || ! current_user_can( 'edit_post', $post_id ) || wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) ) {
+		if ( ! wp_verify_nonce( $nonce, 'mc_cover_frame_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) || wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) ) {
 			return;
 		}
 		$type = sanitize_key( wp_unslash( $_POST['mc_cover_frame'] ?? 'auto' ) );
@@ -251,28 +258,37 @@ if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
 			global $wpdb;
 			$limit = (int) ( $assoc['limit'] ?? 500 );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Команда идёт партиями, каждой нужен свежий список.
-			$ids  = $wpdb->get_col(
+			$ids   = $wpdb->get_col(
 				$wpdb->prepare(
 					"SELECT t.meta_value FROM {$wpdb->posts} p
 					 JOIN {$wpdb->postmeta} t ON t.post_id = p.ID AND t.meta_key = '_thumbnail_id'
 					 LEFT JOIN {$wpdb->postmeta} m ON m.post_id = CAST(t.meta_value AS UNSIGNED) AND m.meta_key = %s
 					 WHERE p.post_type = 'post' AND p.post_status = 'publish' AND m.meta_id IS NULL
+					 AND CAST(t.meta_value AS UNSIGNED) > 0
 					 GROUP BY t.meta_value ORDER BY MAX(p.post_date) DESC LIMIT %d",
 					MC_COVER_META,
 					$limit
 				)
 			);
-			$ok   = 0;
-			$fail = array();
+			$ok    = 0;
+			$fail  = array();
+			$later = array();
 			foreach ( $ids as $id ) {
 				if ( mc_cover_palette_store( (int) $id ) ) {
 					++$ok;
-				} else {
+				} elseif ( get_post_meta( (int) $id, MC_COVER_META, true ) ) {
 					$fail[] = $id;
-					update_post_meta( (int) $id, MC_COVER_META, array( 'failed' => 1 ) ); // Чтобы не попадало в каждую партию.
+				} else {
+					$later[] = $id;
+					if ( count( $later ) >= 10 ) {
+						WP_CLI::error( 'Облако не отвечает, остановлено. Посчитано: ' . $ok . '. Повторите позже.' );
+					}
 				}
 			}
 			WP_CLI::log( 'Не прочитаны вложения: ' . ( $fail ? implode( ', ', $fail ) : 'нет' ) );
+			if ( $later ) {
+				WP_CLI::warning( 'Облако не ответило, попробуйте ещё раз: ' . implode( ', ', $later ) );
+			}
 			WP_CLI::success( "Готово: $ok из " . count( $ids ) );
 		}
 	);

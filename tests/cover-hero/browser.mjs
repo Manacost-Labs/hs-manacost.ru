@@ -61,7 +61,7 @@ try {
 		await context.close();
 		console.log('cover-hero off: PASS');
 	} else {
-		for (const name of ['none', 'deleted', 'video']) assert.ok(!HERO.test(await guest(pages[name])), 'The present header stays: ' + name);
+		for (const name of ['none', 'deleted', 'eleven', 'video']) assert.ok(!HERO.test(await guest(pages[name])), 'The present header stays: ' + name);
 		assert.ok(!HERO.test(await guest(base + '/')), 'Lists of articles do not change');
 		for (const name of ['main', 'four', 'long', 'old', 'carnival']) {
 			for (const width of [320, 390, 768, 1019, 1140, 1440]) {
