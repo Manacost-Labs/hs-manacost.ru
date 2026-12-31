@@ -389,6 +389,7 @@ $morph_named = array();
 foreach (array(21 => array('Догадка импорта', 'Armor Warrior'), 22 => array('Другая догадка', 'Armor Warrior'), 23 => array('Другая догадка', "C'Thun Warrior")) as $morph_first_card => $morph_deck) {
     $morph_id = $morph_new($morph_deck[0], $morph_code($morph_first_card));
     HS_Morph_Decks::save($morph_id, $morph_code($morph_first_card), array('archetype' => $morph_deck[1], 'format' => 'standard', 'confidence' => 'high'));
+    update_post_meta($morph_id, '_hide_from_feed', '0');
     $morph_named[] = $morph_id;
 }
 $morph_requests = 0;
