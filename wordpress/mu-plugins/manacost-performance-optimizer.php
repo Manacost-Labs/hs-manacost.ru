@@ -780,6 +780,14 @@ final class Manacost_Performance_Optimizer {
 			$head = self::inject_into_head( $head, '<link rel="preconnect" href="https://api.hs-manacost.ru">' . "\n" );
 		}
 		$ids = 'hs-smart-tooltip-css|hs-manacost-lightbox-css|spqi-lightbox-tools-css|thickbox-css';
+		// Both plugins enqueue site-wide. Keep their styles synchronous when the widget is present.
+		$body = substr( $html, $split );
+		if ( ! preg_match( '/\sclass\s*=\s*["\'][^"\']*\bkhs-poll-/i', $body ) ) {
+			$ids .= '|khs-poll-style-css';
+		}
+		if ( ! preg_match( '/\sclass\s*=\s*["\'][^"\']*\b(?:dlm-|download\b)/i', $body ) ) {
+			$ids .= '|dlm-frontend-css';
+		}
 		if ( ! preg_match( '/\sclass=["\'][^"\']*\btdm-/i', $html ) ) {
 			$ids .= '|td-plugin-multi-purpose-css';
 		}
@@ -796,7 +804,7 @@ final class Manacost_Performance_Optimizer {
 			},
 			$head
 		) ?? $head;
-		return $head . substr( $html, $split );
+		return $head . $body;
 	}
 
 	/**
