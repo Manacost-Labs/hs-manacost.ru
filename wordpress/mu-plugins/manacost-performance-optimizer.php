@@ -689,7 +689,9 @@ final class Manacost_Performance_Optimizer {
 	 */
 	private static function add_mobile_critical_assets( string $html ): string {
 		$critical = '<style id="manacost-mobile-lite-critical">@media(max-width:767px){'
-			. 'html,body{background:#010101!important;background-image:none!important;}'
+			// The page is paper from its first frame; the navy canvas shows only past the header and the footer.
+			. 'html,body{background:#002844!important;background-image:none!important;}body{min-height:100vh;background-color:#fff!important;}'
+			. 'html[data-hs-theme="dark"] body{background-color:var(--hs-dark-surface,#1b1f22)!important;}'
 			. '.td-header-wrap,.td-mobile-header-wrap,.td-header-menu-wrap-full{background:#002844;}'
 			. '.td-a-rec img{max-width:100%;height:auto;}'
 			. '}</style>' . "\n";

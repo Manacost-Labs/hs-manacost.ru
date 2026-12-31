@@ -99,6 +99,7 @@ try {
 							sideways: document.documentElement.scrollWidth - innerWidth,
 							title: getComputedStyle(find('.entry-title')).fontSize,
 							font: [...document.fonts].some(f => f.family.includes('Piazzolla') && f.status === 'loaded'),
+							fontFiles: performance.getEntriesByType('resource').map(entry => entry.name.match(/piazzolla-[\w-]+(?=\.woff2)/)?.[0]).filter(Boolean).sort(),
 							colors: [color('.entry-title'), color('.td-category a'), color('.mc-article-favorite__discuss span')],
 							terms: [...hero.querySelectorAll('.td-category a')].filter(a => a.getClientRects().length).map(a => a.textContent),
 							load: [image.getAttribute('loading'), image.getAttribute('fetchpriority'), !!image.getAttribute('srcset')],
@@ -114,6 +115,7 @@ try {
 					assert.ok(view.sideways <= 0, 'Scrolls sideways: ' + where);
 					assert.equal(view.title, view.wide ? '33px' : '27px', where);
 					assert.ok(view.font, 'The font of the title: ' + where);
+					assert.deepEqual(view.fontFiles, ['piazzolla-title-letters-800-normal', 'piazzolla-title-marks-800-normal'], 'A Russian title needs only the two small files asked for in advance: ' + where);
 					const accent = name === 'carnival' ? 'rgb(25' : 'rgb(222, 175, 92)';
 					assert.ok(view.colors[1].startsWith(accent), `Colour of the frame: ${where} ${view.colors}`);
 					assert.deepEqual([view.colors[0], view.colors[2]], ['rgb(245, 241, 230)', 'rgb(248, 235, 203)'], 'Colours in both themes: ' + where);

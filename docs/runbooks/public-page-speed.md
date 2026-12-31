@@ -14,6 +14,53 @@ viewport-based loading when enabled; the renderer does not bypass it. Native
 This avoids the browser fetching below-fold mobile banners far ahead of the
 viewport and selecting an original-width image before layout is resolved.
 
+## Loading states
+
+`hs-smooth-loading.php` owns what a reader sees while a page is still arriving.
+It prints its rules inline in the head and a small script inline at the end.
+
+- A lazy picture keeps its box and shows a translucent tone instead of a white
+  hole or a half-loaded strip. The server marks WP Rocket pictures with
+  `data-hs-skeleton`; the script marks covers the browser loads itself.
+  Icons and pictures under 64×48 px have no skeleton.
+- Only a lazy picture (`data-lazy-src` or `loading="lazy"`) is hidden until it is
+  complete. The article cover and the first listing thumbnail are made eager
+  after WP Rocket has marked them, so they keep the tone but are never hidden,
+  even with the script blocked. Keep that condition in the selector.
+- Nothing fades before the reader scrolls: a fade on the first screen delays
+  LCP. With reduced motion nothing fades at all.
+- WP Rocket decides when a picture starts: 300 px before the screen, and it
+  cancels one that has left the screen. Do not start them earlier. A larger
+  threshold adds a dozen covers to the first screen of the home page and
+  delayed its LCP by about 170 ms in a desktop lab run. A second loader with
+  1000 px after the first scroll helped slow reading a little, but a fast
+  scroll to the comments at 1.6 Mbit/s then waited 20 s for the pictures on
+  the screen instead of 1 s.
+- The footer uses `content-visibility`; its height is reserved, so the page does
+  not grow when the reader gets there. Measure it again after changing the
+  footer: about 1060 px on phones, 560 px on wider screens.
+- A failed picture leaves the skeleton at once; `hs-lost-images.php` decides
+  what stands in its place.
+
+A page may be cached with either kind of lazy pictures, so check both. A WP
+Rocket picture leaves the skeleton in two independent ways, by this script and
+by the class `lazyloaded`. Native pictures are marked only by the script itself.
+
+Related rules live with their owners: the phone background of the first frame in
+`manacost-performance-optimizer.php`, the title font of the article header in
+[cover-hero](cover-hero.md), the outline of a loading comment in
+`hs-manacost-reader/comments.css`, the four-second wait of the plain partner
+links in `partner-placements.css` (none with reduced motion).
+
+```sh
+python3 -m unittest tests.test_smooth_loading -v
+node tests/smooth-loading/browser.mjs
+bash ops/integration/image-frame.sh
+```
+
+To switch it off, remove the MU plugin in an ordinary release: nothing is stored
+in the database.
+
 ## Selected background maintenance, 2026-10-12
 
 The existing background `2026/09/temnaya-versiya-v2.png` is a fully opaque

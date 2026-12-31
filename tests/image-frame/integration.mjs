@@ -84,6 +84,8 @@ try {
 
     await page.waitForFunction(() => document.querySelector('[data-hs-fixture="lost"]').closest('.hs-lost'), null, { timeout: 30000 })
       .catch(() => failures.push(`${width}px: a picture without a file stays on the page`));
+    await page.waitForFunction(() => !document.querySelector('.td-post-content [data-hs-skeleton]'), null, { timeout: 30000 })
+      .catch(() => failures.push(`${width}px: a picture the reader passed is still a skeleton`));
 
     const state = await page.evaluate(ids => {
       const box = element => {
@@ -147,6 +149,9 @@ try {
     check(/<img[^>]*data-hs-fixture="cdn-gif"[^>]*crossorigin="anonymous"|<img[^>]*crossorigin="anonymous"[^>]*data-hs-fixture="cdn-gif"/.test(served), at('the article page asks Blizzard\'s CDN in CORS mode'));
     check(state.cdn.classes.includes('hs-img-full') && state.cdn.crossorigin === 'anonymous' && !state.cdn.retried, at(`the CDN GIF is read and framed (${JSON.stringify(state.cdn)})`));
     check(state.lost === 0, at(`a lost picture leaves no hole in the text (${state.lost}px)`));
+    const [themeStyles, loadingRules, loadingScript] = ['td-theme-css', 'hs-smooth-loading-inline-css', 'hs-smooth-loading-js-after'].map(id => served.search(new RegExp(`id=['"]${id}['"]`)));
+    check(themeStyles > 0 && loadingRules > themeStyles && loadingRules < served.indexOf('</head>'), at('the loading rules stand in the head after the styles of the theme'));
+    check(loadingScript > served.search(/<footer\b|tdc-footer/), at('the script that finishes the skeletons stands at the end of the article'));
     check(served.includes('id="hs-lost-images-js"') && served.indexOf('id="hs-lost-images-js"') < served.search(/<img\b/), at('the script for lost pictures stands before the first picture'));
     for (const [name, box] of [['video', state.videoFrame], ['youtube', state.youtubeFrame]]) {
       check(box && box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} player framed (${JSON.stringify(box)})`));

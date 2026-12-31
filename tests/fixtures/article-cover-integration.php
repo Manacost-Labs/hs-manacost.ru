@@ -23,6 +23,12 @@ hs_integration_assert($cover_parser->get_attribute('data-no-lazy') === '1', 'Roc
 hs_integration_assert($cover_parser->get_attribute('alt') === 'Обложка & колоды', 'cover alt text changed');
 hs_integration_assert($cover_parser->get_attribute('width') === '1176' && $cover_parser->get_attribute('height') === '597', 'cover dimensions changed');
 hs_integration_assert(str_contains($cover_result, $cover_body_image), 'below-fold image was changed');
+// WP Rocket marks the cover before it is promoted. hs-smooth-loading hides only lazy pictures, and this one is not lazy any more.
+$cover_marked = HS_Smooth_Loading::mark_image($cover_tag);
+hs_integration_assert($cover_marked !== $cover_tag, 'the cover has no skeleton mark before the promotion');
+$cover_parser = new WP_HTML_Tag_Processor(Manacost_Article_Cover::optimize_html(str_replace($cover_tag, $cover_marked, $cover_page)));
+$cover_parser->next_tag('IMG');
+hs_integration_assert($cover_parser->get_attribute('loading') === 'eager' && $cover_parser->get_attribute('data-lazy-src') === null, 'a marked cover stays hidden');
 $cover_lazy_priority_image = '<img class="wp-image-123 size-full" src="placeholder.gif" data-lazy-src="https://hs-manacost.ru/body-priority.jpg" data-lazy-srcset="body-small.jpg 300w, body.jpg 1200w" width="1200" height="600" fetchpriority="high">';
 $cover_native_lazy_image = '<img class="wp-image-124" src="native-lazy.jpg" loading="lazy" fetchpriority="high">';
 $cover_eager_image = '<img class="wp-image-125" src="eager.jpg" loading="eager" fetchpriority="high">';

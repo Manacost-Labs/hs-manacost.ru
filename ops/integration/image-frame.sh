@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Article image frame on a real WordPress + Newspaper article: uploads through the media library,
 # the stored classification, the rendered classes and the look at 320–1440 px. The same article has a
-# picture without a file for hs-lost-images.
+# picture without a file for hs-lost-images and lazy pictures for hs-smooth-loading.
 set -euo pipefail
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT_DIR"
@@ -20,9 +20,9 @@ if [[ "${1:-}" != --reuse ]]; then
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/image-frame/screenshots
-cp wordpress/mu-plugins/{hs-article-image-frame,hs-lost-images}.php "$site/wp-content/mu-plugins/"
-rm -rf "$site/wp-content/mu-plugins/"{hs-article-image-frame,hs-lost-images}
-cp -a wordpress/mu-plugins/{hs-article-image-frame,hs-lost-images} "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/{hs-article-image-frame,hs-lost-images,hs-smooth-loading}.php "$site/wp-content/mu-plugins/"
+rm -rf "$site/wp-content/mu-plugins/"{hs-article-image-frame,hs-lost-images,hs-smooth-loading}
+cp -a wordpress/mu-plugins/{hs-article-image-frame,hs-lost-images,hs-smooth-loading} "$site/wp-content/mu-plugins/"
 cp tests/image-frame/setup.php "$site/.integration/image-frame-setup.php"
 cp tests/image-frame/render.php "$site/.integration/image-frame-render.php"
 find "$site/.integration" "$site/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
@@ -43,4 +43,4 @@ integration_browsers 1 1
 "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    sh -c 'node tests/image-frame/browser.mjs && node tests/lost-images/browser.mjs && node tests/image-frame/integration.mjs'
+    sh -c 'node tests/image-frame/browser.mjs && node tests/lost-images/browser.mjs && node tests/smooth-loading/browser.mjs && node tests/image-frame/integration.mjs'
