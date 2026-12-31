@@ -148,6 +148,55 @@
         "line": 418
       },
       {
+        "name": "@constant:MC_COVER_META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 110
+      },
+      {
+        "name": "@constant:MC_COVER_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 134
+      },
+      {
+        "name": "@constant:MC_COVER_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 185
+      },
+      {
+        "name": "@constant:MC_COVER_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 279
+      },
+      {
+        "name": "@constant:MC_FRAME_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 149
+      },
+      {
+        "name": "@constant:MC_FRAME_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 227
+      },
+      {
+        "name": "@constant:MC_FRAME_META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 248
+      },
+      {
         "name": "@constant:MetaKeys::ANALYSIS",
         "resolved": false,
         "api": "get_post_meta",
@@ -7577,6 +7626,13 @@
         "line": 238
       },
       {
+        "name": "mc_cover_hero_enabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 26
+      },
+      {
         "name": "page_for_posts",
         "resolved": true,
         "api": "get_option",
@@ -11258,6 +11314,13 @@
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 243
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/hs-manacost-inline-deck/includes/class-hs-manacost-inline-deck.php",
         "line": 314
       },
@@ -11526,6 +11589,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-link-only-posts.php",
         "line": 358
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/mc-cover-hero.php",
+        "line": 26
       },
       {
         "name": "edit_posts",

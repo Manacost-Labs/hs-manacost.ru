@@ -67,6 +67,7 @@ class QualityPlanTests(unittest.TestCase):
             ("wordpress/mu-plugins/hs-leaderboards.php", {"leaderboards", "site-header"}),
             ("wordpress/mu-plugins/hs-new-home.php", {"new-home", "site-header"}),
             ("wordpress/mu-plugins/hs-sidebar/sidebar.css", {"new-home"}),
+            ("wordpress/mu-plugins/mc-cover-hero/mc-cover-hero.css", {"new-home"}),
             ("wordpress/mu-plugins/hs-site-trailer/trailer.js", {"site-header"}),
             ("wordpress/mu-plugins/hs-assemble.php", {"assemble", "archetypes", "card-library", "site-header"}),
             ("wordpress/mu-plugins/hs-article-image-frame.php", {"image-frame", "shortcodes-gallery"}),

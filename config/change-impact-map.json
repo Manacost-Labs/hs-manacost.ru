@@ -981,6 +981,16 @@
       "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/mc-cover-hero.php", "wordpress/mu-plugins/mc-cover-hero/**", "tests/test_cover_hero.py", "tests/cover-hero/**", "docs/runbooks/cover-hero.md"],
+      "owner": "public-article-cover-hero",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "editor", "database", "cache", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-runtime-stack", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_cover_hero -v", "bash ops/integration/new-home.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-site-trailer.php", "wordpress/mu-plugins/hs-site-trailer/**", "tests/test_site_trailer.py", "tests/site-trailer/**", "docs/runbooks/site-trailer.md"],
       "owner": "public-site-trailer",
       "classified": true,

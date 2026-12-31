@@ -1,0 +1,157 @@
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-cyrillic-800-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+
+/* Шапка статьи Manacost, вариант Б. Всё живёт внутри .mc-cover-hero, остальной сайт не задет.
+   .single:not(#_) только поднимает специфичность: правила темы для шапки статьи набирают до шести классов. */
+.single:not(#_) .mc-cover-hero {
+	--mc-top: #4A3659; --mc-bot: #2A1935; --mc-line: #B28737; --mc-icon: #DEAF5C; --mc-on-top: #F5CA81; --mc-on-bot: #D1A24F;
+	--mc-inset-x: 1.7%; --mc-inset-b: 3.2%; --mc-pad: 92px 28px 22px;
+	position: relative; overflow: hidden; container: mc-hero / inline-size;
+	background: #0A0E1A; color: #F5F1E6;
+	font-family: "Noto Sans", "Open Sans", Arial, sans-serif;
+}
+.single:not(#_) .mc-cover-hero::before, .single:not(#_) .mc-cover-hero::after { content: none !important; } /* старый градиент темы */
+.single:not(#_) .mc-cover-hero *, .single:not(#_) .mc-cover-hero *::before, .single:not(#_) .mc-cover-hero *::after { box-sizing: border-box; }
+.single:not(#_) .mc-cover-hero .td-post-featured-image { position: static; margin: 0; }
+.single:not(#_) .mc-cover-hero .td-post-featured-image::before, .single:not(#_) .mc-cover-hero .td-post-featured-image::after { content: none; }
+.single:not(#_) .mc-cover-hero .td-post-featured-image img.entry-thumb { display: block; width: 100%; max-width: none; height: auto; margin: 0; }
+
+/* Текстовый блок поверх нижней части обложки */
+.single:not(#_) .mc-cover-hero .td-post-title {
+	position: absolute; z-index: 1; left: var(--mc-inset-x); right: var(--mc-inset-x); bottom: var(--mc-inset-b); top: auto;
+	width: auto; max-width: none; margin: 0; padding: var(--mc-pad); text-align: left;
+	background: linear-gradient(0deg, rgba(9,13,24,.95) 0, rgba(9,13,24,.84) 58%, rgba(9,13,24,0));
+	display: flex; flex-direction: column; gap: 8px;
+}
+.single:not(#_) .mc-cover-hero .td-category { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; line-height: 1.35; }
+.single:not(#_) .mc-cover-hero .td-category .entry-category { display: flex; margin: 0; padding: 0; }
+.single:not(#_) .mc-cover-hero .td-category .entry-category::before { content: none; }
+.single:not(#_) .mc-cover-hero .td-category .entry-category:not(:last-child)::after { content: "/"; margin: 0 10px; color: #A9B4C4; font-size: 14px; font-weight: 600; }
+.single:not(#_) .mc-cover-hero .td-category .entry-category:not(:only-child):has(> a[href$="/category/gajdy-hearthstone/"]) { display: none; }
+.single:not(#_) .mc-cover-hero .td-category a {
+	margin: 0; padding: 0; border: 0; background: none; color: var(--mc-icon);
+	font: 600 14px/1.35 "Noto Sans", "Open Sans", Arial, sans-serif; text-transform: none; text-decoration: none;
+}
+.single:not(#_) .mc-cover-hero .td-category a:hover { color: var(--mc-on-top); background: none; }
+.single:not(#_) .mc-cover-hero .entry-title {
+	margin: 0; padding: 0; color: #F5F1E6; text-shadow: none; text-wrap: balance; letter-spacing: 0;
+	font-family: "Piazzolla", Georgia, serif; font-weight: 800; font-size: 33px; line-height: 1.12;
+}
+.single:not(#_) .mc-cover-hero .td-post-sub-title {
+	margin: 0; padding: 0; max-width: min(640px, calc(100% - 330px)); color: #DCE2EB; text-shadow: none; text-wrap: pretty;
+	font: normal 400 16px/1.45 "Noto Sans", "Open Sans", Arial, sans-serif;
+}
+.single:not(#_) .mc-cover-hero .td-module-meta-info {
+	display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 0; margin: 2px 0 0; padding: 0;
+	color: #C3CCD9; font: 400 14px/1.5 "Noto Sans", "Open Sans", Arial, sans-serif;
+}
+.single:not(#_) .mc-cover-hero .td-module-meta-info .td-post-date, .single:not(#_) .mc-cover-hero .td-module-meta-info .td-post-date time,
+.single:not(#_) .mc-cover-hero .td-module-meta-info .td-post-views { float: none; margin: 0; padding: 0; color: inherit; font: inherit; }
+.single:not(#_) .mc-cover-hero .td-module-meta-info .td-post-views { display: flex; align-items: center; gap: 6px; }
+
+/* Парная плашка кнопок */
+.single:not(#_) .mc-cover-hero .mc-article-favorite {
+	position: absolute; right: 28px; bottom: 22px; display: flex; flex-wrap: nowrap; gap: 0; margin: 0; padding: 0;
+	border: 2px solid var(--mc-line); border-radius: 7px; background: linear-gradient(180deg, var(--mc-top), var(--mc-bot));
+	box-shadow: 0 0 0 2px #120B1C, 0 6px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button {
+	display: flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-width: 0; height: auto; min-height: 44px;
+	margin: 0; padding: 0 20px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #F8EBCB;
+	font: 600 15px/1 "Noto Sans", "Open Sans", Arial, sans-serif; text-transform: none; text-decoration: none; white-space: nowrap;
+	cursor: pointer; transition: filter .15s;
+}
+.single:not(#_) .mc-cover-hero button.mc-article-favorite__button { border-radius: 5px 0 0 5px; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__discuss { border-left: 2px solid var(--mc-line); border-left-color: color-mix(in srgb, var(--mc-line) 60%, transparent); border-radius: 0 5px 5px 0; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button:hover { background: rgba(255,255,255,.1); color: #FFF6DF; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button:focus-visible { outline: 2px solid var(--mc-on-top); outline-offset: -5px; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__icon { flex: none; width: 18px; height: 18px; margin: 0; fill: none; stroke: var(--mc-icon); stroke-width: 2.2; stroke-linejoin: round; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button[aria-pressed="true"] { background: linear-gradient(180deg, var(--mc-on-top), var(--mc-on-bot)); color: #1A1204; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button[aria-pressed="true"] .mc-article-favorite__icon { fill: #1A1204; stroke: #1A1204; }
+.single:not(#_) .mc-cover-hero .mc-article-favorite__status {
+	position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 280px; margin: 0; padding: 6px 10px;
+	border-radius: 5px; background: #120B1C; color: #F8EBCB; font-size: 13px; line-height: 1.4;
+}
+.single:not(#_) .mc-cover-hero .mc-article-favorite__status:empty { display: none; }
+
+/* Рамка поверх затемнения (PNG с прозрачностью) и продолжение рамки на телефоне */
+.single:not(#_) .mc-cover-hero .mc-cover-frame { position: absolute; left: 0; width: 100%; pointer-events: none; }
+.single:not(#_) .mc-cover-hero .mc-cover-frame--png { z-index: 2; top: 0; height: 100%; }
+.single:not(#_) .mc-cover-hero .mc-cover-frame--sides, .single:not(#_) .mc-cover-hero .mc-cover-frame--bottom { display: none; background: var(--mc-cover) 0 0 / 100% 100% no-repeat; }
+
+/* Рамки с широкими фигурными краями */
+.single:not(#_) .mc-cover-hero.mc-frame--gold { --mc-inset-x: 2.2%; --mc-inset-b: 3%; }
+.single:not(#_) .mc-cover-hero.mc-frame--carnival { --mc-inset-x: 3.7%; --mc-inset-b: 9%; }
+.single:not(#_) .mc-cover-hero.mc-frame--gold.has-frame-png { --mc-inset-x: 1%; --mc-inset-b: 1%; --mc-pad: 92px 50px 38px; }
+.single:not(#_) .mc-cover-hero.mc-frame--carnival.has-frame-png { --mc-inset-x: 1%; --mc-inset-b: 1%; --mc-pad: 92px 58px 58px; }
+.single:not(#_) .mc-cover-hero.mc-frame--gold.has-frame-png .mc-article-favorite { right: 50px; bottom: 38px; }
+.single:not(#_) .mc-cover-hero.mc-frame--carnival.has-frame-png .mc-article-favorite { right: 58px; bottom: 58px; }
+.single:not(#_) .mc-cover-hero.mc-frame--none { --mc-inset-x: 0%; --mc-inset-b: 0%; }
+
+/* Узкая шапка: обложка целиком сверху, текст под ней, рамка охватывает всё */
+@container mc-hero (max-width: 859px) {
+	.single:not(#_) .mc-cover-hero .td-post-title { position: relative; left: auto; right: auto; bottom: auto; margin-top: -26px; padding: 0 max(20px, 4cqi) max(28px, 5cqi); gap: 10px; background: none; }
+	.single:not(#_) .mc-cover-hero .td-post-featured-image img.entry-thumb {
+		-webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 97%); mask-image: linear-gradient(180deg, #000 68%, transparent 97%);
+	}
+	.single:not(#_) .mc-cover-hero .td-category a, .single:not(#_) .mc-cover-hero .td-category .entry-category:not(:last-child)::after { font-size: 13px; }
+	.single:not(#_) .mc-cover-hero .entry-title { font-size: 27px; line-height: 1.1; }
+	.single:not(#_) .mc-cover-hero .td-post-sub-title { max-width: 640px; font-size: 15px; }
+	.single:not(#_) .mc-cover-hero .td-module-meta-info { margin: 0; }
+	.single:not(#_) .mc-cover-hero .mc-article-favorite,
+	.single:not(#_) .mc-cover-hero.mc-frame--gold.has-frame-png .mc-article-favorite,
+	.single:not(#_) .mc-cover-hero.mc-frame--carnival.has-frame-png .mc-article-favorite { position: relative; right: auto; bottom: auto; flex: 1 1 100%; margin-top: 14px; }
+	.single:not(#_) .mc-cover-hero .mc-article-favorite__button { flex: 1 1 0; min-height: 48px; padding: 0 14px; }
+	.single:not(#_) .mc-cover-hero .mc-cover-frame--png { display: none; }
+	.single:not(#_) .mc-cover-hero .mc-cover-frame--sides { display: block; top: 0; height: 100%; clip-path: polygon(0 20%, 1.65% 20%, 1.65% 96%, 98.35% 96%, 98.35% 20%, 100% 20%, 100% 96%, 0 96%); }
+	.single:not(#_) .mc-cover-hero .mc-cover-frame--bottom { display: block; bottom: 0; aspect-ratio: 1176 / 597; clip-path: polygon(0 100%, 0 95.4%, 2.3% 95.4%, 2.3% 96.9%, 97.7% 96.9%, 97.7% 95.4%, 100% 95.4%, 100% 100%); }
+	/* широкие рамки и обложки без рамки: обложка как есть, текст под ней */
+	.single:not(#_) .mc-cover-hero:is(.mc-frame--gold, .mc-frame--carnival, .mc-frame--none) .mc-cover-frame { display: none; }
+	.single:not(#_) .mc-cover-hero:is(.mc-frame--gold, .mc-frame--carnival, .mc-frame--none) .td-post-featured-image img.entry-thumb { -webkit-mask-image: none; mask-image: none; }
+	.single:not(#_) .mc-cover-hero:is(.mc-frame--gold, .mc-frame--carnival, .mc-frame--none) .td-post-title { margin-top: 0; padding-top: 18px; }
+}
+@container mc-hero (min-width: 560px) and (max-width: 859px) {
+	.single:not(#_) .mc-cover-hero .mc-article-favorite,
+	.single:not(#_) .mc-cover-hero.mc-frame--gold.has-frame-png .mc-article-favorite,
+	.single:not(#_) .mc-cover-hero.mc-frame--carnival.has-frame-png .mc-article-favorite { flex: 0 0 320px; margin: 0 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .single:not(#_) .mc-cover-hero * { transition: none !important; } }
+
+/* Подгонка под сайт: этого не было в макете. */
+/* Затемнение и высота 280px, которые старая шапка получает от модулей сайта. */
+.single:not(#_) .mc-cover-hero { padding-top: 0; }
+.single:not(#_) .mc-cover-hero .td-post-title { min-height: 0; }
+.single:not(#_) .mc-cover-hero .td-post-title::before { content: none; }
+/* Увеличенная зона нажатия одной кнопки накрывала бы край другой. */
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button::before { content: none; }
+/* Рамка фокуса цвета акцента не видна на кнопке, залитой этим же цветом. */
+.single:not(#_) .mc-cover-hero .mc-article-favorite__button[aria-pressed="true"]:focus-visible { outline-color: #1A1204; }
+/* Без подзаголовка строка даты встаёт вровень с кнопками, иначе конец заголовка уходит под них. */
+@container mc-hero (min-width: 860px) {
+	.single:not(#_) .mc-cover-hero .td-post-title:not(:has(> .td-post-sub-title)) .td-module-meta-info { min-height: 48px; }
+}
+/* В шаблоне 4 кнопки отсчитывали отступ от строки даты, а под тающим низом обложки был серый фон. */
+.single:not(#_) .mc-cover-hero .td-module-meta-info { position: static; }
+.single:not(#_) .mc-cover-hero .td-post-featured-image { background: none; }
+/* Тема опускает дату на 2px и сжимает строку рубрик: косая черта стояла выше названий. */
+.single:not(#_) .mc-cover-hero .td-module-meta-info .td-post-date { top: 0; }
+.single:not(#_) .mc-cover-hero .td-category .entry-category { line-height: inherit; }
+/* Кнопки переносит в шапку скрипт сайта: место под них в узкой шапке занято заранее, чтобы статья не прыгала. */
+@container mc-hero (max-width: 559px) {
+	.single:not(#_):has(.mc-article-favorite) .mc-cover-hero .td-module-meta-info:not(:has(> .mc-article-favorite)) { padding-bottom: 70px; }
+}
+@container mc-hero (min-width: 560px) and (max-width: 859px) {
+	.single:not(#_):has(.mc-article-favorite) .mc-cover-hero .td-post-title .td-module-meta-info { min-height: 52px; }
+}
+/* В шаблоне 4 у шапки поля: на телефоне шириной 320px кнопки не помещались. */
+@container mc-hero (max-width: 299px) {
+	.single:not(#_) .mc-cover-hero .mc-article-favorite__button { gap: 6px; padding: 0 4px; }
+}
+/* Тёмная тема красит всю шапку в белый через !important: цвета макета возвращает только !important. */
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .td-category a { color: var(--mc-icon) !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .td-category a:hover { color: var(--mc-on-top) !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .entry-title { color: #F5F1E6 !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero :is(.td-post-date, .td-post-date time, .td-post-views, .td-post-views span) { color: #C3CCD9 !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .mc-article-favorite__discuss { color: #F8EBCB !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .mc-article-favorite__discuss:hover { color: #FFF6DF !important; }
+[data-hs-theme="dark"] .single:not(#_) .mc-cover-hero .mc-article-favorite__button span { color: inherit !important; }

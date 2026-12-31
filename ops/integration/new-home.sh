@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# New home page, the menu switch between home pages and the right column of other pages on disposable WordPress.
+# New home page, the menu switch between home pages, the right column and the cover header of articles on disposable WordPress.
 set -euo pipefail
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT_DIR"
@@ -87,4 +87,29 @@ cli eval-file /var/www/html/.integration/new-home-sidebar.php > "$out/sidebar.js
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/new-home/sidebar.mjs
+# The article header on the cover (mc-cover-hero) copies two templates of td-standard-pack, active since the part above.
+hero=.artifacts/cover-hero
+mkdir -p "$hero" "$site/.integration/cover-hero"
+rm -rf "$mu/mc-cover-hero"
+cp -a wordpress/mu-plugins/mc-cover-hero{,.php} "$mu/"
+cp tests/cover-hero/*.jpg "$site/.integration/cover-hero/"
+cp tests/cover-hero/setup.php "$site/.integration/cover-hero-setup.php"
+sed 's/hs_reader_/hs_test_/g' wordpress/mu-plugins/hs-manacost-reader/article-favorite.php > "$site/.integration/cover-hero/article-favorite.php"
+cp tests/cover-hero/reader.php "$mu/integration-cover-hero-reader.php"
+chmod -R a+rX "$mu/mc-cover-hero" "$mu/mc-cover-hero.php" "$mu/integration-cover-hero-reader.php" "$site/.integration"
+cli eval-file /var/www/html/.integration/cover-hero-setup.php > "$hero/fixture.json"
+cover_hero() {
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
+        -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/cover-hero/browser.mjs "$@"
+}
+cover_hero off
+# Two covers without a palette, then none.
+[[ $(cli mc-cover backfill --limit=20) == *'Готово: 2 из 2'* ]]
+[[ $(cli mc-cover backfill --limit=20) == *'Готово: 0 из 0'* ]]
+cli option update mc_cover_hero_enabled 1 --quiet
+cover_hero
+cli option delete mc_cover_hero_enabled --quiet
+rm "$mu/integration-cover-hero-reader.php"
 echo 'New home page integration OK'
