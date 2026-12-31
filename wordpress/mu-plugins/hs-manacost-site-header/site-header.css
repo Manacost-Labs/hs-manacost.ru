@@ -870,6 +870,12 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	transition: transform 0.2s var(--hh-ease);
 }
 
+/* No loading ground (hs-smooth-loading) for the hero: a grey box would stand over the tile. The scene has one. */
+.hs-hdr .hs-hdr__figure .hs-hdr__figure-art img {
+	background: none;
+	animation: none;
+}
+
 /* Dark ground for the name, over the hero where they meet: as long as the longest word, whatever the tile's width. */
 .hs-hdr .hs-hdr__figure::before {
 	content: "";

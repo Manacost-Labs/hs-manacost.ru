@@ -355,6 +355,17 @@ for (const [width, perRow] of [[1440, 2], [1019, 2], [768, 4], [599, 2], [390, 2
 			check(await reaches(figures, root => getComputedStyle(document.querySelector(`${root} .hs-hdr__figure`), '::after').opacity === '1', menu), `The figure of the current page keeps its gold frame in ${id}`);
 			await figures.click(`${menu} .hs-hdr__back`);
 		} else if (id === 'meta') {
+			// While the pictures are on their way (hs-smooth-loading marks them so), only the scene has a ground.
+			const ground = await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => [...item.querySelectorAll('img')].map(img => {
+				const classes = img.className;
+				img.setAttribute('data-hs-skeleton', '');
+				img.className += ' lazyloading';
+				const { backgroundColor, animationName } = getComputedStyle(img);
+				img.removeAttribute('data-hs-skeleton');
+				img.className = classes;
+				return backgroundColor !== 'rgba(0, 0, 0, 0)' || animationName !== 'none';
+			}));
+			check(ground.join() === 'true,false', `Loading ground of the scene and of the hero: ${ground}`);
 			await figures.focus('[data-hs-section="meta"] .hs-hdr__caret');
 			await figures.keyboard.press('Tab');
 			check(await figures.evaluate(root => document.activeElement === document.querySelector(`${root} .hs-hdr__figure`), menu), 'Tab goes from the arrow to the first figure');
