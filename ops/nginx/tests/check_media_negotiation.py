@@ -373,6 +373,10 @@ def main():
     assert re.search(r"^\s*keepalive \d+;", block["body"], re.MULTILINE), "S3 has no keepalive pool"
     idle = re.search(r"^\s*keepalive_timeout (\d+)s;", block["body"], re.MULTILINE)
     assert idle and int(idle[1]) < 60, "S3 keepalive_timeout must stay below the OVH 60 s idle close"
+    # The offload worker removes stored copies in the same directory.
+    directory = re.search(r"^proxy_cache_path (\S+) ", http_source, re.MULTILINE)[1]
+    assert f'"HS_S3_IMAGE_STORE", "{directory}"' in (ROOT / "ops/s3-offload/verified_cleanup.py").read_text()
+    assert f"ReadWritePaths=-{directory}\n" in (ROOT / "ops/s3-offload/image-store.conf").read_text()
     # A reader of the last format outwaits the last retry of the store.
     seconds = [int(re.search(rf"^\s*{name} (\d+)s;", http_source, re.MULTILINE)[1])
                for name in ("proxy_next_upstream_timeout", "proxy_connect_timeout", "proxy_read_timeout")]

@@ -18,8 +18,8 @@ it hashes the local bytes, restores the exact primary and backup objects into
 temporary files in turn, compares both SHA256 digests, checks that the local file
 stayed unchanged, removes the copy of this address from the origin image store
 (`HS_S3_IMAGE_STORE`, see [its runbook](../nginx/media-negotiation/README.md)),
-and only then unlinks the local file. A failed upload, unreadable bucket or checksum mismatch retains the
-local file. WordPress can hydrate an offloaded source in the supported editor
+and only then unlinks the local file. A failed upload, unreadable bucket or
+checksum mismatch retains the local file. WordPress can hydrate an offloaded source in the supported editor
 and optimizer contexts. Disk-capacity monitoring remains necessary for the
 seven-day working set and temporary restorations. The exact prepared article
 cover paths in `RETAINED_LOCAL_MEDIA` continue to be copied to both buckets,
