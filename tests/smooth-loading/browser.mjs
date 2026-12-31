@@ -13,10 +13,6 @@ const js = readFileSync(`${plugin}smooth-loading.js`, 'utf8');
 const plate = 'data:image/svg+xml,%3Csvg%20xmlns=\'http://www.w3.org/2000/svg\'%20viewBox=\'0%200%20300%20200\'%3E%3C/svg%3E';
 const rocket = (id, attributes = '') => `<img id="${id}" data-hs-skeleton src="${plate}" data-lazy-src="/${id}.svg" width="300" height="200" alt="" ${attributes}>`;
 const native = (id, width = 300, height = 200, attributes = '') => `<img id="${id}" src="/${id}.svg" loading="lazy" width="${width}" height="${height}" alt="" ${attributes}>`;
-// Only the calls: which distance is asked for and when. tests/reader-ui/lazy-loader.mjs runs the loader of WP Rocket itself.
-const rocketApi = `window.asked = []; window.LazyLoad = function (options) { asked.push([options.threshold, options.elements_selector, options.data_src]); window.enter = options.callback_enter; };
-  window.rocket = { left: [], _settings: { cancel_on_exit: true }, _observer: { unobserve(image) { rocket.left.push(image.id); } } };
-  window.lazyLoadOptions = [{ threshold: 300, elements_selector: 'img[data-lazy-src],.rocket-lazyload,iframe[data-lazy-src]', data_src: 'lazy-src' }];`;
 const loader = `window.start = id => { const img = document.getElementById(id); img.classList.add('lazyloading');
   const done = name => () => { img.classList.remove('lazyloading'); img.classList.add(name); };
   img.addEventListener('load', done('lazyloaded')); img.addEventListener('error', done('error')); img.src = img.dataset.lazySrc; };`;
@@ -29,10 +25,10 @@ const spy = `window.faded = []; const animate = Element.prototype.animate;
 // The gap is longer than the distance at which any engine starts a native lazy picture.
 const gap = '<div style="height:6000px"></div>';
 const page = script => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Статья</title>
-<style>${css}</style><style>body{margin:0}img{display:block;max-width:100%;height:auto}</style><script>${spy}${rocketApi}${loader}</script></head><body>
+<style>${css}</style><style>body{margin:0}img{display:block;max-width:100%;height:auto}</style><script>${spy}${loader}</script></head><body>
 ${cover}<div class="td-post-content">${native('first')}${rocket('top')}${eager('soon')}${gap}
 ${rocket('rocket', 'style="object-position:50% 20%"')}${rocket('rocket-lost')}
-${native('native')}${native('dim', 300, 200, 'style="opacity:.5"')}${native('native-lost')}${native('icon', 32, 32)}</div>
+${native('native')}${native('dim', 300, 200, 'style="opacity:.5"')}${native('native-lost')}${native('icon', 32, 32)}<img id="inline" width="300" height="200" alt=""></div>
 ${native('foreign')}${script}</body></html>`;
 
 let gates = new Map();
@@ -43,7 +39,7 @@ const gate = name => {
 };
 const release = (...ids) => ids.forEach(id => gate(id).open());
 const server = createServer(async (request, response) => {
-  const html = { '/': page(`<script>${js}</script>`), '/late': page('<script src="/late.js"></script>') }[request.url];
+  const html = { '/': page(`<script>document.getElementById('inline').src = "${plate}"; /* A picture inside the page, not decoded yet. */ ${js}</script>`), '/late': page('<script src="/late.js"></script>') }[request.url];
   if (html) return response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html);
   if (request.url === '/late.js') { await gate('script').ready; return response.writeHead(200, { 'content-type': 'text/javascript' }).end(js); }
   const id = request.url.slice(1).replace('.svg', '');
@@ -90,13 +86,13 @@ try {
       for (const id of ['cover', 'soon']) await settled(tab, id);
       await tab.evaluate(() => start('top'));
       await settled(tab, 'top');
-      assert.deepEqual(await tab.evaluate(() => [faded, asked]), [[], []], `nothing fades and no picture is hurried before the reader scrolls, ${where}`);
+      assert.deepEqual(await tab.evaluate(() => faded), [], `nothing fades before the reader scrolls, ${where}`);
 
       // Below the first screen every large picture of an article waits as a skeleton.
-      for (const [id, marked] of [['native', true], ['dim', true], ['native-lost', true], ['icon', false], ['foreign', false]]) {
+      for (const [id, marked] of [['native', true], ['dim', true], ['native-lost', true], ['icon', false], ['foreign', false], ['inline', false]]) {
         assert.equal((await look(tab, id)).marked, marked, `${id}: skeleton ${marked}, ${where}`);
       }
-      await tab.evaluate(() => { dispatchEvent(new CustomEvent('LazyLoad::Initialized', { detail: { instance: rocket } })); document.getElementById('rocket').scrollIntoView(); start('rocket'); start('rocket-lost'); });
+      await tab.evaluate(() => { document.getElementById('rocket').scrollIntoView(); start('rocket'); start('rocket-lost'); });
       const waiting = await look(tab, 'rocket');
       assert.deepEqual([waiting.tone, waiting.position, waiting.pulse, waiting.box],
         [TONE, '780px 0px', reducedMotion === 'reduce' ? 'none' : 'hs-skeleton-tone', [300, 200]],
@@ -114,10 +110,7 @@ try {
       }
       assert.deepEqual((await tab.evaluate(() => faded)).sort(), reducedMotion === 'reduce' ? [] : ['dim', 'native', 'rocket'],
         `each late picture fades in once, ${where}`);
-      assert.deepEqual(await tab.evaluate(() => asked), [[1000, 'img[data-lazy-src],.rocket-lazyload', 'lazy-src']], `pictures start earlier once the reader scrolls, ${where}`);
       if (engine === 'chromium') assert.equal(await tab.evaluate(() => shifts), 0, `nothing moves, ${where}`);
-      assert.deepEqual(await tab.evaluate(() => { enter(document.getElementById('dim')); return [rocket.left, rocket._settings.cancel_on_exit]; }), [['dim'], false],
-        `WP Rocket lets go of a picture that has started and never takes a load back, ${where}`);
       assert.deepEqual(errors, [], where);
       await tab.close();
     }

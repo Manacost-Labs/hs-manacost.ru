@@ -29,12 +29,13 @@ It prints its rules inline in the head and a small script inline at the end.
   even with the script blocked. Keep that condition in the selector.
 - Nothing fades before the reader scrolls: a fade on the first screen delays
   LCP. With reduced motion nothing fades at all.
-- After the first scroll pictures start 1000 px before the screen, not the 300 px
-  of WP Rocket. Do not raise the WP Rocket threshold itself: it adds a dozen
-  covers to the first screen of the home page and delayed its LCP by about
-  170 ms in a desktop lab run. The script runs a second loader of the same
-  library and takes each picture away from the first one, which would load it
-  again on the way back.
+- WP Rocket decides when a picture starts: 300 px before the screen, and it
+  cancels one that has left the screen. Do not start them earlier. A larger
+  threshold adds a dozen covers to the first screen of the home page and
+  delayed its LCP by about 170 ms in a desktop lab run. A second loader with
+  1000 px after the first scroll helped slow reading a little, but a fast
+  scroll to the comments at 1.6 Mbit/s then waited 20 s for the pictures on
+  the screen instead of 1 s.
 - The footer uses `content-visibility`; its height is reserved, so the page does
   not grow when the reader gets there. Measure it again after changing the
   footer: about 1060 px on phones, 560 px on wider screens.
@@ -54,7 +55,6 @@ links in `partner-placements.css` (none with reduced motion).
 ```sh
 python3 -m unittest tests.test_smooth_loading -v
 node tests/smooth-loading/browser.mjs
-node tests/reader-ui/lazy-loader.mjs
 bash ops/integration/image-frame.sh
 ```
 
