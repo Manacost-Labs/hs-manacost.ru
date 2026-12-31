@@ -919,6 +919,17 @@ hs_integration_assert(
     (bool) preg_match('#<a class="legend-channel" href="https://www\.twitch\.tv/pizzahs" target="_blank" rel="noopener noreferrer nofollow"><svg.*?</a><a class="legend-player" href="[^"]+/leaderboards/player/pizzahs/">PizzaHS<#s', $legend_card()),
     'a player with a profile must keep both links'
 );
+// The streamer has no profile here, the second name does: the link must carry the name of its own player.
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'Another Streamer');
+update_post_meta($feed_deck_ids[5], '_deck_player', 'PizzaHS');
+$legend_html = $legend_card();
+hs_integration_assert(
+    (bool) preg_match('#<span class="legend-player">(?:(?!</p>).)*Another Streamer(?:(?!</p>).)*<a class="legend-player" href="[^"]+/leaderboards/player/pizzahs/">PizzaHS<#s', $legend_html)
+        && substr_count($legend_html, '/leaderboards/player/pizzahs/') === 1,
+    'the profile link must name the player it opens'
+);
+delete_post_meta($feed_deck_ids[5], '_deck_player');
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 remove_filter('hs_deck_player_url', $legend_profile, 99);
 delete_post_meta($feed_deck_ids[5], '_deck_streamer');
 hs_integration_assert(str_contains($legend_card(), 'legend-player--unknown">Игрок без имени<'), 'an unnamed player is not explained');
