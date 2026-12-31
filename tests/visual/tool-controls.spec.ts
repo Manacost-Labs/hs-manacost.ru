@@ -115,7 +115,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-const navyStyles = ['hs-archetypes/archetypes', 'hs-bg-heroes/heroes', 'hs-bg-timewarp/timewarp', 'hs-meta/meta', 'hs-matchups/matchups']
+const navyStyles = ['hs-arena-class-tiers/tiers', 'hs-archetypes/archetypes', 'hs-bg-heroes/heroes', 'hs-bg-timewarp/timewarp', 'hs-meta/meta', 'hs-matchups/matchups']
   .map(sheet => readFileSync(mu + sheet + '.css', 'utf8')).join('\n');
 
 for (const theme of ['light', 'dark']) {
@@ -128,7 +128,7 @@ for (const theme of ['light', 'dark']) {
       <div class="td-theme-wrap">
         <main id="hs-bg-heroes" class="hs-tools">${head('hs-bgh-table', '<button>Топ-4</button>')}</main>
         <main id="hs-bg-timewarp" class="hs-tools">${head('hs-bgt-table', '<button>Игр</button>')}</main>
-        <main id="hs-arena-class-tiers" class="hs-tools">${head('hs-act-table', '<button>7+</button>')}</main>
+        <main id="hs-arena-class-tiers" class="hs-tools"><div class="hs-act-head"><button>7+</button></div></main>
         <main id="hs-arena-card-tiers" class="hs-tools">${head('hs-ctl-table', '<a href="#">Винрейт</a>')}</main>
         <main id="hs-archetypes" class="hs-arch--list">
           <nav class="hs-arch-classes"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>

@@ -18,7 +18,7 @@ final class HS_Arena_Class_Tiers_Data {
 	public const SOURCE = 'hsreplay_arena';
 
 	/**
-	 * Playable classes: HSReplay deck_class id and Russian name, keyed by the HSReplay slug (also the icon file name).
+	 * Playable classes: HSReplay deck_class id and Russian name, keyed by the HSReplay slug (also the art file name).
 	 */
 	public const CLASSES = array(
 		'deathknight' => array( 1, 'Рыцарь смерти' ),
@@ -151,6 +151,18 @@ final class HS_Arena_Class_Tiers_Data {
 	 */
 	public static function name( string $key ): string {
 		return self::CLASSES[ $key ][1] ?? $key;
+	}
+
+	/**
+	 * Class in the addresses of the card and legendary group pages.
+	 *
+	 * @param string $key Class slug.
+	 */
+	public static function slug( string $key ): string {
+		return array(
+			'deathknight' => 'death-knight',
+			'demonhunter' => 'demon-hunter',
+		)[ $key ] ?? $key;
 	}
 
 	/**
