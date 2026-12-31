@@ -16,7 +16,9 @@ enabled, `verified_cleanup.py` considers files that are at least seven days
 old, oldest first: 100 per run, or `HS_S3_CLEANUP_LIMIT` up to 500. For each file
 it hashes the local bytes, restores the exact primary and backup objects into
 temporary files in turn, compares both SHA256 digests, checks that the local file
-stayed unchanged, and only then unlinks it. A failed upload, unreadable bucket or checksum mismatch retains the
+stayed unchanged, removes the copy of this address from the origin image store
+(`HS_S3_IMAGE_STORE`, see [its runbook](../nginx/media-negotiation/README.md)),
+and only then unlinks the local file. A failed upload, unreadable bucket or checksum mismatch retains the
 local file. WordPress can hydrate an offloaded source in the supported editor
 and optimizer contexts. Disk-capacity monitoring remains necessary for the
 seven-day working set and temporary restorations. The exact prepared article
@@ -46,6 +48,13 @@ object: which version is right is an owner decision.
 Install `held-state.conf` as a service drop-in and run `systemctl daemon-reload`
 before installing the script. Without it the read-only file system rejects the
 list and the oldest held files block the queue again.
+
+Install `image-store.conf` the same way. Without it the service cannot write to
+the image store and holds every file.
+
+Before each run the worker asks both the sites and the bucket itself for one
+image without credentials. The sites may answer from the image store, so only
+the second answer proves that readers can still fetch a released image.
 
 ### Enabling, checking and rolling back
 

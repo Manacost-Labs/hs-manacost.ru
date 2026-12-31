@@ -43,7 +43,8 @@ VARIANT_TIMEOUT = re.compile(
     r'\(110: Connection timed out\) while (?:connecting to upstream|SSL handshaking to upstream|'
     r'reading response header from upstream), client: [^,]+, server: hs-manacost\.(?:ru|com), '
     r'request: "GET (/wp-content/uploads/20(?:2[1-9]|[3-9]\d)/(?:0[1-9]|1[0-2])/[^"?\s]{1,512}\.(?i:jpe?g|png)) '
-    r'HTTP/[12]\.[01]", upstream: "https://(?:[0-9.]+|\[[0-9a-f:]+\]):443\1\.(?:avif|webp)"'
+    r'HTTP/[12]\.[01]", upstream: "(?:https://(?:[0-9.]+|\[[0-9a-f:]+\]):443|http://127\.0\.0\.1:18098)'
+    r'\1\.(?:avif|webp)"'
 )
 
 

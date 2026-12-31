@@ -539,8 +539,9 @@ class NginxRecentTests(unittest.TestCase):
         timeout = ('2026/09/10 11:59:00 [error] 1#1: *42 upstream timed out (110: Connection timed out) '
                    'while SSL handshaking to upstream, client: 127.0.0.1, server: hs-manacost.ru, '
                    f'request: "GET {path} HTTP/2.0", upstream: "https://[::1]:443{path}.avif", host: "hs-manacost.ru"\n')
-        for address, extension in (("[::1]", ".avif"), ("127.0.0.1", ".webp")):
-            error = timeout.replace("[::1]", address).replace(".avif", extension)
+        for address, extension in (("https://[::1]:443", ".avif"), ("https://127.0.0.1:443", ".webp"),
+                                   ("http://127.0.0.1:18098", ".avif"), ("http://127.0.0.1:18098", ".webp")):
+            error = timeout.replace("https://[::1]:443", address).replace(".avif", extension)
             result = self.run_window(image + access(status=404, uri=path + ".png"), error)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(result.stdout.startswith("WARN nginx_recent "), result.stdout)

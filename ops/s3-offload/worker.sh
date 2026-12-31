@@ -24,6 +24,9 @@ else
     )
 fi
 
+# The sites answer from the image store on the origin, so ask the bucket as well.
+storage_healthcheck_url=${HS_S3_STORAGE_HEALTHCHECK_URL-https://hs-manacost-media-3az.s3.eu-west-par.io.cloud.ovh.net${healthcheck_path}}
+
 if [[ ! -r "$credentials_file" ]]; then
     echo "S3 credentials are not readable: $credentials_file" >&2
     exit 1
@@ -34,8 +37,18 @@ if [[ ! -x "$rclone_bin" ]]; then
     exit 1
 fi
 
-verify_remote_delivery() {
+serves_image() {
     local headers
+
+    headers=$(
+        "$curl_bin" --silent --show-error --fail --head \
+            --max-time 20 \
+            --header 'Cache-Control: no-cache' \
+            "$1"
+    ) && grep -Eiq '^content-type:[[:space:]]*image/' <<<"$headers"
+}
+
+verify_remote_delivery() {
     local healthcheck_url
     local attempted=false
 
@@ -44,16 +57,16 @@ verify_remote_delivery() {
         exit 1
     fi
 
+    if [[ -n "$storage_healthcheck_url" ]] && ! serves_image "$storage_healthcheck_url"; then
+        echo 'The bucket does not serve images to readers; refusing to remove local images.' >&2
+        exit 1
+    fi
+
     for healthcheck_url in "${healthcheck_urls[@]}"; do
         [[ -n "$healthcheck_url" ]] || continue
         attempted=true
 
-        if headers=$(
-            "$curl_bin" --silent --show-error --fail --head \
-                --max-time 20 \
-                --header 'Cache-Control: no-cache' \
-                "${healthcheck_url}?hs-s3-health=$(date +%s)"
-        ) && grep -Eiq '^content-type:[[:space:]]*image/' <<<"$headers"; then
+        if serves_image "${healthcheck_url}?hs-s3-health=$(date +%s)"; then
             return 0
         fi
     done

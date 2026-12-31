@@ -9,6 +9,7 @@ import hashlib
 import http.client
 import http.server
 import re
+import runpy
 import shutil
 import socket
 import subprocess
@@ -17,7 +18,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "ops/nginx/media-negotiation"
@@ -54,12 +55,14 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
             return
         status, mime, body = self.objects.get(path, (403, "application/xml", b"absent"))
         total = len(body)
+        policy = self.response_headers.get(path, {"Cache-Control": "public, max-age=31536000, immutable"})
+        if status == 200 and self.headers.get("If-None-Match", "-") == policy.get("ETag"):
+            status, body = 304, b""
         if status == 200 and self.headers.get("Range") == "bytes=0-1":
             status, body = 206, body[:2]
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(body)))
-        policy = self.response_headers.get(path, {"Cache-Control": "public, max-age=31536000, immutable"})
         for header, value in policy.items():
             self.send_header(header, value)
         self.send_header("x-amz-request-id", "private-upstream-marker")
@@ -73,7 +76,7 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def check_store(request, public, authenticated, store):
+def check_store(request, public, authenticated, store, store_files):
     objects = ObjectStorage.objects
     requests = ObjectStorage.requests
     key = PREFIX + "repeat.png"
@@ -101,7 +104,7 @@ def check_store(request, public, authenticated, store):
                   {"Pragma": "no-cache"}, {"Range": "bytes=0-1"}, {"If-Range": '"original"'},
                   {"Host": "test.hs-manacost.ru", "Authorization": authenticated}):
         status, headers, body = request("repeat.png", MODERN, extra=extra)
-        assert (status, headers["X-Media-Cache"], body) == (200, "HIT", b"avif"), (extra.keys(), headers)
+        assert (status, body) == (200, b"avif"), (extra.keys(), headers)
     assert request("repeat.png?ver=2", MODERN)[2] == b"avif"
     status, headers, body = request("repeat.png", MODERN, "HEAD")
     assert (status, headers["Content-Length"], body) == (200, str(len(b"avif")), b"")
@@ -141,9 +144,22 @@ def check_store(request, public, authenticated, store):
         reader.sendall(f"GET {left} HTTP/1.1\r\nHost: store\r\n\r\n".encode())
         time.sleep(0.3)
     time.sleep(1.2)
-    status, headers, body = request("left.jpg")
-    assert (status, headers["X-Media-Cache"], body) == (200, "HIT", b"finished"), headers
-    assert len(requests) == 1
+    status, _, body = request("left.jpg")
+    assert (status, body, len(requests)) == (200, b"finished", 1)
+
+    # The offload worker drops the stored copy of a released file, or its
+    # remembered absence. The very next reader gets the current object.
+    forget = runpy.run_path(str(ROOT / "ops/s3-offload/verified_cleanup.py"))["forget_stored_copy"]
+    for name, mime, before in (("replaced имя 1.jpg", "image/jpeg", (200, "image/jpeg", b"old")),
+                               ("early.jpg.avif", "image/avif", (403, "application/xml", b"absent"))):
+        objects[PREFIX + name] = before
+        for _ in range(3):  # Frequent reads put a descriptor into nginx's file cache.
+            assert request(quote(name))[0] == (200 if before[0] == 200 else 404)
+        objects[PREFIX + name] = (200, mime, b"new")
+        assert request(quote(name))[2] != b"new", name
+        forget(store_files, PREFIX + name)
+        assert request(quote(name))[2] == b"new", name
+    requests.clear()
 
     # Only images under uploads, only reads.
     for method, path, expected in (("GET", "/", 404), ("GET", "/wp-content/plugins/x.jpg", 404),
@@ -154,7 +170,7 @@ def check_store(request, public, authenticated, store):
             assert client.getresponse().status == expected, (method, path)
         finally:
             client.close()
-    assert len(requests) == 1
+    assert not requests
     print(f"Storage requests: 3 AVIF -> {paths.count(key + '.avif')}, 3 WebP -> {paths.count(key + '.webp')}, "
           f"2 originals -> {paths.count(key)}, 2 concurrent WebP -> 1, a reader who left -> 1")
 
@@ -293,7 +309,7 @@ def eventually(ready, message):
         time.sleep(0.2)
 
 
-def check_timeout_and_expiry(request, error_log):
+def check_timeout_and_expiry(request, error_log, store):
     # A slow AVIF gives way to WebP in time, yet the store finishes it.
     slow = PREFIX + "slow.jpg"
     ObjectStorage.delays[slow + ".avif"] = 2.5
@@ -311,6 +327,10 @@ def check_timeout_and_expiry(request, error_log):
     expiring = PREFIX + "expires.jpg.avif"
     ObjectStorage.objects[expiring] = (200, "image/avif", b"first")
     assert request("expires.jpg", MODERN)[2] == b"first"
+    unchanged = PREFIX + "unchanged.jpg"
+    ObjectStorage.objects[unchanged] = (200, "image/jpeg", b"unchanged")
+    ObjectStorage.response_headers[unchanged] = {"ETag": '"same"'}
+    assert request("unchanged.jpg", target=store)[1]["X-Media-Cache"] == "MISS"
     ObjectStorage.objects[expiring] = (503, "image/avif", b"outage")
     time.sleep(FRESH + 1.5)  # nginx counts whole seconds.
     ObjectStorage.requests.clear()
@@ -319,10 +339,19 @@ def check_timeout_and_expiry(request, error_log):
         assert (status, body) == (200, b"first") and "max-age=604800" in headers["Cache-Control"], headers
         time.sleep(0.2)
     assert {path for path, _ in ObjectStorage.requests} == {expiring}
+    # An unchanged object is confirmed by its ETag, not downloaded again.
+    assert request("unchanged.jpg", target=store)[1]["X-Media-Cache"] == "STALE"
+    eventually(lambda: request("unchanged.jpg", target=store)[1]["X-Media-Cache"] == "HIT", "never confirmed")
+    assert ObjectStorage.requests[-1][1].get("If-None-Match") == '"same"', ObjectStorage.requests[-1]
+    # The renewal occupies the connection of its reader. Others must not queue there.
+    ObjectStorage.objects[PREFIX + "neighbour.jpg.avif"] = (200, "image/avif", b"neighbour")
+    assert request("neighbour.jpg", MODERN)[2] == b"neighbour"
     ObjectStorage.objects[expiring] = (200, "image/avif", b"refreshed")
     ObjectStorage.delays[expiring] = 1.5
     started = time.monotonic()
-    assert request("expires.jpg", MODERN)[2] == b"first" and time.monotonic() - started < 1
+    assert request("expires.jpg", MODERN)[2] == b"first"
+    assert request("neighbour.jpg", MODERN)[2] == b"neighbour"
+    assert time.monotonic() - started < 1, "a reader waited for somebody else's renewal"
     eventually(lambda: request("expires.jpg", MODERN)[2] == b"refreshed", "the copy was never renewed")
 
 
@@ -344,11 +373,6 @@ def main():
     assert re.search(r"^\s*keepalive \d+;", block["body"], re.MULTILINE), "S3 has no keepalive pool"
     idle = re.search(r"^\s*keepalive_timeout (\d+)s;", block["body"], re.MULTILINE)
     assert idle and int(idle[1]) < 60, "S3 keepalive_timeout must stay below the OVH 60 s idle close"
-    # A replaced image is served from the local disk for the retention time. Its
-    # previous copy must be gone by then, however it was used before.
-    retention = re.search(r'HS_S3_RETENTION_DAYS", "(\d+)"', (ROOT / "ops/s3-offload/verified_cleanup.py").read_text())
-    for setting in (r"inactive=(\d+)d", r"proxy_cache_valid 200 (\d+)d;"):
-        assert int(re.search(setting, http_source)[1]) < int(retention[1]), "the store may outlive a replaced image"
     # A reader of the last format outwaits the last retry of the store.
     seconds = [int(re.search(rf"^\s*{name} (\d+)s;", http_source, re.MULTILINE)[1])
                for name in ("proxy_next_upstream_timeout", "proxy_connect_timeout", "proxy_read_timeout")]
@@ -416,14 +440,14 @@ def main():
                 include /etc/nginx/mime.types;
                 access_log off; client_body_temp_path {work}/body;
                 proxy_temp_path {work}/proxy;
+                # As on the origin, where absent paths are remembered, too.
+                open_file_cache max=512 inactive=2m;
+                open_file_cache_valid 2m;
+                open_file_cache_errors on;
                 {maps}
                 {edge_config}
                 server {{
                     listen 127.0.0.1:{port}; server_name hs-manacost.ru;
-                    # The origin normally remembers absent paths for two minutes.
-                    open_file_cache max=512 inactive=2m;
-                    open_file_cache_valid 2m;
-                    open_file_cache_errors on;
                     root {work}/public; {route}
                     location / {{ return 404; }}
                 }}
@@ -465,7 +489,9 @@ def main():
                 try:
                     client.request(method, prefix + name, headers=headers)
                     response = client.getresponse()
-                    return response.status, dict(response.getheaders()), response.read()
+                    headers = dict(response.getheaders())
+                    assert target == store or "X-Media-Cache" not in headers, "an internal header is public"
+                    return response.status, headers, response.read()
                 finally:
                     client.close()
 
@@ -599,11 +625,11 @@ def main():
             # OVH returns 403 for absent keys (no anonymous ListBucket). Unavailable
             # sidecars fall through; absent canonical keys map 403 -> 404 with no-store
             # while real storage errors (503) preserve their upstream status.
-            check_store(request, work / "public", authenticated, store)
+            check_store(request, work / "public", authenticated, store, work / "store")
             check_uncacheable_responses(request)
             check_fallback_cache_policy(request)
             check_variant_recovery(request, work / "public")
-            check_timeout_and_expiry(request, work / "error.log")
+            check_timeout_and_expiry(request, work / "error.log", store)
             status, headers, _ = request("missing.jpg", "image/avif,image/webp")
             assert status == 404 and headers["Cache-Control"] == "no-store", (status, headers)
             ObjectStorage.objects[PREFIX + "unavailable.jpg"] = (503, "text/plain", b"unavailable")

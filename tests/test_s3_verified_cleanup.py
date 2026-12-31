@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import runpy
@@ -69,6 +70,7 @@ class VerifiedCleanupTest(unittest.TestCase):
                 HS_S3_BACKUP_UPLOADS=str(backup),
                 # Nothing is remembered here, so every run repeats the full check.
                 HS_S3_HELD_STATE=str(root / "missing/held.json"),
+                HS_S3_IMAGE_STORE=str(root / "store"),
             )
 
             def run_cleanup():
@@ -126,12 +128,13 @@ class CleanupQueueTest(unittest.TestCase):
             "HS_S3_DELETE_LOCAL": "1",
             "HS_S3_RCLONE_BIN": str(rclone),
             "HS_S3_UPLOADS_DIR": str(self.source),
-            "HS_S3_WEBPC_DIR": str(self.root / "webpc"),
+            "HS_S3_WEBPC_DIR": str(self.root / "uploads-webpc"),
             "HS_S3_REMOTE_UPLOADS": str(self.root / "primary"),
             "HS_S3_BACKUP_UPLOADS": str(self.root / "backup"),
             "HS_S3_REMOTE_WEBPC": str(self.root / "primary-webpc"),
             "HS_S3_BACKUP_WEBPC": str(self.root / "backup-webpc"),
             "HS_S3_HELD_STATE": str(self.state),
+            "HS_S3_IMAGE_STORE": str(self.root / "store"),
             "HS_S3_CLEANUP_LIMIT": "1",
         }
 
@@ -155,6 +158,33 @@ class CleanupQueueTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.calls.read_text().splitlines() if self.calls.exists() else []
+
+    def store_copy(self, address):
+        name = hashlib.md5(f"v1:{address}".encode()).hexdigest()
+        copy = self.root / "store" / name[31] / name[29:31] / name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes(b"an older image or its absence")
+        return copy
+
+    def test_a_released_file_takes_its_stored_copy_along(self):
+        self.environment["HS_S3_CLEANUP_LIMIT"] = "10"
+        released = [self.store_copy("/wp-content/uploads/2025/05/имя 1.png.avif"),
+                    self.store_copy("/wp-content/uploads-webpc/2025/05/a.webp")]
+        self.add("2025/05/имя 1.png.avif", age_days=30)
+        self.add("2025/05/a.webp", age_days=30, source="uploads-webpc", suffix="-webpc")
+        kept = [self.store_copy("/wp-content/uploads/2025/05/other.png")]
+        self.add("2025/05/held.png", age_days=30, primary=b"other")
+        kept.append(self.store_copy("/wp-content/uploads/2025/05/held.png"))
+        self.clean()
+        self.assertEqual([copy.exists() for copy in released + kept], [False, False, True, True])
+
+    def test_a_file_stays_local_while_its_stored_copy_cannot_be_removed(self):
+        local = self.add("2025/05/a.png", age_days=30)
+        copy = self.store_copy("/wp-content/uploads/2025/05/a.png")
+        copy.unlink()
+        copy.mkdir()
+        self.clean()
+        self.assertTrue(local.exists())
 
     def test_a_held_mismatch_does_not_block_younger_files(self):
         held = self.add("2025/05/old.png.webp", age_days=60, primary=b"other")
@@ -237,7 +267,7 @@ class CleanupQueueTest(unittest.TestCase):
         art = self.add("hs-card-library/a/bc/abc.webp", age_days=60)
         loose = self.add("loose.png", age_days=60)
         library = self.add("2025/05/post.webp", age_days=30)
-        legacy = self.add("uploads/2025/05/post.png.webp", age_days=20, source="webpc", suffix="-webpc")
+        legacy = self.add("uploads/2025/05/post.png.webp", age_days=20, source="uploads-webpc", suffix="-webpc")
         for _ in range(3):
             self.clean()
         self.assertTrue(art.exists(), "the card library links only pictures present on disk")
