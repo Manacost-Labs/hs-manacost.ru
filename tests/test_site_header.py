@@ -56,6 +56,10 @@ class SiteHeaderTest(unittest.TestCase):
         result = subprocess.run([sys.executable, "ops/site-header/build-color-icons.py", "--check"], cwd=ROOT, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_figures_match_their_list_and_stay_small(self):
+        result = subprocess.run([sys.executable, "ops/site-header/build-tile-figures.py", "--check"], cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_braces_balance(self):
         self.assertEqual(CSS.count("{"), CSS.count("}"))
 

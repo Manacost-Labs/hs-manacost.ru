@@ -27,13 +27,20 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   24px; narrower bars have the arrows alone, 30px.
 - «Новости» is not in the menu, by the owner's request (30 December 2026): the footer links the category, the second row
   has «Все публикации».
-- Groups of a dropdown come in two kinds. `list`, `tiles` and `classes` stand side by side as columns; `heroes` (class
-  pictures), `crests` (eleven class crests in one row), `banners` (pictures in one row) and `line` (links in a row) take
-  the whole width above them. The phone panel shows `crests` in two columns, `banners` two a row and `line` as a list.
-  «Колоды», «Мета» and «Гайды» got pictures like those of «Поля сражений» at the owner's request (30 December 2026):
-  card art, WebP files of 480×210 and at most 18 KB in `hs-manacost-nav-menu/tiles/`, made by the same script as the
-  class pictures below. `only: phone|desktop` keeps a group or an item out of the other menu: phones, where a section
+- Groups of a dropdown come in two kinds. `list`, `tiles`, `figures` and `classes` stand side by side as columns;
+  `heroes` (class pictures), `crests` (eleven class crests in one row), `banners` (pictures in one row) and `line` (links
+  in a row) take the whole width above them. The phone panel shows `crests` in two columns, `banners` two a row and `line` as a list.
+  «Колоды» and «Гайды» got pictures like those of «Поля сражений» at the owner's request (30 December 2026): card art,
+  WebP files of 480×210 and at most 18 KB in `hs-manacost-nav-menu/tiles/`, made by the same script as the class
+  pictures below. `only: phone|desktop` keeps a group or an item out of the other menu: phones, where a section
   name opens its level, get the section's own page as a line inside it («Лента колод», «Обзор Арены»).
+- The four tiles of «Мета» are `figures` (the owner's choice of three variants, 31 December 2026): a scene and its hero,
+  who stands over the top edge of the tile and in front of the gold frame. Two WebP files a tile in `figures/`:
+  `<name>-scene.webp` (490×268, at most 14 KB) and `<name>.webp` with transparency (490×328, at most 26 KB), made by
+  `ops/site-header/build-tile-figures.py` from the reader banners and card art with the masks in
+  `ops/site-header/figures/`. Both are fixed to the bottom right corner and drawn by the tile's height: a narrow tile
+  loses the empty left side, a tile wider than 490:268 grows in height. Two a row, four on tablets; an odd last tile
+  keeps its size. The hero takes no presses: its transparent edge lies over the tile above. Lazy like the others.
 - The Arena dropdown and phone level open with twelve class pictures (`layout: heroes` in `tree.php`): eleven classes
   and «Нейтральные», each linking to its `/arena/card-tier-list/<class>/` page, left out while that page is switched
   off. The pictures are local WebP files in `classes/` (288×144, at most 6 KB each), cut from the class hero art by
@@ -97,6 +104,8 @@ A new picture is a 32×32 SVG in `ops/site-header/icons/` and its name in `ICONS
 script's header (fonttools in a throwaway venv, never on the server).
 After a release that changes the menu, purge the page caches as for any menu change (the header is in every cached
 page). A changed class picture or banner: edit `CLASSES` or `BANNERS` in `build-class-art.py`, run it, view the files, run it with `--check`.
+A new hero of «Мета»: a white-on-black mask of the art's size in `ops/site-header/figures/`, its line in `FIGURES` of
+`build-tile-figures.py`, then the same steps and a look at the open menu on a phone and a desktop.
 A section's footer link (`more`) is left out when a group above already links to the same page, so a menu never
 lists one page twice.
 

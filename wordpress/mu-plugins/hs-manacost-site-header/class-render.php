@@ -17,6 +17,12 @@ final class HS_Manacost_Site_Header_Render {
 	/** Picture sizes of classes/ (ops/site-header/build-class-art.py). */
 	private const HERO_SIZE = array( 288, 144 );
 
+	/** Layers of a figure tile, back to front: file suffix in figures/, size (ops/site-header/build-tile-figures.py). */
+	private const FIGURE_LAYERS = array(
+		'scene' => array( '-scene', 490, 268 ),
+		'art'   => array( '', 490, 328 ),
+	);
+
 	/** Controls: one-colour outlines, drawn as masks in the text colour (ops/site-header/build-icons.py). */
 	public const LINE_ICONS = array( 'home', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun' );
 
@@ -182,7 +188,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * A group of links, titled or not: list rows, picture tiles or banners, class crests or class pictures.
+	 * A group of links, titled or not: list rows, picture tiles, figures or banners, class crests or class pictures.
 	 *
 	 * @param array<string, mixed> $group Group.
 	 * @param string               $key   Unique id part.
@@ -190,7 +196,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
 	 */
 	private static function group( array $group, string $key, string $here, string $where ): string {
-		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes', 'crests', 'banners', 'line' ), true ) ? (string) $group['layout'] : 'list';
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'figures', 'classes', 'heroes', 'crests', 'banners', 'line' ), true ) ? (string) $group['layout'] : 'list';
 		$title  = (string) ( $group['title'] ?? '' );
 		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
 		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
@@ -217,6 +223,9 @@ final class HS_Manacost_Site_Header_Render {
 		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
 		if ( in_array( $layout, array( 'tiles', 'banners' ), true ) ) {
 			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
+		}
+		if ( 'figures' === $layout ) {
+			return self::link( 'hs-hdr__figure', $url, self::figure_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
 		}
 		if ( 'heroes' === $layout ) {
 			return self::link( 'hs-hdr__hero', $url, self::hero_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
@@ -549,6 +558,30 @@ final class HS_Manacost_Site_Header_Render {
 		$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
 		$src               = plugin_dir_url( $file ) . $name . '.webp?ver=' . $versions[ $file ];
 		return '<span class="hs-hdr__hero-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::HERO_SIZE[0] . '" height="' . self::HERO_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
+	}
+
+	/**
+	 * Pictures of a figure tile from figures/: the scene and its hero, who stands over the top edge of the tile. Lazy
+	 * like the tiles; '' if either is missing.
+	 *
+	 * @param string $name Picture name.
+	 */
+	private static function figure_art( string $name ): string {
+		if ( 1 !== preg_match( '/^[a-z]{2,16}$/', $name ) ) {
+			return '';
+		}
+		static $versions = array();
+		$html            = '';
+		foreach ( self::FIGURE_LAYERS as $layer => list( $suffix, $width, $height ) ) {
+			$file = __DIR__ . '/figures/' . $name . $suffix . '.webp';
+			if ( ! is_readable( $file ) ) {
+				return '';
+			}
+			$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
+			$src               = plugin_dir_url( $file ) . $name . $suffix . '.webp?ver=' . $versions[ $file ];
+			$html             .= '<span class="hs-hdr__figure-' . $layer . '" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
+		}
+		return $html;
 	}
 
 	/**

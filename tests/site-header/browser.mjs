@@ -318,6 +318,60 @@ for (const width of [1019, 1440]) {
 	await phoneContext.close();
 }
 
+// Figures of «Мета»: two pictures a tile, fetched when the menu opens. The hero stands over the top edge of its tile and
+// leaves neither its other sides nor the menu; the scene keeps the hero's scale; the name is inside. Two a row, four on a tablet.
+for (const [width, perRow] of [[1440, 2], [1019, 2], [768, 4], [599, 2], [390, 2], [320, 2]]) {
+	const desktop = width >= 1019;
+	const { context: figureContext, page: figures } = await open(`${base}/`, width, 900, !desktop);
+	const fetched = new Set();
+	figures.on('request', r => { if (r.url().includes('/hs-manacost-site-header/figures/')) fetched.add(r.url()); });
+	const menu = desktop ? '#hs-hdr-dd-meta' : '#hs-hdr-lv-meta';
+	if (!desktop) {
+		await figures.click('.hs-hdr__menu');
+	}
+	check(fetched.size === 0, `No figure is fetched before «Мета» opens at ${width}px`);
+	await figures.click(desktop ? '[data-hs-section="meta"] .hs-hdr__caret' : '[data-hs-open="meta"]');
+	await figures.waitForFunction(root => [...document.querySelectorAll(`${root} .hs-hdr__figure img`)].every(img => img.complete && img.naturalWidth === 490), menu, { timeout: 10000 }).catch(() => {});
+	await figures.evaluate(root => document.querySelector(root).scrollIntoView({ block: 'center' }), menu);
+	await figures.waitForTimeout(400);
+	const drawn = await figures.locator(`${menu} .hs-hdr__figure`).evaluateAll((items, root) => {
+		const box = document.querySelector(root).getBoundingClientRect();
+		const tops = items.map(item => Math.round(item.getBoundingClientRect().top));
+		const back = document.querySelector(`${root} .hs-hdr__back`), bar = back?.getBoundingClientRect();
+		return {
+			perRow: tops.filter(top => top === tops[0]).length,
+			back: !back || document.elementFromPoint(bar.right - 4, bar.bottom - 2)?.closest('button') === back,
+			sideways: document.documentElement.scrollWidth > innerWidth || document.querySelector(root).scrollWidth > document.querySelector(root).clientWidth,
+			tiles: items.map(item => {
+				const tile = item.getBoundingClientRect(), hero = item.querySelector('.hs-hdr__figure-art img').getBoundingClientRect(), name = item.querySelector('.hs-hdr__text').getBoundingClientRect();
+				return {
+					loaded: [...item.querySelectorAll('img')].map(img => `${img.naturalWidth}x${img.naturalHeight}`).join() === '490x268,490x328',
+					over: hero.top < tile.top - 15 && hero.top > box.top,
+					// The hero below reaches over the row gap with transparent pixels: every edge of a tile still opens its own link.
+					pressed: [[0.5, 5], [0.9, 5], [0.7, tile.height - 5], [0.1, tile.height - 5]].every(([x, y]) => document.elementFromPoint(tile.left + tile.width * x, tile.top + y)?.closest('a') === item),
+					scale: tile.width / tile.height <= 490 / 268 + 0.01,
+					named: name.left >= tile.left && name.right <= tile.right && name.top > tile.top && name.bottom <= tile.bottom,
+				};
+			}),
+		};
+	}, menu);
+	check(drawn.tiles.length === 4 && drawn.perRow === perRow && drawn.back && !drawn.sideways && drawn.tiles.every(tile => Object.values(tile).every(Boolean)), `Figures at ${width}px: ${JSON.stringify(drawn)}`);
+	check(fetched.size === 8, `Eight figure pictures at ${width}px, each fetched once: ${fetched.size}`);
+	const frame = () => figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => getComputedStyle(item, '::after').opacity);
+	check(await frame() === '0', `No figure is framed when «Мета» opens at ${width}px`);
+	await figures.screenshot({ path: `${shots}/figures-${width}.png` });
+	if (desktop) {
+		await figures.focus('[data-hs-section="meta"] .hs-hdr__caret');
+		await figures.keyboard.press('Tab');
+		check(await figures.evaluate(root => document.activeElement === document.querySelector(`${root} .hs-hdr__figure`), menu), 'Tab goes from the arrow to the first figure');
+		check(await reaches(figures, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused figure shows its gold frame');
+	} else {
+		await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => item.setAttribute('aria-current', 'page'));
+		check(await reaches(figures, () => getComputedStyle(document.querySelector('#hs-hdr-lv-meta .hs-hdr__figure'), '::after').opacity === '1'), 'The figure of the current page keeps its gold frame');
+	}
+	await figureContext.close();
+}
+
 // Arena class pictures: twelve tiles above the line of links; no picture is fetched until the dropdown opens, the tiles keep
 // their shape while the pictures arrive, the keyboard reaches them with a visible frame; light and dark.
 const CLASS_ART = /\/hs-manacost-site-header\/classes\/[a-z]+\.webp/;

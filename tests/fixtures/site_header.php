@@ -331,11 +331,10 @@ foreach ( array_merge( HS_Manacost_Site_Header_Render::LINE_ICONS, HS_Manacost_S
 	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
 }
 
-// Banners: «Колоды» and «Гайды» have a row of pictures under the crests, «Мета» four tiles like «Поля сражений»; phones
-// show the same pictures two a row. Each one has its own art.
+// Banners: «Колоды» and «Гайды» have a row of pictures under the crests; phones show the same pictures two a row. Each
+// one has its own art.
 foreach ( array(
 	'decks'  => array( 'banners', array( 'wild', 'collections', 'fun-decks', 'streamers' ), array( 'wild', 'collections', 'fun-decks', 'streamers' ) ),
-	'meta'   => array( 'tiles', array( 'meta', 'archetypes', 'library', 'expansions' ), array( 'meta', 'archetypes', 'library', 'expansions' ) ),
 	'guides' => array( 'banners', array( 'newbies', 'brawls', 'authors', 'guides' ), array( 'newbies', 'authors', 'guides' ) ),
 ) as $id => $expected ) {
 	foreach ( array( 'dd' => array( $expected[0], $expected[1] ), 'lv' => array( 'tiles', $expected[2] ) ) as $where => $menu_art ) {
@@ -347,6 +346,28 @@ foreach ( array(
 	}
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[@href="https://hs-manacost.ru/avtory/"]' )->length, 'The authors page is in «Гайды»' );
+
+// Figures: each tile of «Мета» is a scene and, over it, its hero; both decorative, lazy and versioned by their content.
+foreach ( array( 'dd', 'lv' ) as $where ) {
+	$figures = array();
+	foreach ( $xp->query( '//*[@id="hs-hdr-' . $where . '-meta"]//ul[@class="hs-hdr__figures"]/li/a[@class="hs-hdr__figure"]' ) as $link ) {
+		$layers = array();
+		foreach ( $xp->query( './span[@aria-hidden="true"]/img[@loading="lazy"][@alt=""]', $link ) as $img ) {
+			$src  = (string) $img->getAttribute( 'src' );
+			$file = basename( (string) wp_parse_url( $src, PHP_URL_PATH ) );
+			$path = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-header/figures/' . $file;
+			check( str_ends_with( $src, '/' . $file . '?ver=' . hash_file( 'crc32b', $path ) ), 'The address carries the hash of the file: ' . $src );
+			check( array( (int) $img->getAttribute( 'width' ), (int) $img->getAttribute( 'height' ) ) === array_slice( getimagesize( $path ), 0, 2 ), 'Recorded size of ' . $file );
+			$layers[] = $img->parentNode->getAttribute( 'class' ) . ' ' . $file;
+		}
+		$figures[ trim( $link->textContent ) ] = $layers;
+	}
+	$expected = array();
+	foreach ( array( 'Мета Hearthstone' => 'meta', 'Архетипы' => 'archetypes', 'Библиотека карт' => 'library', 'Дополнения' => 'expansions' ) as $label => $name ) {
+		$expected[ $label ] = array( 'hs-hdr__figure-scene ' . $name . '-scene.webp', 'hs-hdr__figure-art ' . $name . '.webp' );
+	}
+	check( $expected === $figures, 'Figures of «Мета» in ' . $where . ': ' . wp_json_encode( $figures, JSON_UNESCAPED_UNICODE ) );
+}
 
 // Compare the actual masks across all columns of each dropdown and its phone level.
 // Picture tiles and class crests use their own artwork. Ignore trailing navigation arrows.
