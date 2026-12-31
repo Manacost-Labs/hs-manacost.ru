@@ -232,7 +232,17 @@ try {
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => held.me.length).toBe(1);
   await expect.poll(() => held.comments.length, { message: 'comments request starts while identity is held' }).toBe(1);
-  assert.equal(await page.locator('[data-comments-status]').getAttribute('data-loading'), 'true');
+  const loading = page.locator('[data-comments-status]');
+  assert.equal(await loading.getAttribute('data-loading'), 'true');
+  // The outline of a comment is drawn instead of the words, which stay for screen readers.
+  assert.equal(await loading.textContent(), 'Загружаем комментарии…');
+  const outline = await loading.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = node.getBoundingClientRect();
+    return { height: box.height, wordsSeen: range.getBoundingClientRect().left < box.right, drawn: getComputedStyle(node, '::before').backgroundImage.split('gradient(').length - 1 };
+  });
+  assert.deepEqual(outline, { height: 92, wordsSeen: false, drawn: 4 }, 'a skeleton of one comment while the thread loads');
   release('comments', 200, { items: [
     row({ body: 'Публичный комментарий без ожидания профиля' }),
     row({ id: '423e4567-e89b-42d3-a456-426614174000', status: 'pending', body: 'Только после проверки входа', author: author({ profileUrl: null, avatarUrl: null, avatarVersion: null, paidSubscriber: false }) }),

@@ -171,6 +171,25 @@ body.home .site-partnership__item {
 	visibility: hidden;
 }
 
+/* Until the script arrives the plain links would flash over the banner. They wait for it and show
+   up only if it is blocked; a reader who comes to them with the keyboard sees them at once. */
+@media (scripting: enabled) {
+	.site-partnership__links {
+		animation: partner-links-wait 0s 4s backwards;
+	}
+
+	.site-partnership__links:focus-within {
+		opacity: 1 !important; /* Only !important wins over an animation. */
+	}
+}
+
+@keyframes partner-links-wait {
+	from {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
 .site-partnership__links a {
 	box-sizing: border-box;
 	text-decoration: none;

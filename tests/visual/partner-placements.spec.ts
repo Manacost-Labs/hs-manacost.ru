@@ -328,10 +328,14 @@ test('blocked controller leaves visible partner links usable with JavaScript ena
   await isolate(context);
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('**/partner-placements.js*', route => route.abort('blockedbyclient'));
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'commit' });
   const root = page.locator(rootSelector);
   await expect(root).not.toHaveAttribute('data-enhanced', '');
   const fallback = root.locator('.site-partnership__links');
+  // They wait for the controller, so they never flash over the banner, and then they are there.
+  await expect(fallback).toHaveCSS('opacity', '0');
+  await expect(fallback).toHaveCSS('opacity', '1', { timeout: 10000 });
+  await expect(fallback).toHaveCSS('pointer-events', 'auto');
   await expect(fallback.getByRole('link', { name: 'Playerok', exact: true })).toBeVisible();
   await expect(fallback.getByRole('link', { name: 'Sirus', exact: true })).toBeVisible();
   const headerBox = await root.boundingBox();
@@ -349,7 +353,9 @@ test('late controller preserves keyboard focus on the selected partner', async (
   await page.route('**/partner-placements.js*', async route => { await gate; await route.continue(); });
   await page.goto('/', { waitUntil: 'commit' });
   const root = page.locator(rootSelector);
-  await root.locator('.site-partnership__links').getByRole('link', { name: 'Sirus', exact: true }).focus();
+  const fallback = root.locator('.site-partnership__links');
+  await fallback.getByRole('link', { name: 'Sirus', exact: true }).focus();
+  await expect(fallback).toHaveCSS('opacity', '1');
   release();
   await expect(root.locator('.site-partnership__item').nth(1)).toBeFocused();
   await expect(root.locator('.site-partnership__item').nth(1)).toHaveCSS('opacity', '1');

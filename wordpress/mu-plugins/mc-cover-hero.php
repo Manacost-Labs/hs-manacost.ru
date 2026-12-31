@@ -45,6 +45,7 @@ add_filter(
 			return $template;
 		}
 		add_action( 'wp_enqueue_scripts', 'mc_cover_hero_styles', 99 );
+		add_filter( 'wp_preload_resources', 'mc_cover_hero_font_preloads' );
 		return $copy;
 	},
 	100
@@ -55,6 +56,25 @@ function mc_cover_hero_styles(): void {
 	// Версия по содержимому: выкладка обновляет время всех файлов при каждом выпуске.
 	$hash = hash_file( 'crc32b', __DIR__ . '/mc-cover-hero/mc-cover-hero.css' );
 	wp_enqueue_style( 'mc-cover-hero', plugins_url( 'mc-cover-hero/mc-cover-hero.css', __FILE__ ), array(), (string) $hash );
+}
+
+/**
+ * Шрифт заголовка запрашивается вместе со стилями: иначе заголовок сначала встаёт запасным шрифтом
+ * и на глазах переносится на другое число строк.
+ *
+ * @param array<int, array<string, mixed>> $resources Подсказки браузеру.
+ * @return array<int, array<string, mixed>>
+ */
+function mc_cover_hero_font_preloads( array $resources ): array {
+	foreach ( array( 'letters', 'marks' ) as $subset ) {
+		$resources[] = array(
+			'href'        => plugins_url( "mc-cover-hero/fonts/piazzolla-title-{$subset}-800-normal.woff2", __FILE__ ),
+			'as'          => 'font',
+			'type'        => 'font/woff2',
+			'crossorigin' => 'anonymous',
+		);
+	}
+	return $resources;
 }
 
 /**

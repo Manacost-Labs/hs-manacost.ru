@@ -1,0 +1,64 @@
+/*
+ * Loading states shared by the whole site; printed inline in the head.
+ * The tone is translucent, so one value works on white, on paper, on navy and in the dark theme
+ * (which repaints opaque light backgrounds). Motion is opacity only.
+ */
+:root {
+	--hs-skeleton: rgb(118 134 150 / 0.2);
+	--hs-skeleton-art: #0b2c40;
+}
+
+@keyframes hs-skeleton-pulse {
+	50% { opacity: 0.55; }
+}
+
+/* For a block a script puts on the page: it appears in its place instead of popping up. */
+@keyframes hs-appear {
+	from { opacity: 0; }
+}
+
+/* A lazy picture keeps its box. The file is moved out of the box until it is complete, so a
+   half-loaded strip never shows; a failed picture goes back to the browser's own fallback. */
+img[data-hs-skeleton]:not(.lazyloaded, .error) {
+	background: var(--hs-skeleton);
+	/* !important: home grid pictures carry their own object-position in the style attribute. */
+	object-position: 200vw 0 !important;
+}
+
+/* Newspaper thumbnails are backgrounds; titles of the home grid are white, so its tone is dark. */
+.td-thumb-css.rocket-lazyload:not(.lazyloaded),
+.manacost-native-thumbnail,
+.td-module-thumb img.entry-thumb {
+	background-color: var(--hs-skeleton);
+}
+
+.td-big-grid-flex .td-thumb-css.rocket-lazyload:not(.lazyloaded),
+.td-big-grid-flex :is(.manacost-lcp-thumb, .manacost-native-thumbnail) {
+	background-color: var(--hs-skeleton-art);
+}
+
+/* The footer is laid out only near the screen; its place is kept so the page does not grow. */
+.tdc-footer-wrap {
+	contain-intrinsic-block-size: auto 560px;
+}
+
+/* Icons of the theme font stay blank until it loads instead of showing empty boxes. */
+@font-face {
+	font-family: "newspaper";
+	font-weight: normal;
+	font-style: normal;
+	font-display: block;
+	src: url("/wp-content/themes/Newspaper_new/images/icons/newspaper.woff?24") format("woff");
+}
+
+@media (max-width: 767px) {
+	.tdc-footer-wrap {
+		contain-intrinsic-block-size: auto 1060px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.lazyloading:is(img[data-hs-skeleton], .td-thumb-css) {
+		animation: hs-skeleton-pulse 1.6s ease-in-out infinite;
+	}
+}

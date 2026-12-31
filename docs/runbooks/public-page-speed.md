@@ -14,6 +14,44 @@ viewport-based loading when enabled; the renderer does not bypass it. Native
 This avoids the browser fetching below-fold mobile banners far ahead of the
 viewport and selecting an original-width image before layout is resolved.
 
+## Loading states
+
+`hs-smooth-loading.php` owns what a reader sees while a page is still arriving.
+It prints its rules inline in the head and a small script inline at the end.
+
+- A lazy picture keeps its box and shows a translucent tone instead of a white
+  hole or a half-loaded strip. The server marks WP Rocket pictures with
+  `data-hs-skeleton`; the script marks covers that use native lazy loading.
+  Icons and pictures under 64×48 px have no skeleton.
+- Pictures of the first screen are never hidden or faded: a fade there delays
+  LCP. The fade runs only after the reader has scrolled, and not at all with
+  reduced motion.
+- WP Rocket starts a picture 1000 px before the screen, not 300 px.
+- The footer uses `content-visibility`; its height is reserved, so the page does
+  not grow when the reader gets there. Measure it again after changing the
+  footer: about 1060 px on phones, 560 px on wider screens.
+- A failed picture leaves the skeleton at once; `hs-lost-images.php` decides
+  what stands in its place.
+
+A page may be cached with either kind of lazy pictures, so check both. The
+skeleton comes off in two independent ways, the script and the WP Rocket class
+`lazyloaded`: a blocked script does not leave a grey page.
+
+Related rules live with their owners: the phone background of the first frame in
+`manacost-performance-optimizer.php`, the title font of the article header in
+[cover-hero](cover-hero.md), the outline of a loading comment in
+`hs-manacost-reader/comments.css`, the four-second wait of the plain partner
+links in `partner-placements.css`.
+
+```sh
+python3 -m unittest tests.test_smooth_loading -v
+node tests/smooth-loading/browser.mjs
+bash ops/integration/image-frame.sh
+```
+
+To switch it off, remove the MU plugin in an ordinary release: nothing is stored
+in the database.
+
 ## Selected background maintenance, 2026-10-12
 
 The existing background `2026/09/temnaya-versiya-v2.png` is a fully opaque
