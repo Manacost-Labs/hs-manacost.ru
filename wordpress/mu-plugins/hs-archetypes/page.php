@@ -275,7 +275,7 @@ final class HS_Archetypes_Page {
 		}
 		if ( '' !== $target ) {
 			$alias = self::route( $target );
-			$item  = 'detail' === ( $alias['type'] ?? '' ) ? HS_Archetypes_Data::item( $alias['format'], $alias['slug'] ) : null;
+			$item  = 'detail' === ( $alias['type'] ?? '' ) ? HS_Archetypes_Data::page_item( $alias['format'], $alias['slug'] ) : null;
 			if ( null === $item && 'detail' === ( $alias['type'] ?? '' ) ) {
 				return array( 'error' => '404' );
 			}
@@ -289,7 +289,7 @@ final class HS_Archetypes_Page {
 			// and the same noindex instead of committing the old address to a permanent redirect.
 			$route = $alias;
 		}
-		if ( 'detail' === $route['type'] && null === HS_Archetypes_Data::item( $route['format'], $route['slug'] ) ) {
+		if ( 'detail' === $route['type'] && null === HS_Archetypes_Data::page_item( $route['format'], $route['slug'] ) ) {
 			// Unknown archetype: a plain 404 without guessed redirects to old attachments.
 			return array( 'error' => '404' );
 		}

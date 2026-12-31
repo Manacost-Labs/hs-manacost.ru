@@ -23,7 +23,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 	 */
 	public static function detail( string $format, string $slug, array &$sections = array() ): string {
 		$sections = array();
-		$item     = HS_Archetypes_Data::item( $format, $slug );
+		$item     = HS_Archetypes_Data::page_item( $format, $slug );
 		$meta     = HS_Archetypes_Data::format_meta( $format );
 		$detail   = HS_Archetypes_Data::detail( $format, $slug );
 		if ( null === $item ) {
@@ -34,12 +34,10 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		$name          = (string) $item['name'];
 		$class         = (string) $item['class'];
 		// Format and class are in the subtitle line already.
-		$facts = array();
-		if ( '' !== $meta['patch'] ) {
-			$facts[] = self::patch( $meta['patch'] );
-		}
-		if ( $meta['fetched'] > 0 ) {
-			$facts[] = HS_Section_Masthead::updated( (int) $meta['fetched'] );
+		$facts   = $item['sample'] ?? array_filter( array( '' === $meta['patch'] ? '' : self::patch( $meta['patch'] ) ) );
+		$fetched = (int) ( $item['fetched'] ?? $meta['fetched'] );
+		if ( $fetched > 0 ) {
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
 		$head = self::masthead( $name, HS_Archetypes_Seo::trail( $format, $item ), self::archetype_art( $format, (string) $item['slug'], $class ), $class, self::detail_desc( $format, $item ), $facts );
 

@@ -112,6 +112,10 @@ html[data-hs-theme="dark"] #hs-meta .hm-tier--c { --hm-tier-ink: #74d6a1; }
 #hs-meta :is(th, td) { padding: 6px 12px; border: 0; border-bottom: 1px solid var(--hm-line); color: inherit; text-align: right; vertical-align: middle; }
 #hs-meta th:first-child { width: 34%; padding-left: 8px; text-align: left; }
 #hs-meta :is(table a, tbody th > div) { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; font-weight: 700; text-decoration: none; }
+/* The whole row leads to the archetype: the link of its first cell covers the numbers too. */
+#hs-meta .hm-rows { container-type: inline-size; }
+#hs-meta tbody th { position: relative; }
+#hs-meta tbody a::after { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 100%; width: 100cqw; }
 #hs-meta tbody a:hover { text-decoration: underline; text-decoration-color: var(--hm-gold); text-underline-offset: 4px; }
 #hs-meta tbody tr:hover { background: var(--hm-tint); }
 #hs-meta tbody th > * { overflow-wrap: anywhere; }
@@ -137,6 +141,8 @@ html[data-hs-theme="dark"] #hs-meta .hm-tier--c { --hm-tier-ink: #74d6a1; }
 
 #hs-meta :is(.hm-tier, table) a:focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
 #hs-meta .hm-table thead a:focus-visible { outline-color: #ffce68; }
+#hs-meta .hm-table tbody a:focus-visible { outline: 0; }
+#hs-meta .hm-table tbody a:focus-visible::after { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
 
 @media (max-width: 1018px) {
 	#hs-meta .hm-tier ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
