@@ -1479,12 +1479,15 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	}
 }
 
-/* Tablets: four class pictures or figures a row in the phone panel; the narrowest phones two class pictures, so every
-   name fits. */
+/* Tablets: four class pictures a row in the phone panel, the figures of a section in one full row; the narrowest phones
+   two class pictures, so every name fits. */
 @media (min-width: 600px) and (max-width: 1018px) {
-	.hs-hdr .hs-hdr__level .hs-hdr__heroes,
-	.hs-hdr .hs-hdr__level .hs-hdr__figures {
+	.hs-hdr .hs-hdr__level .hs-hdr__heroes {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__figures {
+		grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
 	}
 
 	.hs-hdr .hs-hdr__level .hs-hdr__figures li:last-child:nth-child(odd) {

@@ -37,8 +37,8 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   from card art and the reader banners with the masks in `ops/site-header/figures/`. Card art is square and a tile twice
   as wide, so a hero from a card gets the scene of another card, a location: a stretched, mirrored or blurred side is not
   wanted (the owner, 31 December 2026). Both pictures are fixed to the bottom right corner and drawn by the tile's height:
-  a narrow tile loses the left side, a tile wider than 490:268 grows in height. Two a row, four on tablets; an odd last
-  one takes the whole row of a phone («Гайды»: «Потасовки» are on the first level there). The hero takes no presses: its
+  a narrow tile loses the left side, a tile wider than 490:268 grows in height. Two a row, one full row on tablets; an odd
+  last one takes the whole row of a phone («Гайды»: «Потасовки» are on the first level there). The hero takes no presses: its
   transparent edge lies over the tile above. Lazy like the class pictures. A name breaks at spaces only: `item()` wraps
   words with a hyphen.
 - The Arena dropdown and phone level open with twelve class pictures (`layout: heroes` in `tree.php`): eleven classes

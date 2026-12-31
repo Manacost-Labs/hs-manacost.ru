@@ -289,7 +289,7 @@ await context.close();
 
 // Figures: two pictures a tile, fetched when their menu opens. The hero stands over the top edge of its tile, covers no
 // words above it and leaves neither the other sides nor the menu; the scene keeps the hero's scale; the name is inside.
-// Two a row, one row under the crests of a wide dropdown, four on a tablet; an odd last one takes the whole row of a phone.
+// Two a row, one full row under the crests of a wide dropdown and on a tablet; an odd last one takes the whole row of a phone.
 for (const [width, perRow] of [[1440, 2], [1019, 2], [768, 4], [599, 2], [390, 2], [320, 2]]) {
 	const desktop = width >= 1019;
 	const { context: figureContext, page: figures } = await open(`${base}/`, width, 900, !desktop);
@@ -340,7 +340,7 @@ for (const [width, perRow] of [[1440, 2], [1019, 2], [768, 4], [599, 2], [390, 2
 						// The hero below reaches over the row gap with transparent pixels: every edge of a tile still opens its own link.
 						pressed: [[0.5, 5], [0.9, 5], [0.7, tile.height - 5], [0.1, tile.height - 5]].every(([x, y]) => document.elementFromPoint(tile.left + tile.width * x, tile.top + y)?.closest('a') === item),
 						shape: wide ? i === items.length - 1 && i % 2 === 0 && Math.abs(tile.height - tiles[0].height) <= 2 : tile.width / tile.height <= 490 / 268 + 0.01 && Math.abs(tile.width - tiles[0].width) <= 1,
-						full: tiles.length % 2 === 0 || i < items.length - 1 || wide || tile.top === tiles[0].top,
+						full: i < items.length - 1 || Math.abs(tile.right - item.closest('ul').getBoundingClientRect().right) <= 1,
 						named: name.left >= tile.left && name.right <= tile.right && name.top > tile.top && name.bottom <= tile.bottom,
 					};
 				}),

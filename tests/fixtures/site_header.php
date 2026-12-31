@@ -289,7 +289,7 @@ $meta_card         = $render( '/' );
 check( str_contains( $meta_card, 'Свежий мета-отчёт' ) && 1 === substr_count( $meta_card, 'class="hs-hdr__card" href="https://hs-manacost.ru/p601/"' ), '«Мета» shows the newest report' );
 $GLOBALS['latest'] = array();
 $fallback          = $render( '/' );
-check( str_contains( $fallback, 'hs-hdr__figures--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );
+check( 1 === substr_count( $fallback, '<ul class="hs-hdr__figures hs-hdr__figures--one"' ) && 1 === preg_match( '~hs-hdr__figures--one"[^>]*><li><a class="hs-hdr__figure" href="https://hs-manacost\.ru/battleground/heroes/"~', $fallback ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );
 foreach ( $xp->query( '//img' ) as $img ) {
 	if ( ! str_contains( $img->getAttribute( 'class' ) . $img->parentNode->getAttribute( 'class' ), 'logo' ) ) {
 		check( 'lazy' === $img->getAttribute( 'loading' ) && $img->getAttribute( 'width' ) && $img->getAttribute( 'height' ), 'Dropdown pictures are lazy and sized' );
@@ -366,6 +366,7 @@ foreach ( $menu_figures as $id => $names ) {
 	}
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[@href="https://hs-manacost.ru/avtory/"]' )->length, 'The authors page is in «Гайды»' );
+check( 2 === $xp->query( '//*[@id="hs-hdr-dd-bg"]//a[@class="hs-hdr__figure"]//span[@class="hs-hdr__word"][.="Тир-лист"]' )->length, 'A word with a hyphen in the name of a figure stays on one line' );
 
 // Compare the actual masks across all columns of each dropdown and its phone level.
 // Figures and class crests use their own artwork. Ignore trailing navigation arrows.
