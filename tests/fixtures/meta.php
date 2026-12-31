@@ -7,8 +7,13 @@ define('HOUR_IN_SECONDS', 3600);
 $options = $hooks = $purges = [];
 // The meta slice endpoint: answers by format, or by format and mode, or null for an outage.
 final class Manacost_Koloda_API {
-    public static array $asked = [], $answers = [];
+    public static array $asked = [], $answers = [], $catalogues = [], $pages = [];
     public static function get(string $path, array $query, int $keep) {
+        if ($path === '/v1/hsguru/archetypes') {
+            check($query['period'] === 'past_30_days' && $query['has_decks'] === 'true' && !isset($query['q']), 'One monthly catalogue for all the rare archetypes');
+            self::$pages[] = [$query['format'], $query['offset']];
+            return self::$catalogues[$query['format']][$query['offset']] ?? new WP_Error();
+        }
         check($path === '/v1/hsguru/meta/slice', 'Only the slice endpoint is read');
         self::$asked[] = $query;
         $answer = self::$answers[$query['format'] . ' ' . $query['mode']] ?? self::$answers[$query['format']] ?? null;
@@ -17,6 +22,7 @@ final class Manacost_Koloda_API {
     }
 }
 class WP_Error {}
+function is_wp_error($error) { return $error instanceof WP_Error; }
 /** Dimensions of the provider: value => has data beside the other filters. */
 function dimensions(array $values) {
     return array_map(static fn($list) => array_map(static fn($value, $ready) => ['value' => $value, 'available' => $ready], array_keys($list), $list), $values);
@@ -74,6 +80,7 @@ function meta_sitemap() {
 }
 $plugins = __DIR__ . '/../../wordpress/mu-plugins/';
 require $plugins . 'hs-archetypes.php';
+require_once $plugins . 'hs-card-tile/deck.php';
 require $plugins . 'hs-soft-nav.php';
 require $plugins . 'hs-card-library/render.php';
 check(is_file($plugins . 'hs-meta.php'), 'meta module present');
@@ -396,6 +403,51 @@ check(str_contains(HS_Archetypes_Render::detail('standard', 'ramp-druid', $secti
 $options['hs_meta_disabled'] = true;
 check(archetype_request('/archetypes/xl-deckless-warlock/') === ['error' => '404'] && archetype_request('/archetypes/ramp-druid/')['hs_archetypes'] === 'detail', 'The switch of the meta removes its pages only');
 unset($options['hs_meta_disabled']);
+// A rare page can have real builds even if its archetype is absent from the patch catalogue.
+$aggro = deck('Aggro DK', 62.5, 0, 152);
+$api::$answers['standard'] = $answer($now, [...$decks, $aggro]);
+$code = base64_encode(pack('C*', 0, 1, 2, 1, 241, 225, 4, 0, 15, ...[...range(1, 15), 0]));
+$build = ['archetype' => 'Aggro DK', 'deck_code' => $code, 'class' => 'DK', 'games' => 28, 'win_rate' => 54.0];
+$monthly = static fn(array $rows, int $count, string $period = 'past_30_days'): array => ['data' => [
+    'criteria' => ['period' => $period], 'meta' => ['fetched_at' => $at($now), 'count' => $count], 'data' => $rows
+]];
+$monthlyRows = array_map(static fn($n) => ['archetype' => "Sample $n Mage", 'games' => 999, 'decks' => [$build]], range(1, 1500));
+$monthlyRows[0]['archetype'] = 'XL Deckless Warlock';
+$monthlyRows[1499] = ['archetype' => 'Aggro DK', 'games' => 999, 'decks' => [
+    ['class' => 'mage'] + $build, ['deck_code' => 'bad'] + $build, $build, $build
+]];
+$offsets = [0, 20, ...range(40, 1440, 100)];
+foreach ($offsets as $offset) {
+    $api::$catalogues['standard'][$offset] = $monthly(array_slice($monthlyRows, $offset, $offset < 40 ? 20 : 100), 1500);
+}
+$purges = $api::$pages = [];
+HS_Meta_Source::refresh();
+$before = [$api::$asked, $api::$pages];
+$item = HS_Archetypes_Data::page_item('standard', 'aggro-dk');
+check(array_column($item['decks'] ?? [], 'code') === [$code] && $item['games'] === 152 && $item['wr'] === 62.5, 'Join the exact valid monthly builds only and keep the original statistics');
+check($api::$pages === [...array_map(static fn($offset) => ['standard', (string) $offset], $offsets), ['wild', '0']], 'One paginated scan per format, independent of the number of rare pages');
+check(empty(HS_Archetypes_Data::page_item('standard', 'xl-deckless-warlock')['decks']), 'No other archetype inherits the build');
+$detail = HS_Archetypes_Render::detail('standard', 'aggro-dk', $sections);
+check($sections['decks'] === 1 && str_contains($detail, $code) && str_contains($detail, '30 дней') && !HS_Archetypes_Data::indexable($item), 'Render a copyable rare deck without promoting the page into the catalogue');
+check($before === [$api::$asked, $api::$pages] && $purges === [[home_url('/archetypes/aggro-dk/')]], 'No API on a page view and invalidate only changed deck pages');
+$purges = [];
+$last = $api::$catalogues['standard'][1440];
+$api::$catalogues['standard'][1440] = $monthly([], 1500);
+HS_Meta_Source::refresh();
+check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'An early empty page cannot retire builds');
+$api::$catalogues['standard'][1440] = $last;
+$api::$catalogues['standard'][0]['data']['meta']['count'] = 1501;
+HS_Meta_Source::refresh();
+check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'Refuse an oversized partial catalogue');
+$api::$catalogues['standard'][0]['data']['meta']['count'] = 1500;
+$api::$catalogues['standard'][20] = $monthly([], 0, 'past_day');
+HS_Meta_Source::refresh();
+check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'Keep prior builds when one page is for another period');
+$api::$catalogues['standard'] = [0 => $monthly([], 0)];
+HS_Meta_Source::refresh();
+check(empty(HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks']) && $purges === [[home_url('/archetypes/aggro-dk/')]], 'A successful empty catalogue clears retired builds');
+$api::$catalogues = [];
+$api::$answers['standard'] = $answer($now, $decks);
 // Both modes of the widest sample are read: the fresh one adds the decks of the last hours.
 $api::$asked = [];
 HS_Meta_Source::refresh();
