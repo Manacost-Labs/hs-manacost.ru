@@ -33,6 +33,7 @@ final class HS_Archetypes_Sync {
 	private const KEEP         = 300;
 	private const PAGE         = 100;
 	private const MAX_PAGES    = 6;
+	private const MONTHLY_MAX  = 1500;
 	private const DETAIL_TTL   = 20 * HOUR_IN_SECONDS;
 	private const DETAIL_BATCH = 40;
 	private const CARD_BATCH   = 150;
@@ -345,22 +346,38 @@ final class HS_Archetypes_Sync {
 	}
 
 	/**
+	 * A partial monthly scan must not retire builds from the previous complete one.
+	 *
+	 * @param array<string,mixed> $body   Provider page after shape validation.
+	 * @param int                 $total  Row count from the first page.
+	 * @param int                 $offset Requested offset.
+	 * @param int                 $limit  Requested page size.
+	 */
+	private static function complete_monthly_page( array $body, int $total, int $offset, int $limit ): bool {
+		return $total <= self::MONTHLY_MAX
+			&& HS_Archetypes_Data::count( $body['meta']['count'] ?? null ) === $total
+			&& count( $body['data'] ) === min( $limit, $total - $offset );
+	}
+
+	/**
 	 * Read a consistent catalogue. Large build lists need smaller first pages under the 2 MiB limit.
 	 *
 	 * @param string $format Public format.
 	 * @param string $period Empty for the current catalogue.
 	 * @return array<string, mixed>|null
 	 */
-	private static function catalogue( string $format, string $period ): ?array {
+	public static function catalogue( string $format, string $period ): ?array {
 		$items    = array();
 		$rejected = array();
 		$offset   = 0;
+		$monthly  = 'past_30_days' === $period;
+		$maximum  = $monthly ? self::MONTHLY_MAX : 40 + self::MAX_PAGES * self::PAGE;
 		$extra    = '' === $period ? array() : array(
 			'period'    => $period,
 			'has_decks' => 'true',
 		);
 		do {
-			$limit  = $offset < 40 ? 20 : self::PAGE;
+			$limit  = $offset < 40 ? 20 : min( self::PAGE, $maximum - $offset );
 			$query  = array(
 				'format' => HS_Archetypes_Data::FORMATS[ $format ][0],
 				'limit'  => (string) $limit,
@@ -379,6 +396,10 @@ final class HS_Archetypes_Sync {
 			if ( null === $page || $key !== $expected || ( isset( $stamp ) && $stamp !== $page['fetched'] ) ) {
 				return null;
 			}
+			$total ??= $page['total'];
+			if ( $monthly && ! self::complete_monthly_page( $body, $total, $offset, $limit ) ) {
+				return null;
+			}
 			$stamp     = $page['fetched'];
 			$rejected += array_diff_key( $page['rejected'], $items );
 			$items    += $page['items'];
@@ -386,7 +407,7 @@ final class HS_Archetypes_Sync {
 			if ( $offset >= $page['total'] || ! $page['items'] ) {
 				break;
 			}
-		} while ( $offset < self::MAX_PAGES * self::PAGE );
+		} while ( $offset < $maximum );
 		return array(
 			'items'    => $items,
 			'rejected' => $rejected,

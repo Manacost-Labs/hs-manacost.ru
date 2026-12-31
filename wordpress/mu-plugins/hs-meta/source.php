@@ -262,20 +262,62 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	 * none. Without either answer the previous list stays, so an outage takes no page away.
 	 */
 	private static function refresh_rare(): void {
-		$rare = array();
+		$rare  = array();
+		$paths = array();
 		foreach ( array_keys( self::FORMATS ) as $format ) {
 			$usual           = self::fetch( $format, self::WIDEST + HS_Meta_Data::DEFAULTS );
 			$latest          = self::fetch( $format, self::WIDEST + array( 'data' => 'fresh' ) + HS_Meta_Data::DEFAULTS );
 			$rare[ $format ] = self::rare( $format );
 			if ( 'ok' === $usual['state'] && 'error' !== $latest['state'] && $usual['fetched'] >= $rare[ $format ]['fetched'] ) {
+				$rows            = array_diff_key( $usual['rows'] + $latest['rows'], HS_Archetypes_Data::items( $format ) );
 				$rare[ $format ] = array(
 					'fetched' => $usual['fetched'],
-					'rows'    => array_diff_key( $usual['rows'] + $latest['rows'], HS_Archetypes_Data::items( $format ) ),
+					'rows'    => self::with_builds( $format, $rows, $rare[ $format ]['rows'], $paths ),
 				);
 			}
 		}
-		update_option( self::RARE_OPTION, $rare, false );
-		self::$rare = null;
+		if ( update_option( self::RARE_OPTION, $rare, false ) ) {
+			self::$rare = null;
+			HS_Archetypes_Page::purge( $paths );
+		}
+	}
+
+	/**
+	 * Join the monthly catalogue once per format. Keep codes and numbers, not the decoded card
+	 * lists of hundreds of archetypes in the shared option. A failed scan retains the last builds.
+	 *
+	 * @param string                            $format Public format.
+	 * @param array<string,array<string,mixed>> $rows   Rare archetypes of the new sample.
+	 * @param array<string,array<string,mixed>> $old    Previous sample.
+	 * @param string[]                          $paths  Detail pages whose builds changed.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function with_builds( string $format, array $rows, array $old, array &$paths ): array {
+		$period  = self::PERIODS[ self::WIDEST['period'] ][0];
+		$catalog = $rows ? HS_Archetypes_Sync::catalogue( $format, $period ) : null;
+		foreach ( $rows as $slug => $row ) {
+			$before = $old[ $slug ]['builds'] ?? array();
+			$item   = $catalog['items'][ $slug ] ?? array();
+			$builds = array();
+			if ( null === $catalog && ( $old[ $slug ]['en'] ?? null ) === $row['en'] ) {
+				$builds = $before;
+			} elseif ( ( $item['en'] ?? null ) === $row['en'] && $item['decks_period'] === $period ) {
+				foreach ( $item['decks'] as $deck ) {
+					$builds[] = array(
+						'deck_code' => $deck['code'],
+						'games'     => $deck['games'],
+						'win_rate'  => $deck['wr'],
+					);
+				}
+			}
+			if ( $builds ) {
+				$rows[ $slug ]['builds'] = $builds;
+			}
+			if ( $before !== $builds ) {
+				$paths[] = HS_Archetypes_Page::detail_path( $format, $slug );
+			}
+		}
+		return $rows;
 	}
 
 	/**
