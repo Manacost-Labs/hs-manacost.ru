@@ -326,6 +326,7 @@ test('delayed controller never relocates either creative after first paint', asy
 
 test('blocked controller leaves visible partner links usable with JavaScript enabled', async ({ page, context }) => {
   await isolate(context);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('**/partner-placements.js*', route => route.abort('blockedbyclient'));
   await page.goto('/', { waitUntil: 'commit' });
@@ -344,10 +345,15 @@ test('blocked controller leaves visible partner links usable with JavaScript ena
     expect(box!.y).toBeGreaterThanOrEqual(headerBox!.y);
     expect(box!.y + box!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
   }
+  // The wait is an animation, so with reduced motion there is none and the links are there at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(fallback).toHaveCSS('animation-name', 'none');
+  await expect(fallback).toHaveCSS('opacity', '1');
 });
 
 test('late controller preserves keyboard focus on the selected partner', async ({ page, context }) => {
   await isolate(context);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   let release: () => void = () => {};
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/partner-placements.js*', async route => { await gate; await route.continue(); });

@@ -172,8 +172,9 @@ body.home .site-partnership__item {
 }
 
 /* Until the script arrives the plain links would flash over the banner. They give it four seconds
-   to take over and then show up; a reader who comes to them with the keyboard sees them at once. */
-@media (scripting: enabled) {
+   to take over and then show up; a reader who comes to them with the keyboard sees them at once.
+   The wait is a CSS animation, and with reduced motion the site runs none: the links show at once. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
 	.site-partnership__links {
 		animation: partner-links-wait 0s 4s backwards;
 	}

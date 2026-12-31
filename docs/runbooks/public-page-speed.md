@@ -32,7 +32,9 @@ It prints its rules inline in the head and a small script inline at the end.
 - After the first scroll pictures start 1000 px before the screen, not the 300 px
   of WP Rocket. Do not raise the WP Rocket threshold itself: it adds a dozen
   covers to the first screen of the home page and delayed its LCP by about
-  170 ms in a desktop lab run.
+  170 ms in a desktop lab run. The script runs a second loader of the same
+  library and takes each picture away from the first one, which would load it
+  again on the way back.
 - The footer uses `content-visibility`; its height is reserved, so the page does
   not grow when the reader gets there. Measure it again after changing the
   footer: about 1060 px on phones, 560 px on wider screens.
@@ -47,7 +49,7 @@ Related rules live with their owners: the phone background of the first frame in
 `manacost-performance-optimizer.php`, the title font of the article header in
 [cover-hero](cover-hero.md), the outline of a loading comment in
 `hs-manacost-reader/comments.css`, the four-second wait of the plain partner
-links in `partner-placements.css`.
+links in `partner-placements.css` (none with reduced motion).
 
 ```sh
 python3 -m unittest tests.test_smooth_loading -v
