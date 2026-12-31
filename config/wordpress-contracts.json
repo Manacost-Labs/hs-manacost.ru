@@ -6209,21 +6209,21 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-meta/source.php",
-        "line": 277
+        "line": 279
       },
       {
         "name": "hs_meta_slices",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-meta/source.php",
-        "line": 320
+        "line": 362
       },
       {
         "name": "hs_meta_slices",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-meta/source.php",
-        "line": 332
+        "line": 374
       },
       {
         "name": "hs_morph_backfill_state",

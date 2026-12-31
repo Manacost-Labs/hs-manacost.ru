@@ -34,7 +34,7 @@ final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 	}
 
 	/**
-	 * Page of an archetype outside the catalogue. It has no decks or details, only the numbers of the widest sample.
+	 * Page outside the patch catalogue, with the widest sample and any matching monthly builds.
 	 *
 	 * @param mixed  $item   Archetype another section has found.
 	 * @param string $format Public format value.
@@ -47,7 +47,20 @@ final class HS_Meta_Archetypes extends HS_Archetypes_Values {
 		}
 		$rare = HS_Meta_Source::rare( $format );
 		$row  = $rare['rows'][ $slug ] ?? null;
-		return null === $row ? null : self::find( $format, (string) $row['en'] ) + $row + array(
+		if ( null === $row ) {
+			return null;
+		}
+		$page  = self::find( $format, (string) $row['en'] );
+		$decks = array();
+		foreach ( (array) ( $row['builds'] ?? array() ) as $build ) {
+			$deck = self::deck( $build, $format, $page['class'] );
+			if ( null !== $deck ) {
+				$decks[] = $deck;
+			}
+		}
+		unset( $row['builds'] );
+		return $page + $row + array(
+			'decks'   => $decks,
 			'sample'  => array( HS_Meta_Source::RANKS[ HS_Meta_Source::WIDEST['rank'] ][1], HS_Meta_Source::PERIODS[ HS_Meta_Source::WIDEST['period'] ][1] ),
 			'fetched' => $rare['fetched'],
 		);

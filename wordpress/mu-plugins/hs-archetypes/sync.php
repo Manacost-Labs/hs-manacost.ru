@@ -351,7 +351,7 @@ final class HS_Archetypes_Sync {
 	 * @param string $period Empty for the current catalogue.
 	 * @return array<string, mixed>|null
 	 */
-	private static function catalogue( string $format, string $period ): ?array {
+	public static function catalogue( string $format, string $period ): ?array {
 		$items    = array();
 		$rejected = array();
 		$offset   = 0;
