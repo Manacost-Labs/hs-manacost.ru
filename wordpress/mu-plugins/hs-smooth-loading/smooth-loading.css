@@ -1,15 +1,22 @@
 /*
  * Loading states shared by the whole site; printed inline in the head.
  * The tone is translucent, so one value works on white, on paper, on navy and in the dark theme
- * (which repaints opaque light backgrounds). Motion is opacity only.
+ * (which repaints opaque light backgrounds).
  */
 :root {
 	--hs-skeleton: rgb(118 134 150 / 0.2);
 	--hs-skeleton-art: #0b2c40;
 }
 
+/* For blocks: comments and lists. */
 @keyframes hs-skeleton-pulse {
 	50% { opacity: 0.55; }
+}
+
+/* For pictures, the same look without opacity: when a file fails, Chromium rebuilds the picture and
+   counts one with an opacity animation as a layout shift, although nothing moves. */
+@keyframes hs-skeleton-tone {
+	50% { background-color: color-mix(in srgb, var(--hs-skeleton) 55%, transparent); }
 }
 
 /* For a block a script puts on the page: it appears in its place instead of popping up. */
@@ -61,6 +68,6 @@ img[data-hs-skeleton]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .er
 
 @media (prefers-reduced-motion: no-preference) {
 	.lazyloading:is(img[data-hs-skeleton], .td-thumb-css) {
-		animation: hs-skeleton-pulse 1.6s ease-in-out infinite;
+		animation: hs-skeleton-tone 1.6s ease-in-out 0.4s infinite; /* Quick files finish before it starts. */
 	}
 }

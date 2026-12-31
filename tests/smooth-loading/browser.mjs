@@ -98,7 +98,7 @@ try {
       await tab.evaluate(() => { document.getElementById('rocket').scrollIntoView(); start('rocket'); start('rocket-lost'); });
       const waiting = await look(tab, 'rocket');
       assert.deepEqual([waiting.tone, waiting.position, waiting.pulse, waiting.box],
-        [TONE, '780px 0px', reducedMotion === 'reduce' ? 'none' : 'hs-skeleton-pulse', [300, 200]],
+        [TONE, '780px 0px', reducedMotion === 'reduce' ? 'none' : 'hs-skeleton-tone', [300, 200]],
         `a picture on its way is a calm box, ${where}`);
 
       release('rocket', 'rocket-lost', 'native', 'native-lost', 'dim', 'icon', 'foreign');
@@ -117,6 +117,20 @@ try {
       if (engine === 'chromium') assert.equal(await tab.evaluate(() => shifts), 0, `nothing moves, ${where}`);
       assert.deepEqual(errors, [], where);
       await tab.close();
+    }
+
+    // A file that fails in the middle of the pulse. Chromium counted a shift here while the pulse was an opacity animation.
+    if (engine === 'chromium') {
+      gates = new Map();
+      release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign');
+      const pulse = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+      await pulse.goto(`${origin}/`, { waitUntil: 'load' });
+      await pulse.evaluate(() => { document.getElementById('rocket').scrollIntoView(); start('rocket-lost'); });
+      await pulse.waitForTimeout(700);
+      release('rocket-lost');
+      await pulse.waitForTimeout(400);
+      assert.deepEqual(await pulse.evaluate(() => [document.getElementById('rocket-lost').className, shifts]), ['error', 0], 'a late failure moves nothing');
+      await pulse.close();
     }
 
     // The script is late or blocked: what the server made eager is on the screen all the same, and a late script tidies up.
