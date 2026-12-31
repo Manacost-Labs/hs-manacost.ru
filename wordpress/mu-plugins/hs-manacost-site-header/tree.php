@@ -10,15 +10,16 @@
  * panel), groups shown in its dropdown, an optional `card` (the newest
  * article of the given category slugs; `tool` is shown when nothing is fresh), `more` (the link under the dropdown)
  * and `also` (pages that belong to the section without a link in it). A section without groups is a plain link.
- * A group: title, layout and items. Layouts `list`, `tiles` (pictures) and `classes` (crests in columns) stand side by
- * side; `heroes` (class pictures of hs-manacost-site-header/classes/, built by ops/site-header/build-class-art.py),
- * `crests` (one row of class crests), `banners` (pictures in one row) and `line` (links in a row) take the dropdown's
- * whole width above them. The phone panel shows `crests` as `classes`, `banners` as `tiles` and `line` as `list`.
+ * A group: title, layout and items. Layouts `list`, `tiles` (pictures), `figures` (pictures of
+ * hs-manacost-site-header/figures/ with a hero standing over the edge, built by ops/site-header/build-tile-figures.py)
+ * and `classes` (crests in columns) stand side by side; `heroes` (class pictures of
+ * hs-manacost-site-header/classes/, built by ops/site-header/build-class-art.py), `crests` (one row of class crests),
+ * `banners` (pictures in one row) and `line` (links in a row) take the dropdown's whole width above them. The phone panel shows `crests` as `classes`, `banners` as `tiles` and `line` as `list`.
  * `only` on a group or an item (`phone` or `desktop`) keeps it out of the other menu.
  * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
- * art (tile or banner picture of hs-manacost-nav-menu/tiles/, or a class picture in a `heroes` group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
- * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
- * shows a «НОВОЕ» plate for 7 days, until the reader opens its page; a new version shows again.
+ * art (tile or banner picture of hs-manacost-nav-menu/tiles/; a picture of its own folder in a `heroes` or `figures`
+ * group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url` when none) and new: a new feature gets
+ * array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then shows a «НОВОЕ» plate for 7 days, until the reader opens its page; a new version shows again.
  *
  * @package HSManacost
  */
@@ -160,7 +161,7 @@ return array(
 			'groups' => array(
 				array(
 					'title'  => 'Главное',
-					'layout' => 'tiles',
+					'layout' => 'figures',
 					'items'  => array(
 						...( ! $hs_header_meta ? array() : array(
 							array(

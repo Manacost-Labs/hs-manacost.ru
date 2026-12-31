@@ -5495,7 +5495,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 230
+        "line": 231
       },
       {
         "name": "hs_cosmetics_names",
@@ -5866,7 +5866,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 135
+        "line": 136
       },
       {
         "name": "hs_fun_decks_snapshot",
@@ -6069,7 +6069,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 209
+        "line": 210
       },
       {
         "name": "hs_leaderboards_players",
@@ -6475,7 +6475,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 142
+        "line": 143
       },
       {
         "name": "hs_streamers_disabled",
@@ -8407,7 +8407,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 497
+        "line": 506
       },
       {
         "name": "td_011",

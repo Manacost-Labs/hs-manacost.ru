@@ -527,7 +527,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		padding-inline-end: 0;
 	}
 
-	.hs-hdr .hs-hdr__group--tiles {
+	.hs-hdr .hs-hdr__group--tiles,
+	.hs-hdr .hs-hdr__group--figures {
 		flex-grow: 2;
 	}
 
@@ -830,7 +831,8 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	transform: scale(1.04);
 }
 
-.hs-hdr .hs-hdr__tile .hs-hdr__new {
+.hs-hdr .hs-hdr__tile .hs-hdr__new,
+.hs-hdr .hs-hdr__figure .hs-hdr__new {
 	position: absolute;
 	inset-block-start: 8px;
 	inset-inline-start: 8px;
@@ -862,6 +864,133 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 .hs-hdr .hs-hdr__tile:focus-visible::after,
 .hs-hdr .hs-hdr__tile[aria-current]::after {
 	opacity: 1;
+}
+
+/* Figures («Мета»): a scene and its hero, who stands over the top edge of the tile. Both pictures are drawn for one size
+   and fixed to the bottom right corner: a narrow tile only loses the empty left side of the scene, a wide one grows in
+   height, or the scene would outgrow its hero. */
+.hs-hdr .hs-hdr__figures {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px 12px;
+}
+
+.hs-hdr .hs-hdr__figure {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	inline-size: 100%;
+	min-block-size: 134px;
+	aspect-ratio: 245 / 134;
+	padding: 13px 14px;
+	border-radius: 4px;
+	background: var(--hh-deep);
+	color: #fff;
+	font-size: 19px;
+	font-weight: 700;
+	line-height: 1.15;
+	isolation: isolate;
+}
+
+.hs-hdr .hs-hdr__figure-scene,
+.hs-hdr .hs-hdr__figure-art,
+.hs-hdr .hs-hdr__figure::before,
+.hs-hdr .hs-hdr__figure::after {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+
+.hs-hdr .hs-hdr__figure-scene {
+	z-index: -3;
+	clip-path: inset(0 round 4px);
+}
+
+.hs-hdr .hs-hdr__figure-scene img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+	object-position: 100% 100%;
+}
+
+/* The gold frame lies between the scene and the hero: the head stands in front of it. */
+.hs-hdr .hs-hdr__figure::after {
+	content: "";
+	z-index: -2;
+	box-shadow: inset 0 0 0 2px var(--hh-gold);
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+
+/* Open at the top only. Cut like the scene (clip-path, a pixel to spare below), or a bright line of it shows under the
+   hero. The picture leans in from the right corner: past that side it would let the phone panel scroll sideways. It
+   takes no presses: its transparent top lies over the tile above. */
+.hs-hdr .hs-hdr__figure-art {
+	z-index: -1;
+	pointer-events: none;
+	clip-path: inset(-60px 0 0 round 0 0 4px 4px);
+}
+
+.hs-hdr .hs-hdr__figure-art img {
+	position: absolute;
+	inset-block-end: -1px;
+	inset-inline-end: 0;
+	inline-size: auto;
+	max-inline-size: none;
+	block-size: calc(100% * 328 / 268);
+	transform-origin: 100% 100%;
+	transition: transform 0.2s var(--hh-ease);
+}
+
+/* Dark ground for the name, over the hero where they meet: as long as the longest word, whatever the tile's width. */
+.hs-hdr .hs-hdr__figure::before {
+	content: "";
+	background: radial-gradient(13em 8em at 0 100%, rgba(0, 0, 0, 0.78) 0, rgba(0, 0, 0, 0.54) 48%, rgba(0, 0, 0, 0) 90%);
+}
+
+/* One word a line: the name keeps to its corner and leaves the hero's face free. */
+.hs-hdr .hs-hdr__figure .hs-hdr__text {
+	position: relative;
+	inline-size: min-content;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 0, 0, 0.55);
+}
+
+.hs-hdr .hs-hdr__figure:focus-visible::after,
+.hs-hdr .hs-hdr__figure[aria-current]::after {
+	opacity: 1;
+}
+
+/* The framed sides stay free of the hero and of the dark ground. */
+.hs-hdr .hs-hdr__figure:focus-visible::before,
+.hs-hdr .hs-hdr__figure[aria-current]::before {
+	inset: 2px;
+}
+
+.hs-hdr .hs-hdr__figure:focus-visible .hs-hdr__figure-art,
+.hs-hdr .hs-hdr__figure[aria-current] .hs-hdr__figure-art {
+	clip-path: inset(-60px 2px 2px round 0 0 2px 2px);
+}
+
+.hs-hdr .hs-hdr__figure:focus-visible .hs-hdr__figure-art img {
+	transform: scale(1.05);
+}
+
+@media (hover: hover) {
+	.hs-hdr .hs-hdr__figure:hover::after {
+		opacity: 1;
+	}
+
+	.hs-hdr .hs-hdr__figure:hover::before {
+		inset: 2px;
+	}
+
+	.hs-hdr .hs-hdr__figure:hover .hs-hdr__figure-art {
+		clip-path: inset(-60px 2px 2px round 0 0 2px 2px);
+	}
+
+	.hs-hdr .hs-hdr__figure:hover .hs-hdr__figure-art img {
+		transform: scale(1.05);
+	}
 }
 
 /* Class pictures (Arena): the hero portrait with the class name on a dark fade; a gold frame on hover, focus and on
@@ -1315,7 +1444,14 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		font-weight: 700;
 	}
 
-	.hs-hdr .hs-hdr__level .hs-hdr__group--tiles .hs-hdr__gtitle {
+	/* Room above the first row for the heads over its edge. */
+	.hs-hdr .hs-hdr__level .hs-hdr__group--figures {
+		border-block-start: 0;
+		padding-block-start: 18px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__group--tiles .hs-hdr__gtitle,
+	.hs-hdr .hs-hdr__level .hs-hdr__group--figures .hs-hdr__gtitle {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;
@@ -1334,6 +1470,16 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 
 	.hs-hdr .hs-hdr__level .hs-hdr__tile {
 		block-size: 78px;
+		font-size: 15px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__figures {
+		gap: 14px 10px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__figure {
+		min-block-size: 104px;
+		padding: 10px;
 		font-size: 15px;
 	}
 
@@ -1408,9 +1554,11 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	}
 }
 
-/* Tablets: four class pictures a row in the phone panel; the narrowest phones two, so every name fits. */
+/* Tablets: four class pictures or figures a row in the phone panel; the narrowest phones two class pictures, so every
+   name fits. */
 @media (min-width: 600px) and (max-width: 1018px) {
-	.hs-hdr .hs-hdr__level .hs-hdr__heroes {
+	.hs-hdr .hs-hdr__level .hs-hdr__heroes,
+	.hs-hdr .hs-hdr__level .hs-hdr__figures {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 }
