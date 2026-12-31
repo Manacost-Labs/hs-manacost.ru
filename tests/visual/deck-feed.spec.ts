@@ -400,20 +400,27 @@ test('one popular card does not occupy all retry slots', async ({ page }) => {
 });
 
 for (const view of ['deckview', 'cards']) {
-  test(`feed keeps every deck and aligns the copy buttons in ${view}`, async ({ page }) => {
+  test(`feed keeps every deck and aligns the parts of a row in ${view}`, async ({ page }) => {
     const cards = Array.from({ length: 16 }, (_, index) => {
       const height = index % 2 ? 740 : 480;
-      const image = `<div class="deck-image deck-feed-preview"><img alt="Колода" width="460" height="${height}"
+      const place = index % 7 ? [1, 18, 473, 2710, 10482][index % 5] : 0;
+      const image = `<div class="deck-image deck-feed-preview${index % 4 ? '' : ' is-titled is-parchment'}"><img alt="Колода" width="460" height="${height}"
         src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='${height}'/%3E"></div>`;
-      return `<div class="deck-card">
-        <div class="deck-header"><h3 class="deck-title">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</h3>
-          <div class="deck-meta-secondary"><span class="deck-date"><time>Вчера</time></span>
-            <span class="deck-streamer"><a class="deck-streamer-twitch" href="#streamer"><svg width="20" height="20"></svg>Стример</a></span></div>
+      return `<div class="deck-card deck-card--legend">
+        <div class="deck-header">
+          ${place ? `<span class="legend-place legend-place--d${String(place).length}"><b>${place}</b></span>` : '<span class="legend-place legend-place--none"></span>'}
+          <div class="legend-about"><p class="legend-caption">${place ? 'место в Легенде, ' : ''}Стандарт</p>
+            <h3 class="deck-title"><a href="#deck">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</a></h3>
+            <p class="legend-who"><span class="legend-person"><a class="legend-channel" href="#channel"><svg width="20" height="20"></svg></a><a class="legend-player" href="#player">Стример</a></span><time>вчера, 21:06</time></p></div>
         </div>
-        ${image}${index % 3 ? pictures(12 + index % 4) : ''}
-        <div class="deck-actions"><button class="copy-code-btn">Копировать код</button></div>
-        ${index % 2 ? '<div class="deck-stats deck-stats-modern">Винрейт 58,3%</div>' : ''}
-        ${index % 3 ? '<a href="#archetype" class="deck-archetype-link">Об архетипе</a>' : ''}
+        ${image}
+        <div class="legend-foot">
+          ${index % 2 ? '<dl class="legend-stats"><div><dt>Винрейт</dt><dd class="winrate-good">58,3%</dd></div><div><dt>Игры</dt><dd>1 204</dd></div><div><dt>Пыль</dt><dd>12 480</dd></div></dl>' : ''}
+          <div class="deck-actions"><button class="copy-code-btn">Копировать код</button></div>
+          ${index % 3 ? '<div class="legend-links"><a href="#archetype">Подробнее об архетипе</a></div>' : ''}
+        </div>
+        ${index % 3 ? pictures(12 + index % 4) : ''}
+        <div class="deck-list-row">Список</div>
       </div>`;
     });
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -425,23 +432,27 @@ for (const view of ['deckview', 'cards']) {
     const grid = page.locator('.hs-decks-grid');
     for (const width of [1440, 1081, 1024, 768, 540, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      const layout = await grid.evaluate(el => {
+      const layout = await grid.evaluate((el, tiles) => {
         const rows = new Map<number, number[][]>();
         for (const card of el.children) {
           const box = card.getBoundingClientRect();
           const button = card.querySelector('button')!.getBoundingClientRect();
-          const date = card.querySelector('.deck-date')!.getBoundingClientRect();
-          const name = card.querySelector('.deck-streamer')!.getBoundingClientRect();
-          if (Math.abs(date.top + date.bottom - name.top - name.bottom) > 2) throw new Error('Date misaligned');
+          const head = card.querySelector('.deck-header')!.getBoundingClientRect();
+          const foot = card.querySelector('.legend-foot')!.getBoundingClientRect();
+          const place = card.querySelector('.legend-place b');
+          if (place && place.getBoundingClientRect().width > place.parentElement!.offsetWidth) throw new Error('Digits wider than the medal');
           const row = rows.get(box.top) || [];
-          row.push([Math.round(box.bottom), Math.round(button.top)]);
+          // In «Плитки» the result and the button are above the cards; a deck without a card list keeps them under its picture.
+          const above = tiles && card.querySelector('.deck-image--cards');
+          if (above && Math.abs(foot.top - head.bottom) > 1) throw new Error('Copy button below the cards');
+          row.push([Math.round(box.bottom), Math.round(head.bottom), ...(tiles ? [] : [Math.round(foot.top)])]);
           rows.set(box.top, row);
           if (!button.width || button.bottom > box.bottom || button.left < box.left || button.right > box.right) {
             throw new Error('Copy button outside the deck');
           }
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth - el.clientWidth };
-      });
+      }, view === 'cards');
       expect(layout.overflow, String(width)).toBeLessThanOrEqual(1);
       expect(layout.rows.flat()).toHaveLength(16);
       if (width >= 1024) expect(layout.rows.every(row => row.length >= 2), String(width)).toBe(true);
@@ -497,7 +508,7 @@ for (const view of ['deckview', 'cards']) {
   });
 }
 
-test('a deck feed partner tile frames its banner only once', async ({ page }) => {
+test('a deck feed partner banner has neither a plate nor a frame', async ({ page }) => {
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="tdc-content-wrap">
       <a href="#partner"><img class="hs-img-full" alt="Партнёр" width="729" height="90"></a>
@@ -506,7 +517,59 @@ test('a deck feed partner tile frames its banner only once', async ({ page }) =>
     <article><img class="hs-img-full" alt="В статье"></article>`);
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-article-image-frame/frame.css' });
-  await expect(page.getByRole('link')).toHaveCSS('box-shadow', /rgba/);
+  await expect(page.getByRole('link')).toHaveCSS('box-shadow', 'none');
+  await expect(page.getByRole('link')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByAltText('Партнёр')).toHaveCSS('box-shadow', 'none');
   await expect(page.getByAltText('В статье')).not.toHaveCSS('box-shadow', 'none');
+});
+
+test('the four modes of the feed stay inside the filter frame on every phone', async ({ page }) => {
+  const mode = (slug: string, name: string) => `<label class="hs-chip"><input type="radio" name="hs_mode" value="${slug}">
+    <span class="hs-chip-body" data-hs-mode="${slug}">${name}</span></label>`;
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <body style="margin:0"><div class="hs-decks-container hs-decks-container-server">
+      <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form"><div class="hs-filters-panel"><div class="hs-filters-bar">
+        <div class="hs-filter-chips hs-filter-chips--modes hs-tools"><div class="hs-chip-row" data-hs-modes>
+          ${mode('', 'Все')}${mode('standart', 'Стандарт')}${mode('volnyj', 'Вольный')}${mode('tavern', 'Потасовка')}
+        </div></div></div></div></form></div></body>`);
+  await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-soft-nav/tools.css' });
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  for (const width of [320, 359, 360, 375, 389, 390, 414]) {
+    await page.setViewportSize({ width, height: 700 });
+    const outside = await page.locator('.hs-filters-panel').evaluate(panel => {
+      const frame = panel.getBoundingClientRect();
+      return Array.from(panel.querySelectorAll('.hs-chip-body')).filter(chip => {
+        const text = document.createRange();
+        text.selectNodeContents(chip);
+        const box = text.getBoundingClientRect();
+        return !box.width || box.left < frame.left || box.right > frame.right;
+      }).map(chip => chip.textContent);
+    });
+    expect(outside, String(width)).toEqual([]);
+  }
+});
+
+test('a tap on the icon or on a name of the card opens its own link', async ({ page }) => {
+  const person = (id: string, name: string) => `<span class="legend-person"><a class="legend-channel" href="#channel-${id}"><svg class="deck-twitch-icon" width="14" height="14"></svg></a>
+    <a class="legend-player" href="#player-${id}">${name}</a></span>`;
+  const card = (who: string) => `<div class="deck-card deck-card--legend"><div class="deck-header"><span class="legend-place legend-place--d2"><b>18</b></span>
+    <div class="legend-about"><p class="legend-caption">место в Легенде</p><h3 class="deck-title"><a href="#deck">Маг</a></h3><p class="legend-who">${who}<time>вчера, 21:06</time></p></div></div></div>`;
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin:0">
+    <div class="hs-decks-container hs-decks-container-server hs-view-deckview"><div class="hs-decks-grid" data-server-feed="1">
+      ${card(person('a', 'VeryLongNicknameOfPlayer'))}${card(person('b', 'FirstStreamer') + person('c', 'SecondPlayerName'))}
+    </div></div></body>`);
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wrong = await page.locator('.legend-who a').evaluateAll(links => links.flatMap(link => {
+      const target = link.querySelector('svg') || link;
+      const text = document.createRange();
+      text.selectNodeContents(target);
+      const box = target === link ? text.getBoundingClientRect() : target.getBoundingClientRect();
+      return [box.top + 1, (box.top + box.bottom) / 2, box.bottom - 1]
+        .map(y => document.elementFromPoint(box.left + 3, y)?.closest('a')?.getAttribute('href'))
+        .filter(href => href !== link.getAttribute('href')).map(href => `${link.getAttribute('href')} opens ${href}`);
+    }));
+    expect(wrong, String(width)).toEqual([]);
+  }
 });

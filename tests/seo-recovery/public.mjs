@@ -45,7 +45,7 @@ try {
         assert.equal(await html.locator('.hs-decks-ad-card').count(), 0, target);
         assert.deepEqual(await html.locator('link[rel="canonical"]').evaluateAll(els => els.map(el => el.href)), [target]);
         assert.equal(await html.locator('h1').count(), 1, target);
-        assert.match((await html.locator('h1').textContent()).trim(), /^Топ колоды .*Hearthstone$/);
+        assert.match((await html.locator('h1').textContent()).trim(), /^Топ колоды (игроков Легенды|.+ в Легенде)$/);
         if (!suffix) {
             // The full-width banner with the only h1 is lifted out of the content, above the partner ad if any.
             assert.equal(await html.locator('.hs-decks-top h1').count(), 1, target);
@@ -73,7 +73,7 @@ try {
     assert.equal(await html.locator('input[name=hs_class][value=mag][checked]').count(), 1);
     assert.equal(await html.locator('input[name=hs_mode][value=standart][checked]').count(), 1);
     assert.equal(await html.locator('.hs-decks-picks').count(), 0);
-    for (const [value, heading] of [['zhrec', 'Топ колоды Жреца Hearthstone'], ['', 'Топ колоды Hearthstone']]) {
+    for (const [value, heading] of [['zhrec', 'Топ колоды Жреца в Легенде'], ['', 'Топ колоды игроков Легенды']]) {
         await html.setContent(await (await get(feed + 'mag/?hs_class=' + value)).text());
         assert.equal((await html.locator('h1').textContent()).trim(), heading);
         assert.equal(await html.locator('.hs-decks-picks').count(), 0);
@@ -128,10 +128,10 @@ try {
     assert.equal(referer, origin + '/');
     assert.equal(await page.locator('.hs-decks-picks').count(), 0);
     assert.equal(await page.locator('.hs-decks-ad-card').count(), 0);
-    for (const [slug, name] of [['mag', 'Мага '], ['zhrec', 'Жреца '], ['', '']]) {
+    for (const [slug, name] of [['mag', 'Мага в Легенде'], ['zhrec', 'Жреца в Легенде'], ['', 'игроков Легенды']]) {
         await page.locator('input[name=hs_class][value="' + slug + '"]').evaluate(el => el.click());
         await page.waitForFunction(text => document.querySelector('h1')?.innerText.trim() === text,
-            'Топ колоды ' + name + 'Hearthstone');
+            'Топ колоды ' + name);
         assert.equal(await page.locator('h1').count(), 1);
         assert.equal(new URL(page.url()).pathname, feed + (slug ? slug + '/' : ''));
         assert.equal(await page.locator('.hs-decks-picks').count(), 0);

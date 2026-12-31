@@ -823,6 +823,17 @@ jQuery(document).ready(function($) {
         let pendingFilterKey = '';
         let appliedFilterKey = '';
 
+        // The feed comes from a cache with exact dates. The reader's clock turns them into «сегодня» and «вчера», by Moscow time.
+        function showDeckDays(scope) {
+            const day = ago => new Date(Date.now() + 3 * 3600000 - ago * 86400000).toISOString().slice(0, 10);
+            const names = { [day(0)]: 'сегодня', [day(1)]: 'вчера' };
+            scope.querySelectorAll('.legend-who time').forEach(time => {
+                const moment = time.getAttribute('datetime');
+                const name = names[moment.slice(0, 10)];
+                if (name) time.textContent = name + ', ' + moment.slice(11, 16);
+            });
+        }
+
         function getActiveServerTags() {
             const tags = [];
             $('.tag-filter-btn.active').each(function() {
@@ -864,7 +875,7 @@ jQuery(document).ready(function($) {
         function updateAdvancedFilterCount() {
             const badge = $('#hs-advanced-count');
             let active = getActiveServerTags().length ? 1 : 0;
-            $('#filter-games, #filter-winrate, #filter-dust, #filter-archetype, #filter-streamer, #filter-source').each(function() {
+            $('#filter-period, #filter-games, #filter-winrate, #filter-dust, #filter-archetype, #filter-streamer, #filter-source').each(function() {
                 if (String($(this).val() || '').trim() !== '') {
                     active++;
                 }
@@ -908,7 +919,7 @@ jQuery(document).ready(function($) {
             return chip;
         }
 
-        // «Бюджетные» в строке стилей — это фильтр «Пыль до» с порогом из data-dust.
+        // «Бюджетные» среди стилей — это фильтр «Пыль до» с порогом из data-dust.
         function budgetLimit() {
             return parseInt($('.hs-budget-chip').first().data('dust'), 10) || 0;
         }
@@ -931,9 +942,13 @@ jQuery(document).ready(function($) {
             const archetype = String($('#filter-archetype').val() || '').trim();
             const streamer = String($('#filter-streamer').val() || '').trim();
             const source = $('#filter-source');
+            const period = $('#filter-period');
             const games = parseInt($('#filter-games').val(), 10) || 0;
             const winrate = parseFloat(String($('#filter-winrate').val() || '').replace(',', '.')) || 0;
             const dust = parseInt($('#filter-dust').val(), 10) || 0;
+            if (period.val()) {
+                chips.push(activeChip('period', 'Период: ' + period.find('option:selected').text().trim()));
+            }
             if (archetype) {
                 chips.push(activeChip('archetype', 'Архетип: ' + archetype));
             }
@@ -949,18 +964,18 @@ jQuery(document).ready(function($) {
             if (winrate > 0) {
                 chips.push(activeChip('winrate', 'Винрейт от ' + winrate.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%'));
             }
-            if (dust > budgetLimit()) {
+            if (dust > 0) {
                 chips.push(activeChip('dust', 'Пыль до ' + dust.toLocaleString('ru-RU')));
             }
-            // Стили и бюджет видны в своей строке; здесь — только скрытые фильтры.
             $('#hs-advanced-filters .tag-filter-btn.active').each(function() {
-                chips.push(activeChip('tag', 'Тег: ' + $(this).text().trim(), String($(this).data('tag') || '')));
+                chips.push(activeChip('tag', ($(this).hasClass('hs-style-chip') ? 'Стиль: ' : 'Тег: ') + $(this).text().trim(), String($(this).data('tag') || '')));
             });
             box.empty().append(chips).prop('hidden', chips.length === 0);
         }
 
         function clearActiveFilter(clear, value) {
             const fields = {
+                period: '#filter-period',
                 archetype: '#filter-archetype',
                 streamer: '#filter-streamer',
                 source: '#filter-source',
@@ -994,11 +1009,16 @@ jQuery(document).ready(function($) {
                 hs_games_min: $('#filter-games').val() || '',
                 hs_winrate_min: $('#filter-winrate').val() || '',
                 hs_dust_max: $('#filter-dust').val() || '',
+                hs_rank: $('#filter-rank').val() || '',
                 hs_sort: $('#filter-sort').val() || 'date',
                 hs_tags: $('#hs-tags-value').val() || '',
                 hs_tags_mode: $('#hs-tags-mode-value').val() || 'any',
                 hs_page: page || $('#hs-page').val() || 1
             };
+            // «Сбросить» нужна, только когда есть что сбрасывать.
+            $('#hs-filter-reset').prop('hidden', !Object.keys(values).some(function(key) {
+                return values[key] && key !== 'hs_page' && key !== 'hs_tags_mode' && !(key === 'hs_sort' && values[key] === 'date');
+            }));
             return values;
         }
 
@@ -1059,7 +1079,7 @@ jQuery(document).ready(function($) {
 
         function updateFeedIntro(filters) {
             if (!feedHeader.length) return;
-            let heading = 'Топ колоды Hearthstone';
+            let heading = 'Топ колоды игроков Легенды';
             if (classHeadings) {
                 if (filters.hs_class && Object.prototype.hasOwnProperty.call(classHeadings, filters.hs_class)
                     && typeof classHeadings[filters.hs_class] === 'string') {
@@ -1144,6 +1164,7 @@ jQuery(document).ready(function($) {
                     setupAdImpressions();
                     setupDeckViewTracking(grid);
                     watchDecks(grid[0]);
+                    showDeckDays(grid[0]);
                     appliedFilterKey = filterKey;
                     if (scrollToGrid && grid.length) {
                         $('html, body').animate({ scrollTop: grid.offset().top - 150 }, 250);
@@ -1182,11 +1203,14 @@ jQuery(document).ready(function($) {
             const panel = $('#hs-advanced-filters');
             const expanded = btn.attr('aria-expanded') === 'true';
             btn.attr('aria-expanded', expanded ? 'false' : 'true');
-            btn.toggleClass('active', !expanded);
             panel.prop('hidden', expanded);
         });
 
-        $('#hs-filter-reset').on('click', resetServerFilters);
+        $('#hs-filter-reset').on('click', function() {
+            resetServerFilters();
+            // The button hides itself: keep the keyboard next to it.
+            $('#hs-advanced-toggle').trigger('focus');
+        });
 
         form.on('submit', function(event) {
             event.preventDefault();
@@ -1197,7 +1221,7 @@ jQuery(document).ready(function($) {
             scheduleServerFilters(1, false, 600);
         });
 
-        $('#filter-period, #filter-archetype, #filter-streamer, #filter-source, #filter-sort').on('change', function() {
+        $('#filter-period, #filter-rank, #filter-archetype, #filter-streamer, #filter-source, #filter-sort').on('change', function() {
             scheduleServerFilters(1, false, 300);
         });
 
@@ -1286,6 +1310,7 @@ jQuery(document).ready(function($) {
             });
             $('#deck-search').val(url.searchParams.get('hs_search') || '');
             $('#filter-period').val(url.searchParams.get('hs_period') || '');
+            $('#filter-rank').val(url.searchParams.get('hs_rank') || '');
             const sort = $('#filter-sort').val(url.searchParams.get('hs_sort') || 'date');
             // Old bookmarked sort values may no longer be present in the select.
             if (!sort.val()) {
@@ -1303,6 +1328,7 @@ jQuery(document).ready(function($) {
         });
 
         updateServerTagFields();
+        showDeckDays(document);
         setupAdImpressions();
         setupDeckViewTracking(document);
         return;

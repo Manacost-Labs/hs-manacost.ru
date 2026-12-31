@@ -10,11 +10,6 @@ defined( 'ABSPATH' ) || exit;
 /** One heading per public feed and a full-width banner. */
 final class HS_Manacost_SEO_Feed {
 
-	private const MODES = array(
-		'standart' => 'Стандарт',
-		'volnyj'   => 'Вольный',
-	);
-
 	/**
 	 * Route already rendered this request.
 	 *
@@ -169,8 +164,8 @@ final class HS_Manacost_SEO_Feed {
 	 *
 	 * @param string $genitive Class label from the routing table.
 	 */
-	private static function heading( string $genitive ): string {
-		return 'Топ колоды ' . ( '' === $genitive ? '' : $genitive . ' ' ) . 'Hearthstone';
+	public static function heading( string $genitive ): string {
+		return 'Топ колоды ' . ( '' === $genitive ? 'игроков Легенды' : $genitive . ' в Легенде' );
 	}
 
 	/**
@@ -225,7 +220,7 @@ final class HS_Manacost_SEO_Feed {
 		echo '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>'
 			. '<span class="hs-decks-head__sep" aria-hidden="true">›</span><span aria-current="page">Колоды</span></nav>';
 		self::render_heading( $genitive );
-		echo '<p class="hs-decks-head__desc">Колоды игроков и стримеров, в том числе из турниров. Новые списки идут первыми, фильтры по режиму, классу, стилю и пыли.</p>';
+		echo '<p class="hs-decks-head__desc">Чем играют лучшие игроки ладдера Hearthstone: место в Легенде, винрейт и готовый код колоды.</p>';
 		if ( $first && '' === $genitive ) {
 			self::context( $filters );
 		}
@@ -286,22 +281,25 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
-	 * Banner counters: mode and the newest result's publication date, never the page render time.
+	 * Banner facts: the size of the feed, the newest result's publication date (never the page render time), the leaderboards.
 	 *
 	 * @param array<string, mixed> $filters Feed filters.
 	 */
 	private static function context( array $filters ): void {
 		$updated = (int) ( $filters['updated'] ?? 0 );
-		$mode    = (string) ( $filters['mode'] ?? '' );
+		$found   = (string) ( $filters['found'] ?? '' );
 		echo '<ul class="hs-decks-context hs-decks-head__stats">';
-		echo '<li>' . esc_html( self::MODES[ $mode ] ?? ( '' === $mode ? 'Все режимы' : 'Выбранный режим' ) ) . '</li>';
+		echo '' === $found ? '' : '<li>' . esc_html( $found ) . '</li>';
 		if ( $updated > 0 ) {
 			HS_Manacost_SEO_Feed_Sitemap::deck( $updated );
 			echo '<li>';
 			self::latest( $updated );
 			echo '</li>';
 		}
-		self::meta_link( $mode, true );
+		if ( class_exists( 'HS_Leaderboards_Page' ) && ! HS_Leaderboards_Page::disabled() ) {
+			echo '<li><a href="' . esc_url( home_url( HS_Leaderboards_Page::PATH ) ) . '">Таблицы лидеров</a></li>';
+		}
+		self::meta_link( (string) ( $filters['mode'] ?? '' ), true );
 		echo '</ul>';
 	}
 
@@ -311,7 +309,7 @@ final class HS_Manacost_SEO_Feed {
 	 * @param int $updated Publication timestamp of the first visible deck.
 	 */
 	public static function latest( int $updated ): void {
-		echo 'Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( str_replace( 'MSK', 'МСК', (string) wp_date( 'd.m.Y H:i T', $updated ) ) ) . '</time></b>';
+		echo 'Обновлено <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'j F, H:i', $updated ) ) . '</time></b>';
 	}
 
 	/**

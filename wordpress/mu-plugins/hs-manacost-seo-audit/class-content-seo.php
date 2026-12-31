@@ -60,6 +60,7 @@ final class HS_Manacost_SEO_Content {
 		'hs_search',
 		'hs_games_min',
 		'hs_winrate_min',
+		'hs_rank',
 		'hs_streamer',
 		'hs_source',
 		'hs_tags',

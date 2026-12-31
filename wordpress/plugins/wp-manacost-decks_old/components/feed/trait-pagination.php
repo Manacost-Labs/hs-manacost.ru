@@ -40,6 +40,7 @@ trait HS_Decks_Pagination {
             'dust_max' => 'hs_dust_max',
             'games_min' => 'hs_games_min',
             'winrate_min' => 'hs_winrate_min',
+            'rank_max' => 'hs_rank',
         );
         // The archive path already identifies the archetype, the class path identifies the class.
         $copy_keys += $is_arch_base ? array('class' => 'hs_class') : array('archetype' => 'hs_archetype');
@@ -185,16 +186,7 @@ trait HS_Decks_Pagination {
 
     private static function format_deck_count($count) {
         $count = max(0, (int) $count);
-        $mod10 = $count % 10;
-        $mod100 = $count % 100;
-        if ($mod10 === 1 && $mod100 !== 11) {
-            $word = 'колода';
-        } elseif ($mod10 >= 2 && $mod10 <= 4 && ($mod100 < 12 || $mod100 > 14)) {
-            $word = 'колоды';
-        } else {
-            $word = 'колод';
-        }
 
-        return number_format_i18n($count) . ' ' . $word;
+        return number_format_i18n($count) . ' ' . array(1 => 'колода', 2 => 'колоды', 5 => 'колод')[self::plural_form($count)];
     }
 }

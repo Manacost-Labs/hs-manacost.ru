@@ -46,6 +46,7 @@ require_once __DIR__ . '/../components/feed/trait-events.php';
 require_once __DIR__ . '/../components/cards/trait-labels.php';
 require_once __DIR__ . '/../components/cards/trait-list.php';
 require_once __DIR__ . '/../components/cards/trait-card.php';
+require_once __DIR__ . '/../components/cards/trait-legend-card.php';
 require_once __DIR__ . '/../components/cards/trait-images.php';
 require_once __DIR__ . '/../components/cards/trait-embeds.php';
 require_once __DIR__ . '/../components/cards/trait-deck-page.php';
@@ -75,6 +76,7 @@ class HS_Decks_Manager {
     use HS_Decks_Card_Labels;
     use HS_Decks_Card_List;
     use HS_Decks_Card;
+    use HS_Decks_Legend_Card;
     use HS_Decks_Card_Images;
     use HS_Decks_Embeds;
     use HS_Decks_Deck_Page;
@@ -104,15 +106,16 @@ class HS_Decks_Manager {
     const RELATED_DECKS_LIMIT = 4;
     const MOBILE_IMAGE_MIN_WIDTH = 640;
     const MOBILE_IMAGE_MAX_WIDTH = 768;
-    // Игры и винрейт с карточки для сортировки и фильтров ленты; заполняет Unified_HS_Deck_Feed_Index.
+    // Игры, винрейт и место в Легенде с карточки для сортировки и фильтров ленты; заполняет Unified_HS_Deck_Feed_Index.
     const FEED_SORT_GAMES_META = '_hs_deck_sort_games';
     const FEED_SORT_WINRATE_META = '_hs_deck_sort_winrate';
+    const FEED_SORT_RANK_META = '_hs_deck_sort_rank';
     // Минимум игр в ленте включительно. Deckview сравнивает число игр со строгой
     // нижней границей HSGURU_MIN_GAMES (по умолчанию > 9 для рейтинговых колод).
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-31.morph-names';
+    const FEED_MARKUP_VERSION = '2026-12-31.legend-cards';
 
     public function __construct() {
         $this->register_data_hooks();
@@ -648,6 +651,7 @@ class HS_Decks_Manager {
             return (int) $right->count <=> (int) $left->count;
         });
         $advanced_active = count(array_filter(array(
+            $filters['period'] > 0,
             $filters['games_min'] > 0,
             $filters['winrate_min'] > 0,
             $filters['dust_max'] > 0,
@@ -656,6 +660,7 @@ class HS_Decks_Manager {
             $filters['source'] !== '',
             !empty($filters['tags']),
         )));
+        $has_filters = $advanced_active || $filters['search'] !== '' || $filters['class'] !== '' || $filters['mode'] !== '' || $filters['rank_max'] > 0 || $filters['sort'] !== 'date';
         $budget_dust = class_exists('Unified_HS_Auto_Tags') ? Unified_HS_Auto_Tags::BUDGET_DUST : 7000;
         // On a class landing the path itself selects a class. A native GET must be able to clear it.
         $filter_action = '' !== (string) apply_filters('hs_decks_route_class', '')
@@ -665,89 +670,64 @@ class HS_Decks_Manager {
         ?>
         <div class="hs-decks-container hs-decks-container-server hs-view-deckview">
             <?php echo self::VIEW_SCRIPT; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constant. ?>
-            <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
+            <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0, 'found' => self::format_deck_count($feed['total'])), $atts); ?>
             <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" action="<?php echo esc_url($filter_action); ?>" role="search" aria-label="Фильтры колод">
                 <input type="hidden" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
                 <input type="hidden" name="hs_tags" id="hs-tags-value" value="<?php echo esc_attr(implode(',', $filters['tags'])); ?>">
                 <input type="hidden" name="hs_tags_mode" id="hs-tags-mode-value" value="<?php echo esc_attr($filters['tags_mode']); ?>">
 
-                <div class="hs-filters-bar">
-                    <label class="hs-filter-field hs-filter-search">
-                        <span>Поиск</span>
-                        <span class="hs-filter-search-box">
-                            <svg class="hs-filter-search-icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 18 18"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m12.2 12.2 3.8 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                            <input type="search" id="deck-search" name="hs_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="Название, код, тег или автор" autocomplete="off" enterkeyhint="search">
-                        </span>
-                    </label>
-
-                    <label class="hs-filter-field">
-                        <span>Период</span>
-                        <select id="filter-period" name="hs_period">
-                            <option value=""<?php selected($filters['period'], 0); ?>>За всё время</option>
-                            <option value="1"<?php selected($filters['period'], 1); ?>>24 часа</option>
-                            <option value="3"<?php selected($filters['period'], 3); ?>>3 дня</option>
-                            <option value="7"<?php selected($filters['period'], 7); ?>>7 дней</option>
-                            <option value="14"<?php selected($filters['period'], 14); ?>>2 недели</option>
-                            <option value="30"<?php selected($filters['period'], 30); ?>>Месяц</option>
-                            <option value="90"<?php selected($filters['period'], 90); ?>>90 дней</option>
-                            <option value="365"<?php selected($filters['period'], 365); ?>>Год</option>
-                        </select>
-                    </label>
-
-                    <label class="hs-filter-field">
-                        <span>Сортировка</span>
-                        <select id="filter-sort" name="hs_sort">
-                            <option value="date"<?php selected($filters['sort'], 'date'); ?>>Сначала новые</option>
-                            <option value="games"<?php selected($filters['sort'], 'games'); ?>>Больше игр</option>
-                            <option value="winrate"<?php selected($filters['sort'], 'winrate'); ?>>Выше винрейт</option>
-                            <option value="copies"<?php selected($filters['sort'], 'copies'); ?>>Больше копий</option>
-                            <option value="dust"<?php selected($filters['sort'], 'dust'); ?>>Дешевле</option>
-                        </select>
-                    </label>
-                </div>
-
-                <div class="hs-filter-chips hs-filter-chips--modes hs-tools" role="radiogroup" aria-labelledby="hs-filter-mode-label">
-                    <span class="hs-filter-chips-label" id="hs-filter-mode-label">Режим</span>
-                    <div class="hs-chip-row" data-hs-modes>
-                        <label class="hs-chip"><input type="radio" name="hs_mode" value=""<?php checked($filters['mode'], ''); ?>><span class="hs-chip-body" data-hs-mode="">Все</span></label>
-                        <?php foreach ($modes as $mode): ?>
-                        <label class="hs-chip"><input type="radio" name="hs_mode" value="<?php echo esc_attr($mode->slug); ?>"<?php checked($filters['mode'], $mode->slug); ?>><span class="hs-chip-body" data-hs-mode="<?php echo esc_attr($mode->slug); ?>"><?php echo esc_html($mode->name); ?></span></label>
-                        <?php endforeach; ?>
+                <div class="hs-filters-panel">
+                    <div class="hs-filters-bar">
+                        <div class="hs-filter-chips hs-filter-chips--modes hs-tools" role="radiogroup" aria-label="Режим">
+                            <div class="hs-chip-row" data-hs-modes>
+                                <label class="hs-chip"><input type="radio" name="hs_mode" value=""<?php checked($filters['mode'], ''); ?>><span class="hs-chip-body" data-hs-mode="">Все</span></label>
+                                <?php foreach ($modes as $mode): ?>
+                                <label class="hs-chip"><input type="radio" name="hs_mode" value="<?php echo esc_attr($mode->slug); ?>"<?php checked($filters['mode'], $mode->slug); ?>><span class="hs-chip-body" data-hs-mode="<?php echo esc_attr($mode->slug); ?>"><?php echo esc_html($mode->name); ?></span></label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <?php
+                        $this->render_filter_select('filter-rank', 'hs_rank', 'Место в Легенде', HS_Decks_Feed_Filters::RANKS, $filters['rank_max']);
+                        $this->render_filter_select('filter-sort', 'hs_sort', 'Сортировка', HS_Decks_Feed_Filters::SORTS, $filters['sort']);
+                        ?>
+                        <label class="hs-filter-field hs-filter-search">
+                            <span class="screen-reader-text">Поиск</span>
+                            <input type="search" id="deck-search" name="hs_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="Колода или игрок" autocomplete="off" enterkeyhint="search">
+                        </label>
                     </div>
-                </div>
 
-                <div class="hs-filter-chips hs-filter-chips--classes" role="radiogroup" aria-labelledby="hs-filter-class-label">
-                    <span class="hs-filter-chips-label" id="hs-filter-class-label">Класс</span>
-                    <div class="hs-chip-row">
-                        <label class="hs-chip"><input type="radio" name="hs_class" value=""<?php checked($filters['class'], ''); ?>><span class="hs-chip-body">Все</span></label>
-                        <?php foreach ($classes as $class): ?>
-                        <?php $class_icon_url = $this->get_filter_class_icon_url(array($class->slug), array($class->name)); ?>
-                        <label class="hs-chip hs-chip--class"><input type="radio" name="hs_class" value="<?php echo esc_attr($class->slug); ?>"<?php checked($filters['class'], $class->slug); ?>><span class="hs-chip-body"><?php if ($class_icon_url): ?><img class="hs-chip-icon" src="<?php echo esc_url($class_icon_url); ?>" alt="" width="22" height="22" loading="lazy" decoding="async"><?php endif; ?><?php echo esc_html($class->name); ?></span></label>
-                        <?php endforeach; ?>
+                    <div class="hs-filters-footer">
+                        <div class="hs-filter-chips hs-filter-chips--classes" role="radiogroup" aria-label="Класс">
+                            <div class="hs-chip-row">
+                                <label class="hs-chip"><input type="radio" name="hs_class" value=""<?php checked($filters['class'], ''); ?>><span class="hs-chip-body">Все</span></label>
+                                <?php foreach ($classes as $class): ?>
+                                <?php $class_icon_url = $this->get_filter_class_icon_url(array($class->slug), array($class->name)); ?>
+                                <label class="hs-chip hs-chip--class" title="<?php echo esc_attr($class->name); ?>"><input type="radio" name="hs_class" value="<?php echo esc_attr($class->slug); ?>"<?php checked($filters['class'], $class->slug); ?>><span class="hs-chip-body"><?php if ($class_icon_url): ?><img class="hs-chip-icon" src="<?php echo esc_url($class_icon_url); ?>" alt="" width="30" height="30" decoding="async" data-no-lazy="1"><span class="screen-reader-text"><?php echo esc_html($class->name); ?></span><?php else: ?><?php echo esc_html($class->name); ?><?php endif; ?></span></label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <button type="button" class="hs-filter-toggle" id="hs-advanced-toggle" aria-expanded="false" aria-controls="hs-advanced-filters">
+                            <span>Ещё фильтры</span>
+                            <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html((string) $advanced_active); ?></span>
+                        </button>
+                        <?php if (function_exists('hs_deck_view_switch')) {
+                            echo hs_deck_view_switch(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+                        } ?>
+                        <noscript><button type="submit" class="hs-filter-toggle">Применить фильтры</button></noscript>
                     </div>
+
+                    <?php $this->render_advanced_filters($filters, $options, $budget_dust); ?>
                 </div>
 
-                <?php $this->render_style_filters($filters, $options['style_tags'], $budget_dust); ?>
-
-                <div class="hs-filters-footer">
-                    <noscript><button type="submit" class="hs-filter-toggle">Применить фильтры</button></noscript>
-                    <noscript><a class="hs-filter-link" href="<?php echo esc_url($filter_action); ?>">Сбросить фильтры</a></noscript>
-                    <button type="button" class="hs-filter-toggle<?php echo $advanced_active ? ' active' : ''; ?>" id="hs-advanced-toggle" aria-expanded="<?php echo $advanced_active ? 'true' : 'false'; ?>" aria-controls="hs-advanced-filters">
-                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h7M13 4h1M2 12h1M7 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-                        <span>Ещё фильтры</span>
-                        <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html($advanced_active); ?></span>
-                    </button>
+                <div class="hs-filters-found">
                     <p class="hs-filters-summary" id="hs-filters-count" aria-live="polite"><?php echo esc_html('Найдено: ' . self::format_deck_count($feed['total'])); ?></p>
-                    <?php if (function_exists('hs_deck_view_switch')) {
-                        echo hs_deck_view_switch(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
-                    } ?>
+                    <?php echo HS_Decks_Feed_Filters::render_active_filters($filters, $options['active_labels'], $options['tag_labels']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
                     <div class="hs-filters-actions">
+                        <button type="button" class="hs-filter-link hs-filter-reset" id="hs-filter-reset"<?php echo $has_filters ? '' : ' hidden'; ?>>Сбросить</button>
+                        <noscript><a class="hs-filter-link" href="<?php echo esc_url($filter_action); ?>">Сбросить фильтры</a></noscript>
                         <button type="button" class="hs-filter-link" onclick="document.getElementById('help-modal').style.display='flex'">Помощь</button>
-                        <button type="button" class="hs-filter-link hs-filter-reset" id="hs-filter-reset">Сбросить</button>
                     </div>
                 </div>
-
-                <?php $this->render_advanced_filters($filters, $options, $advanced_active, $budget_dust); ?>
             </form>
 
             <div class="hs-decks-grid" id="decks-grid" data-server-feed="1" data-per-page="<?php echo esc_attr($per_page); ?>">

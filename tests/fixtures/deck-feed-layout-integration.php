@@ -199,6 +199,7 @@ hs_integration_assert(
 foreach (array(
     'id="hs-decks-filter-form"',
     'id="deck-search"',
+    'id="filter-rank" name="hs_rank"',
     'id="filter-period"',
     'id="filter-sort"',
     'id="filter-games"',
@@ -222,6 +223,12 @@ hs_integration_assert(strpos($feed_html, 'integration-feed-source') === false, '
 hs_integration_assert(
     (bool) preg_match('#name="hs_class" value="voin"[^>]*><span class="hs-chip-body"><img class="hs-chip-icon" src="[^"]+/assets/images/classes/warrior\.webp"#', $feed_html),
     'class filter chip has no bundled class icon'
+);
+hs_integration_assert(
+    str_contains($feed_html, 'id="hs-advanced-toggle" aria-expanded="false" aria-controls="hs-advanced-filters"')
+        && (bool) preg_match('#<div class="hs-advanced-filters" id="hs-advanced-filters"[^>]* hidden>.*id="filter-period"#s', $feed_html)
+        && (bool) preg_match('#id="hs-filter-reset" hidden>#', $feed_html),
+    'the rare filters must start closed, and without a chosen filter there is nothing to reset'
 );
 
 hs_integration_assert(
@@ -419,7 +426,7 @@ hs_integration_assert(
     (bool) preg_match('#class="hs-style-chip hs-budget-chip" data-dust="7000" aria-pressed="false"#', $feed_filtered_html)
         && (bool) preg_match('#class="hs-style-chip hs-budget-chip active" data-dust="7000" aria-pressed="true"#', $feed_budget_html)
         && str_contains($feed_budget_html, '<noscript><span class="hs-filter-summary">Пыль до 7 000</span></noscript>')
-        && strpos($feed_budget_html, 'data-clear="dust"') === false,
+        && str_contains($feed_budget_html, 'data-clear="dust"><span>Пыль до 7 000</span>'),
     'budget toggle does not follow the dust filter'
 );
 hs_integration_assert(
@@ -444,9 +451,8 @@ hs_integration_assert(
         && strpos($feed_filtered_html, 'data-clear="dust"><span>Пыль до 9 000</span>') !== false
         && (bool) preg_match('#<noscript><span class="hs-filter-summary">[^<]*Стример: PizzaHS[^<]*Тег: милл[^<]*</span></noscript>#u', $feed_filtered_html)
         && str_contains($feed_filtered_html, '<noscript><a class="hs-filter-link" href="?">Сбросить фильтры</a></noscript>')
-        && str_contains($feed_filtered_html, 'Тег: комбо')
-        && !str_contains($feed_filtered_html, 'data-clear="tag" data-value="kombo"'),
-    'active row must list hidden filters only'
+        && str_contains($feed_filtered_html, 'data-clear="tag" data-value="kombo"><span>Стиль: Комбо</span>'),
+    'the row of chosen filters must name everything from the closed panel'
 );
 
 // A clean class path would reapply that class on the next GET, including on reset.
@@ -691,8 +697,8 @@ foreach (array(true, false) as $feed_transliteration_enabled) {
     hs_integration_assert(
         strpos($feed_combo, 'data-deck-id="' . $feed_deck_ids[3] . '"') !== false
             && strpos($feed_combo, 'data-tag="kombo" aria-pressed="true"') !== false
-            && str_contains($feed_combo, '<noscript><span class="hs-filter-summary">Тег: комбо</span></noscript>')
-            && !str_contains($feed_combo, 'data-clear="tag" data-value="kombo"')
+            && str_contains($feed_combo, '<noscript><span class="hs-filter-summary">Стиль: Комбо</span></noscript>')
+            && str_contains($feed_combo, 'data-clear="tag" data-value="kombo"')
             && strpos($feed_combo, 'id="hs-tags-value" value="kombo"') !== false,
         'Cyrillic links to a Latin slug must preserve the active style and the next request'
     );
@@ -881,9 +887,72 @@ hs_integration_assert(
     'Only the feed needs a separate Pictures view with one tile per main deck card'
 );
 hs_integration_assert(
-    strpos($feed_with_tiles, 'class="deck-actions"') < strpos($feed_with_tiles, 'deck-image--cards'),
+    strpos($feed_with_tiles, 'class="legend-foot"') < strpos($feed_with_tiles, 'class="copy-code-btn"')
+        && strpos($feed_with_tiles, 'class="copy-code-btn"') < strpos($feed_with_tiles, 'deck-image--cards'),
     'The copy button must come before the card links, as the reader sees them'
 );
+
+// The feed card opens with the place of the player. Importers write it as "18" or "#18 Legend".
+$legend_card = static fn() => $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
+foreach (array('18' => array(18, 2), '#18 Legend' => array(18, 2), '7' => array(7, 1), '#12038 Legend' => array(12038, 5), '#2,710 Legend' => array(2710, 4)) as $legend_peak => list($legend_place, $legend_digits)) {
+    update_post_meta($feed_deck_ids[5], '_deck_peak', $legend_peak);
+    $legend_html = $legend_card();
+    hs_integration_assert(
+        str_contains($legend_html, '<span class="legend-place legend-place--d' . $legend_digits . '"><b>' . $legend_place . '</b></span>')
+            && str_contains($legend_html, '<p class="legend-caption">место в Легенде')
+            && str_contains($legend_html, '<div class="deck-list-row"><div class="deck-list-main"><span class="legend-place legend-place--d' . $legend_digits . ' deck-list-place"><b>' . $legend_place . '</b><span class="screen-reader-text"> место в Легенде</span>'),
+        'the medal of the feed card is wrong for ' . $legend_peak
+    );
+}
+delete_post_meta($feed_deck_ids[5], '_deck_peak');
+hs_integration_assert(
+    str_contains($legend_card(), 'class="legend-place legend-place--none"') && !str_contains($legend_card(), 'место в Легенде'),
+    'a deck without a place must not promise one'
+);
+hs_integration_assert(
+    str_contains($legend_card(), '<a class="deck-streamer-twitch" href="https://www.twitch.tv/pizzahs"') && !str_contains($legend_card(), 'legend-channel'),
+    'the name of a player without a profile must open the channel'
+);
+$legend_profile = static fn($url, $name) => $name === 'PizzaHS' ? home_url('/leaderboards/player/pizzahs/') : $url;
+add_filter('hs_deck_player_url', $legend_profile, 99, 2);
+hs_integration_assert(
+    (bool) preg_match('#<a class="legend-channel" href="https://www\.twitch\.tv/pizzahs" target="_blank" rel="noopener noreferrer nofollow"><svg.*?</a><a class="legend-player" href="[^"]+/leaderboards/player/pizzahs/">PizzaHS<#s', $legend_card()),
+    'a player with a profile must keep both links'
+);
+// The streamer has no profile here, the second name does: the link must carry the name of its own player.
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'Another Streamer');
+update_post_meta($feed_deck_ids[5], '_deck_player', 'PizzaHS');
+$legend_html = $legend_card();
+hs_integration_assert(
+    (bool) preg_match('#<span class="legend-player">(?:(?!</p>).)*Another Streamer(?:(?!</p>).)*<a class="legend-player" href="[^"]+/leaderboards/player/pizzahs/">PizzaHS<#s', $legend_html)
+        && substr_count($legend_html, '/leaderboards/player/pizzahs/') === 1,
+    'the profile link must name the player it opens'
+);
+$legend_same = static fn($url, $name) => $name === 'Another Streamer' ? home_url('/leaderboards/player/pizzahs/') : $url;
+add_filter('hs_deck_player_url', $legend_same, 99, 2);
+hs_integration_assert(substr_count($legend_card(), '/leaderboards/player/pizzahs/') === 1, 'two spellings of a name must not repeat the link');
+remove_filter('hs_deck_player_url', $legend_same, 99);
+delete_post_meta($feed_deck_ids[5], '_deck_player');
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
+remove_filter('hs_deck_player_url', $legend_profile, 99);
+delete_post_meta($feed_deck_ids[5], '_deck_streamer');
+hs_integration_assert(str_contains($legend_card(), 'legend-player--unknown">Игрок без имени<'), 'an unnamed player is not explained');
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
+
+// Only Deckview's own pictures have the strip with the name. The dark ones came before 19 November 2026.
+$legend_picture = new ReflectionMethod($feed_manager, 'legend_picture_class');
+foreach (array(
+    array('deck-0123456789ab.jpg', 1748, '2026-12-30 10:00:00', ' is-titled is-parchment'),
+    array('deck-0123456789ab-2.jpg', 1748, '2026-04-04 10:00:00', ' is-titled'),
+    array('deck-0123456789ab.jpg', 1748, '2026-02-01 10:00:00', ''),
+    array('deck-0123456789ab.jpg', 900, '2026-12-30 10:00:00', ''),
+    array('editor-cover.jpg', 1748, '2026-12-30 10:00:00', ''),
+) as list($legend_file, $legend_width, $legend_date, $legend_class)) {
+    $legend_image = wp_insert_attachment(array('post_title' => 'Legend picture', 'post_mime_type' => 'image/jpeg', 'post_date' => $legend_date, 'post_status' => 'inherit'), '2026/12/' . $legend_file);
+    wp_update_attachment_metadata($legend_image, array('width' => $legend_width, 'height' => 1812, 'file' => '2026/12/' . $legend_file));
+    hs_integration_assert($legend_picture->invoke($feed_manager, $legend_image) === $legend_class, 'wrong frame for ' . $legend_file . ' of ' . $legend_date);
+    wp_delete_post($legend_image, true);
+}
 $list_row_start = strpos($list_card, '<div class="deck-list-row">');
 hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
 $list_row = substr($list_card, $list_row_start);
@@ -948,7 +1017,7 @@ $_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
 $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = new WP_Query(array('page_id' => $feed_page_id));
 the_post();
 $public_feed = do_shortcode(get_the_content());
-hs_integration_assert(substr_count($public_feed, '<h1') === 1 && str_contains($public_feed, 'Топ колоды Hearthstone</h1>'), 'server feed lacks its own H1');
+hs_integration_assert(substr_count($public_feed, '<h1') === 1 && str_contains($public_feed, 'Топ колоды игроков Легенды</h1>'), 'server feed lacks its own H1');
 hs_integration_assert(strpos($public_feed, '<h1') < strpos($public_feed, 'id="hs-decks-filter-form"')
     && !str_contains($public_feed, 'hs-decks-feed-heading')
     && !str_contains($public_feed, 'hs-decks-leaders')

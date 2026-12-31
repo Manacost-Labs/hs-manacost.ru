@@ -118,6 +118,7 @@ trait HS_Decks_Feed_Index {
             '_thumbnail_id',
             self::FEED_SORT_GAMES_META,
             self::FEED_SORT_WINRATE_META,
+            self::FEED_SORT_RANK_META,
         );
 
         return in_array($meta_key, array_merge($deck_feed_meta_keys, array(

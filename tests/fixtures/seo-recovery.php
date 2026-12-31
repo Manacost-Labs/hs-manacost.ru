@@ -289,9 +289,9 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 		public static function disabled() { return self::$off; }
 		public const PATHS = ['standard' => '/meta/', 'wild' => '/meta/wild/'];
 	}
-	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	$html = $render(['page' => 1, 'updated' => 1796480000, 'found' => '3 704 колоды']);
 	check(str_contains($html, 'href="' . home_url('/meta/') . '">Мета по рангам</a>'), 'Direct link from the catalog to the live meta table');
-	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
+	check(str_contains($html, 'Топ колоды игроков Легенды</h1>'), 'main H1 missing');
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
 	check(str_ends_with($html, '</section>') && !str_contains($html, 'hs-decks-leaders') && !str_contains($html, 'hs-decks-feed-heading'), 'no insert above search');
 	ob_start();
@@ -315,7 +315,7 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	$late = '<div>' . $top . '</div><aside class="site-partnership"></aside>';
 	check(HS_Manacost_SEO_Feed::lift($late) === $late && HS_Manacost_SEO_Feed::lift('<p>no banner</p>') === '<p>no banner</p>', 'nothing moves down or without a banner');
 	check(str_contains($html, 'aria-label="Вы здесь"><a href=') && str_contains($html, '<span aria-current="page">Колоды</span></nav><h1'), 'breadcrumbs before the title');
-	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>Все режимы</li><li>Последняя колода <b><time data-feed-updated="1796480000"'), 'counters in the banner');
+	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>3 704 колоды</li><li>Обновлено <b><time data-feed-updated="1796480000"'), 'the size and the date of the feed in the banner');
 	check('' === $render([]), 'duplicate main header');
 	$logo = '<h1 class="td-logo"><a href="/">Манакост</a></h1><h1>Название</h1>';
 	check(HS_Manacost_SEO_Feed::logo($logo) === '<div class="td-logo"><a href="/">Манакост</a></div><h1>Название</h1>', 'logo only');
@@ -323,12 +323,12 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $slug . '/';
 		$html = $render(['class' => $slug, 'page' => 1, 'updated' => 1796480000]);
 		check(str_contains($html, 'hs-decks-top') && str_contains($html, 'hs-decks-head__art') && strpos($html, '<h1') < strpos($html, '</section>'), 'Shared banner for ' . $slug);
-		check(str_contains($html, 'href="' . home_url('/meta/') . '"') && str_contains($html, 'Последняя колода') && str_contains($html, gmdate('c', 1796480000)), 'Class date and meta link ' . $slug);
+		check(str_contains($html, 'href="' . home_url('/meta/') . '"') && str_contains($html, 'Обновлено') && str_contains($html, gmdate('c', 1796480000)), 'Class date and meta link ' . $slug);
 		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
 	}
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
 	$wild = $render(['class' => 'mag', 'mode' => 'volnyj', 'page' => 2, 'updated' => 1796480000]);
-	check(!str_contains($wild, 'Последняя колода') && str_contains($wild, 'href="' . home_url('/meta/wild/') . '"'), 'Wild meta and no misleading latest date on page two');
+	check(!str_contains($wild, 'Обновлено') && str_contains($wild, 'href="' . home_url('/meta/wild/') . '"'), 'Wild meta and no misleading latest date on page two');
 	check(str_contains($wild, '<a class="hs-decks-context" href="' . home_url('/meta/wild/') . '"'), 'Changing class filters hides a link that belongs to the initial format');
 	foreach (['druid' => 'arena', 'mag' => 'tavern'] as $class => $mode) {
 		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $class . '/';
@@ -352,7 +352,7 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	function is_page_template($template) { return 'default' === $template && 'composer-title' !== $GLOBALS['argv'][1]; }
 	$post->post_name = 'hearthstone-top-decks';
 	$slug = 'composer' === $argv[1] ? '' : 'mag';
-	$heading = $slug ? 'Топ колоды Мага Hearthstone' : 'Топ колоды Hearthstone';
+	$heading = $slug ? 'Топ колоды Мага в Легенде' : 'Топ колоды игроков Легенды';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . ($slug ? $slug . '/' : '');
 	// Both templates look up the title. Only the explicit title template prints it.
 	$title = HS_Manacost_SEO_Feed::page_title('Лента', 123);
@@ -450,12 +450,12 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
 	$_GET['hs_class'] = 'zhrec';
-	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Жреца Hearthstone', 'GET overrides clean class');
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Жреца в Легенде', 'GET overrides clean class');
 	$_GET['hs_class'] = '';
-	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Hearthstone', 'GET resets clean class');
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды игроков Легенды', 'GET resets clean class');
 	unset($_GET['hs_class']);
 	check(HS_Manacost_SEO_Feed::page_title('Страница', 999) === 'Страница', 'other page title');
-	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Мага Hearthstone', 'theme title');
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Мага в Легенде', 'theme title');
 	ob_start();
 	HS_Manacost_SEO_Decks_Routes::render_class_header(['class' => 'mag'], []);
 	$html = ob_get_clean();

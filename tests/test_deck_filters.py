@@ -48,10 +48,17 @@ class DeckFiltersTest(unittest.TestCase):
     def test_only_tags_accept_lists_and_nested_values_are_ignored(self):
         empty = self.read()
         bad = {name: ["invalid"] for name in (
-            "hs_page", "hs_games_min", "hs_winrate_min", "hs_period", "hs_dust_max", "hs_sort",
+            "hs_page", "hs_rank", "hs_games_min", "hs_winrate_min", "hs_period", "hs_dust_max", "hs_sort",
             "hs_class", "hs_mode", "hs_source", "hs_archetype", "hs_streamer", "hs_search", "hs_tags_mode",
         )}
         self.assertEqual(self.read(**bad), empty)
         for request in self.read(hs_tags=["aggro", ["not-a-slug"], "control", "aggro"], hs_winrate_min="54,5"):
             self.assertEqual(request["tags"], ["aggro", "control"])
             self.assertEqual(request["winrate_min"], 54.5)
+
+    def test_only_the_listed_places_in_legend_narrow_the_feed(self):
+        for value, expected in (("100", 100), ("1000", 1000), ("0", 0), ("250", 0), ("-100", 100), ("top", 0)):
+            for request in self.read(hs_rank=value):
+                self.assertEqual(request["rank_max"], expected, value)
+        for request in self.read(hs_sort="rank"):
+            self.assertEqual(request["sort"], "rank")

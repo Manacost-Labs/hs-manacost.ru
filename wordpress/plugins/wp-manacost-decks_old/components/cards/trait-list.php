@@ -101,6 +101,8 @@ trait HS_Decks_Card_List {
 
         $html = '<div class="deck-list-row">';
         $html .= '<div class="deck-list-main">';
+        // Место в Легенде есть у колод ленты; на телефоне медаль занимает место герба.
+        $html .= empty($deck['place']) ? '' : $this->render_legend_medal($deck['place'], ' deck-list-place', 'место в Легенде');
         $html .= '<span class="deck-list-class">';
         if ($deck['class_icon_url'] !== '' && $deck['class_icon_url'] !== null) {
             $html .= '<img src="' . esc_url($deck['class_icon_url']) . '" alt="' . esc_attr($deck['class_name']) . '" width="40" height="40" loading="lazy" decoding="async">';
@@ -147,18 +149,18 @@ trait HS_Decks_Card_List {
             $html .= '</ul>';
         }
 
-        if (!empty($list['curve'])) {
-            $peak = max(1, max($list['curve']));
-            $summary = array();
-            $bars = '';
-            foreach ($list['curve'] as $cost => $amount) {
-                $summary[] = ($cost === 7 ? '7+' : $cost) . ': ' . $amount;
-                $bars .= '<span class="deck-list-curve-bar" style="height:' . (int) round($amount / $peak * 100) . '%"></span>';
-            }
-            $html .= '<div class="deck-list-curve" role="img" aria-label="' . esc_attr('Кривая маны — ' . implode(', ', $summary)) . '">' . $bars . '</div>';
-        }
+        return $html . (empty($list['curve']) ? '' : $this->render_deck_list_curve($list['curve'])) . '</div>';
+    }
 
-        return $html . '</div>';
+    private function render_deck_list_curve(array $curve) {
+        $peak = max(1, max($curve));
+        $summary = array();
+        $bars = '';
+        foreach ($curve as $cost => $amount) {
+            $summary[] = ($cost === 7 ? '7+' : $cost) . ': ' . $amount;
+            $bars .= '<span class="deck-list-curve-bar" style="height:' . (int) round($amount / $peak * 100) . '%"></span>';
+        }
+        return '<div class="deck-list-curve" role="img" aria-label="' . esc_attr('Кривая маны — ' . implode(', ', $summary)) . '">' . $bars . '</div>';
     }
 
     /**
