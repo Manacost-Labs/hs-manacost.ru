@@ -102,7 +102,7 @@ trait HS_Decks_Card_List {
         $html = '<div class="deck-list-row">';
         $html .= '<div class="deck-list-main">';
         // Место в Легенде есть у колод ленты; на телефоне медаль занимает место герба.
-        $html .= empty($deck['place']) ? '' : $this->render_legend_medal($deck['place'], ' deck-list-place');
+        $html .= empty($deck['place']) ? '' : $this->render_legend_medal($deck['place'], ' deck-list-place', 'место в Легенде');
         $html .= '<span class="deck-list-class">';
         if ($deck['class_icon_url'] !== '' && $deck['class_icon_url'] !== null) {
             $html .= '<img src="' . esc_url($deck['class_icon_url']) . '" alt="' . esc_attr($deck['class_name']) . '" width="40" height="40" loading="lazy" decoding="async">';

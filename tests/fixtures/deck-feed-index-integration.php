@@ -150,6 +150,12 @@ hs_integration_assert(
     $index_feed_ids(array('rank_max' => 100)) === array($index_record_deck, $index_tie_deck),
     'the top 100 must include the hundredth place only'
 );
+delete_post_meta($index_tie_deck, '_deck_peak');
+hs_integration_assert(
+    $index_feed_ids(array('rank_max' => 100)) === array($index_record_deck)
+        && get_post_meta($index_tie_deck, Unified_HS_Deck_Feed_Index::RANK_META, true) === (string) Unified_HS_Deck_Feed_Index::NO_RANK,
+    'a deck that lost its place must leave the top 100'
+);
 
 // deckview sets the mode term before the deck code meta; the term must follow the code.
 $index_mislabeled_deck = $index_new_deck('Feed Index Mislabeled Standard Deck', 4);

@@ -894,13 +894,13 @@ hs_integration_assert(
 
 // The feed card opens with the place of the player. Importers write it as "18" or "#18 Legend".
 $legend_card = static fn() => $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
-foreach (array('18' => array(18, 2), '#18 Legend' => array(18, 2), '7' => array(7, 1), '#12038 Legend' => array(12038, 5)) as $legend_peak => list($legend_place, $legend_digits)) {
+foreach (array('18' => array(18, 2), '#18 Legend' => array(18, 2), '7' => array(7, 1), '#12038 Legend' => array(12038, 5), '#2,710 Legend' => array(2710, 4)) as $legend_peak => list($legend_place, $legend_digits)) {
     update_post_meta($feed_deck_ids[5], '_deck_peak', $legend_peak);
     $legend_html = $legend_card();
     hs_integration_assert(
         str_contains($legend_html, '<span class="legend-place legend-place--d' . $legend_digits . '"><b>' . $legend_place . '</b></span>')
             && str_contains($legend_html, '<p class="legend-caption">место в Легенде')
-            && str_contains($legend_html, '<div class="deck-list-row"><div class="deck-list-main"><span class="legend-place legend-place--d' . $legend_digits . ' deck-list-place"><b>'),
+            && str_contains($legend_html, '<div class="deck-list-row"><div class="deck-list-main"><span class="legend-place legend-place--d' . $legend_digits . ' deck-list-place"><b>' . $legend_place . '</b><span class="screen-reader-text"> место в Легенде</span>'),
         'the medal of the feed card is wrong for ' . $legend_peak
     );
 }

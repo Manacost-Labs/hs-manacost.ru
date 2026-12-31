@@ -1676,6 +1676,11 @@ html[data-hs-theme="dark"] #hs-decks-filter-form { --feed-field: var(--hs-dark-s
         display: none;
     }
     #hs-decks-filter-form :is(.hs-filter-summary, noscript) { display: block; }
+    /* The fields work as a plain form; styles and tags are buttons of the script. */
+    #hs-decks-filter-form .hs-advanced-filters[hidden] { display: grid !important; }
+    #hs-decks-filter-form .hs-advanced-filters :is(.hs-filter-chips--styles, .hs-tags-filter) { display: none; }
+    /* The lazy loader repeats every picture in <noscript>: it must not take a column of the header. */
+    .deck-card--legend > .deck-header noscript { display: contents; }
     #hs-decks-filter-form noscript .hs-filter-toggle { background: var(--hs-filter-current, var(--hs-feed-navy)); color: #fff; }
 }
 :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
@@ -2606,7 +2611,8 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 .deck-list-place { --size: 48px; }
 .deck-card .deck-list-place { grid-area: class; }
 @media (max-width: 768px) {
-    .deck-card .deck-list-place + .deck-list-class { display: none; }
+    /* Out of sight, but a screen reader still reads the class. */
+    .deck-card .deck-list-place + .deck-list-class { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .hs-view-list .deck-card--legend:has(.deck-list-place) .deck-list-row { grid-template-columns: 48px minmax(0, 1fr) auto; }
 }
 @media (forced-colors: active) {

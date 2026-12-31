@@ -8,13 +8,16 @@ defined('ABSPATH') || exit;
 trait HS_Decks_Legend_Card {
     /** Лучшее место игрока с этой колодой. Источники пишут его как «18» или «#18 Legend»; без места — 0. */
     public static function legend_place($post_id) {
-        return preg_match('/\d+/', (string) get_post_meta($post_id, '_deck_peak', true), $match) ? (int) $match[0] : 0;
+        // Разделители тысяч («2,710») — часть числа.
+        return preg_match('/\d+(?:[\s.,]\d{3}(?!\d))*/u', (string) get_post_meta($post_id, '_deck_peak', true), $match)
+            ? (int) preg_replace('/\D+/', '', $match[0]) : 0;
     }
 
     /** Медаль с местом. Размер цифр зависит от их числа: место бывает от 1 до пятизначного. */
-    private function render_legend_medal($place, $class = '') {
+    private function render_legend_medal($place, $class = '', $note = '') {
         return $place > 0
-            ? '<span class="legend-place legend-place--d' . min(5, strlen((string) $place)) . $class . '"><b>' . (int) $place . '</b></span>'
+            ? '<span class="legend-place legend-place--d' . min(5, strlen((string) $place)) . $class . '"><b>' . (int) $place . '</b>'
+                . ($note !== '' ? '<span class="screen-reader-text"> ' . esc_html($note) . '</span>' : '') . '</span>'
             : '';
     }
 

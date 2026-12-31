@@ -1433,7 +1433,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-legend-card.php",
-        "line": 11
+        "line": 12
       },
       {
         "name": "_deck_player",
@@ -3148,7 +3148,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-legend-card.php",
-        "line": 145
+        "line": 148
       },
       {
         "name": "_wp_attachment_image_alt",
