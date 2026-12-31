@@ -411,23 +411,35 @@ $build = ['archetype' => 'Aggro DK', 'deck_code' => $code, 'class' => 'DK', 'gam
 $monthly = static fn(array $rows, int $count, string $period = 'past_30_days'): array => ['data' => [
     'criteria' => ['period' => $period], 'meta' => ['fetched_at' => $at($now), 'count' => $count], 'data' => $rows
 ]];
-$api::$catalogues['standard'] = [
-    0 => $monthly([['archetype' => 'XL Deckless Warlock', 'games' => 700, 'decks' => [$build]]], 21),
-    20 => $monthly([['archetype' => 'Aggro DK', 'games' => 999, 'decks' => [
-        ['class' => 'mage'] + $build, ['deck_code' => 'bad'] + $build, $build, $build
-    ]]], 21)
-];
+$monthlyRows = array_map(static fn($n) => ['archetype' => "Sample $n Mage", 'games' => 999, 'decks' => [$build]], range(1, 1500));
+$monthlyRows[0]['archetype'] = 'XL Deckless Warlock';
+$monthlyRows[1499] = ['archetype' => 'Aggro DK', 'games' => 999, 'decks' => [
+    ['class' => 'mage'] + $build, ['deck_code' => 'bad'] + $build, $build, $build
+]];
+$offsets = [0, 20, ...range(40, 1440, 100)];
+foreach ($offsets as $offset) {
+    $api::$catalogues['standard'][$offset] = $monthly(array_slice($monthlyRows, $offset, $offset < 40 ? 20 : 100), 1500);
+}
 $purges = $api::$pages = [];
 HS_Meta_Source::refresh();
 $before = [$api::$asked, $api::$pages];
 $item = HS_Archetypes_Data::page_item('standard', 'aggro-dk');
 check(array_column($item['decks'] ?? [], 'code') === [$code] && $item['games'] === 152 && $item['wr'] === 62.5, 'Join the exact valid monthly builds only and keep the original statistics');
-check($api::$pages === [['standard','0'],['standard','20'],['wild','0']], 'One paginated scan per format, independent of the number of rare pages');
+check($api::$pages === [...array_map(static fn($offset) => ['standard', (string) $offset], $offsets), ['wild', '0']], 'One paginated scan per format, independent of the number of rare pages');
 check(empty(HS_Archetypes_Data::page_item('standard', 'xl-deckless-warlock')['decks']), 'No other archetype inherits the build');
 $detail = HS_Archetypes_Render::detail('standard', 'aggro-dk', $sections);
 check($sections['decks'] === 1 && str_contains($detail, $code) && str_contains($detail, '30 дней') && !HS_Archetypes_Data::indexable($item), 'Render a copyable rare deck without promoting the page into the catalogue');
 check($before === [$api::$asked, $api::$pages] && $purges === [[home_url('/archetypes/aggro-dk/')]], 'No API on a page view and invalidate only changed deck pages');
 $purges = [];
+$last = $api::$catalogues['standard'][1440];
+$api::$catalogues['standard'][1440] = $monthly([], 1500);
+HS_Meta_Source::refresh();
+check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'An early empty page cannot retire builds');
+$api::$catalogues['standard'][1440] = $last;
+$api::$catalogues['standard'][0]['data']['meta']['count'] = 1501;
+HS_Meta_Source::refresh();
+check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'Refuse an oversized partial catalogue');
+$api::$catalogues['standard'][0]['data']['meta']['count'] = 1500;
 $api::$catalogues['standard'][20] = $monthly([], 0, 'past_day');
 HS_Meta_Source::refresh();
 check(!$purges && HS_Archetypes_Data::page_item('standard', 'aggro-dk')['decks'][0]['code'] === $code, 'Keep prior builds when one page is for another period');
