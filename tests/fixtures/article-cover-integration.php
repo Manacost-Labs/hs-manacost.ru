@@ -190,6 +190,42 @@ hs_integration_assert($compact_stale_parser->get_attribute('imagesrcset') === $c
 $compact_stale_parser->next_tag('LINK');
 hs_integration_assert($compact_stale_parser->get_attribute('href') === $other_cover_hint, 'compacting a cover changed an unrelated preload');
 
+// Rocket can pin the image, its responsive candidates and the hint to WebP.
+$mobile_file = $compact_cover_dir . '/2026/09/cover-768x390.jpg';
+file_put_contents($mobile_file, 'original');
+file_put_contents($mobile_file . '.webp', 'webp');
+file_put_contents($mobile_file . '.avif', 'larger');
+$webp_page = str_replace($cover_mobile_src, $cover_mobile_src . '.webp', $cover_page);
+hs_integration_assert(str_contains(Manacost_Article_Cover::optimize_html($webp_page), $cover_mobile_src . '.webp 768w'), 'a larger AVIF replaced WebP');
+file_put_contents($mobile_file . '.avif', 'av');
+$negotiated_page = Manacost_Article_Cover::optimize_html($webp_page);
+$negotiated_parser = new WP_HTML_Tag_Processor($negotiated_page);
+foreach (['LINK' => ['href', 'imagesrcset'], 'IMG' => ['src', 'srcset']] as $element => [$source, $set]) {
+    $negotiated_parser->next_tag($element);
+    hs_integration_assert($negotiated_parser->get_attribute($source) === $cover_mobile_src . '?mc-cover=1', 'cover or preload still forces WebP');
+    hs_integration_assert($negotiated_parser->get_attribute($set) === $cover_mobile_src . '?mc-cover=1 768w', 'cover responsive sources diverge');
+}
+hs_integration_assert(Manacost_Article_Cover::optimize_html($negotiated_page) === $negotiated_page, 'second cover pass changed delivery');
+$single_webp = '<html><head><link rel="preload" as="image" href="' . $cover_mobile_src . '.webp"></head><body><div class="td-post-featured-image"><img src="' . $cover_mobile_src . '.webp"></div></body></html>';
+$single_result = Manacost_Article_Cover::optimize_html($single_webp);
+hs_integration_assert(str_contains($single_result, 'src="' . $cover_mobile_src . '?mc-cover=1"') && str_contains($single_result, 'href="' . $cover_mobile_src . '?mc-cover=1"'), 'single-size cover still forces WebP');
+
+$mixed_hint = str_replace('href="' . $cover_mobile_src . '.webp"', 'type="image/webp" href="' . $cover_mobile_src . '"', $single_webp);
+$mixed_parser = new WP_HTML_Tag_Processor(Manacost_Article_Cover::optimize_html($mixed_hint));
+$mixed_parser->next_tag('LINK');
+hs_integration_assert($mixed_parser->get_attribute('href') === $cover_mobile_src . '?mc-cover=1' && null === $mixed_parser->get_attribute('type'), 'original hint no longer matches negotiated cover');
+
+$card = '<span class="hs-hdr__card-media"><img fetchpriority="high" src="' . $cover_mobile_src . '.webp" width="300"></span>';
+$with_menu = str_replace('<body>', '<body>' . $card, $single_webp);
+$menu_result = Manacost_Article_Cover::optimize_html($with_menu);
+$menu_parser = new WP_HTML_Tag_Processor($menu_result);
+$menu_parser->next_tag('IMG');
+hs_integration_assert($menu_parser->get_attribute('src') === $cover_mobile_src . '?mc-cover=1', 'hidden menu downloads the cover a second time');
+hs_integration_assert($menu_parser->get_attribute('loading') === 'lazy' && null === $menu_parser->get_attribute('fetchpriority'), 'hidden menu competes with the cover');
+$rocket_grid = '<html><head><link rel="preload" as="image" href="' . $cover_mobile_src . '.webp?mc-cover=1"></head><body><picture class="manacost-lcp-picture"><source srcset="' . $cover_mobile_src . '.webp?mc-cover=1"><img src="' . $cover_mobile_src . '.webp?mc-cover=1"></picture></body></html>';
+$grid_result = Manacost_Performance_Optimizer::restore_image_sizes($rocket_grid);
+hs_integration_assert(str_replace('.webp?mc-cover=1', '?mc-cover=1', $rocket_grid) === $grid_result, 'Rocket forced the negotiated grid back to WebP');
+
 remove_filter('upload_dir', $compact_cover_upload);
 if (null === $cover_previous_user_agent) {
     unset($_SERVER['HTTP_USER_AGENT']);
