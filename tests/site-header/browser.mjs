@@ -86,7 +86,7 @@ check(!(await page.content()).includes('Трекер'), 'No tracker button');
 const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
 check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
 check(await openOnes(page) === '', 'All dropdowns start closed');
-check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures while closed');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__figure img[loading="lazy"]').count() === 8, 'Four figures of two lazy pictures while closed');
 check(await page.locator('#hs-hdr svg').count() === 0, 'No inline SVG in the header');
 check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__caret .hs-hdr__i, #hs-hdr .hs-hdr__tools .hs-hdr__tool .hs-hdr__i').evaluateAll(icons => icons.length > 4 && icons.every(i => {
 	const s = getComputedStyle(i);
@@ -128,9 +128,9 @@ check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
 const cards = await page.locator('#hs-hdr-dd-bg .hs-hdr__card').evaluateAll(cs => cs.map(c => ({ href: c.href, text: c.textContent, shown: !c.hidden })));
 check(cards.length === 2 && cards[0].text.includes('Свежий разбор для шапки') && cards[1].text.includes('Прошлый разбор для шапки'), 'BG card: the newest fresh article, then its stand-in');
 check(cards.filter(c => c.shown).length === 1, 'BG dropdown shows one card');
-check(await page.locator('#hs-hdr-dd-bg .hs-hdr__group--card .hs-hdr__tiles').count() === 0, 'No tool while articles are fresh');
-await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-bg .hs-hdr__tile img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
-check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img').evaluateAll(imgs => imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0)), 'The open dropdown shows its four pictures');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__group--card .hs-hdr__figures').count() === 0, 'No tool while articles are fresh');
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-bg .hs-hdr__figure img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__figure img').evaluateAll(imgs => imgs.length === 8 && imgs.every(img => img.complete && img.naturalWidth > 0)), 'The open dropdown shows its pictures');
 await page.screenshot({ path: `${shots}/desktop-bg.png` });
 await page.click('[data-hs-section="bg"] .hs-hdr__caret');
 check(await openOnes(page) === '', 'The arrow closes it again');
@@ -259,7 +259,7 @@ for (const width of [1019, 1100, 1140, 1141, 1440]) {
 		const row = await crests.evaluate(name => {
 			const dd = document.getElementById(`hs-hdr-dd-${name}`), box = dd.getBoundingClientRect();
 			const names = [...dd.querySelectorAll('.hs-hdr__crest .hs-hdr__text')].map(el => el.getBoundingClientRect());
-			const links = [...dd.querySelectorAll('.hs-hdr__line .hs-hdr__link, .hs-hdr__banners .hs-hdr__tile')].map(el => el.getBoundingClientRect());
+			const links = [...dd.querySelectorAll('.hs-hdr__line .hs-hdr__link, .hs-hdr__banners .hs-hdr__figure')].map(el => el.getBoundingClientRect());
 			return {
 				crests: names.length, rows: new Set([...dd.querySelectorAll('.hs-hdr__crest')].map(el => Math.round(el.getBoundingClientRect().top))).size,
 				apart: names.every((r, i) => r.left >= box.left && r.right <= box.right && (i === 0 || r.left >= names[i - 1].right)),
@@ -287,87 +287,90 @@ await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
 await context.close();
 
-// Banners of «Колоды» and «Гайды»: one row of four equal pictures under the crests, fetched when the dropdown opens; on a
-// phone two a row, an odd last one across the row.
-for (const width of [1019, 1440]) {
-	const { context: bannerContext, page: banners } = await open(`${base}/`, width, 900);
-	const fetched = [];
-	banners.on('request', r => { if (r.url().includes('/hs-manacost-nav-menu/tiles/')) fetched.push(r.url()); });
-	for (const id of ['decks', 'guides']) {
-		const before = fetched.length;
-		await banners.click(`[data-hs-section="${id}"] .hs-hdr__caret`);
-		await banners.waitForFunction(section => [...document.querySelectorAll(`#hs-hdr-dd-${section} .hs-hdr__banners img`)].every(img => img.complete && img.naturalWidth === 480), id, { timeout: 10000 }).catch(() => {});
-		const row = await banners.locator(`#hs-hdr-dd-${id} .hs-hdr__banners .hs-hdr__tile`).evaluateAll(items => {
-			const boxes = items.map(item => item.getBoundingClientRect());
-			const box = items[0].closest('.hs-hdr__dd').getBoundingClientRect();
-			return { count: items.length, tops: new Set(boxes.map(b => b.top)).size, widths: new Set(boxes.map(b => Math.round(b.width))).size, inside: boxes.every(b => b.left >= box.left && b.right <= box.right), drawn: items.every(item => item.querySelector('img').naturalWidth === 480), named: items.every(item => { const text = item.querySelector('.hs-hdr__text'); return text.scrollWidth <= item.clientWidth - 24; }) };
-		});
-		check(row.count === 4 && row.tops === 1 && row.widths === 1 && row.inside && row.drawn && row.named, `Banners of ${id} at ${width}px: ${JSON.stringify(row)}`);
-		check(before === (id === 'decks' ? 0 : 4) && fetched.length === before + 4, `Banners of ${id} are fetched on open, once: ${fetched.length}`);
-	}
-	await bannerContext.close();
-}
-{
-	const { context: phoneContext, page: phone } = await open(`${base}/`, 390, 844, true);
-	await phone.click('.hs-hdr__menu');
-	await phone.click('[data-hs-open="guides"]');
-	const boxes = await phone.locator('#hs-hdr-lv-guides .hs-hdr__tile').evaluateAll(items => items.map(item => { const b = item.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; }));
-	check(boxes.length === 3 && boxes[0][1] === boxes[1][1] && boxes[2][1] > boxes[0][1] && boxes[2][2] >= boxes[0][2] * 2, `Phone: three pictures of «Гайды» without a hole: ${JSON.stringify(boxes)}`);
-	await phone.locator('#hs-hdr-lv-guides .hs-hdr__tile').first().evaluate(item => item.setAttribute('aria-current', 'page'));
-	check(await reaches(phone, () => getComputedStyle(document.querySelector('#hs-hdr-lv-guides .hs-hdr__tile'), '::after').opacity === '1'), 'The picture of the current page keeps its gold frame');
-	await phoneContext.close();
-}
-
-// Figures of «Мета»: two pictures a tile, fetched when the menu opens. The hero stands over the top edge of its tile and
-// leaves neither its other sides nor the menu; the scene keeps the hero's scale; the name is inside. Two a row, four on a tablet.
+// Figures: two pictures a tile, fetched when their menu opens. The hero stands over the top edge of its tile, covers no
+// words above it and leaves neither the other sides nor the menu; the scene keeps the hero's scale; the name is inside.
+// Two a row, one full row under the crests of a wide dropdown and on a tablet; an odd last one takes the whole row of a phone.
 for (const [width, perRow] of [[1440, 2], [1019, 2], [768, 4], [599, 2], [390, 2], [320, 2]]) {
 	const desktop = width >= 1019;
 	const { context: figureContext, page: figures } = await open(`${base}/`, width, 900, !desktop);
 	const fetched = new Set();
 	figures.on('request', r => { if (r.url().includes('/hs-manacost-site-header/figures/')) fetched.add(r.url()); });
-	const menu = desktop ? '#hs-hdr-dd-meta' : '#hs-hdr-lv-meta';
 	if (!desktop) {
 		await figures.click('.hs-hdr__menu');
 	}
-	check(fetched.size === 0, `No figure is fetched before «Мета» opens at ${width}px`);
-	await figures.click(desktop ? '[data-hs-section="meta"] .hs-hdr__caret' : '[data-hs-open="meta"]');
-	await figures.waitForFunction(root => [...document.querySelectorAll(`${root} .hs-hdr__figure img`)].every(img => img.complete && img.naturalWidth === 490), menu, { timeout: 10000 }).catch(() => {});
-	await figures.evaluate(root => document.querySelector(root).scrollIntoView({ block: 'center' }), menu);
-	await figures.waitForTimeout(400);
-	const drawn = await figures.locator(`${menu} .hs-hdr__figure`).evaluateAll((items, root) => {
-		const box = document.querySelector(root).getBoundingClientRect();
-		const tops = items.map(item => Math.round(item.getBoundingClientRect().top));
-		const back = document.querySelector(`${root} .hs-hdr__back`), bar = back?.getBoundingClientRect();
-		return {
-			perRow: tops.filter(top => top === tops[0]).length,
-			back: !back || document.elementFromPoint(bar.right - 4, bar.bottom - 2)?.closest('button') === back,
-			sideways: document.documentElement.scrollWidth > innerWidth || document.querySelector(root).scrollWidth > document.querySelector(root).clientWidth,
-			tiles: items.map(item => {
-				const tile = item.getBoundingClientRect(), hero = item.querySelector('.hs-hdr__figure-art img').getBoundingClientRect(), name = item.querySelector('.hs-hdr__text').getBoundingClientRect();
-				return {
-					loaded: [...item.querySelectorAll('img')].map(img => `${img.naturalWidth}x${img.naturalHeight}`).join() === '490x268,490x328',
-					over: hero.top < tile.top - 15 && hero.top > box.top,
-					// The hero below reaches over the row gap with transparent pixels: every edge of a tile still opens its own link.
-					pressed: [[0.5, 5], [0.9, 5], [0.7, tile.height - 5], [0.1, tile.height - 5]].every(([x, y]) => document.elementFromPoint(tile.left + tile.width * x, tile.top + y)?.closest('a') === item),
-					scale: tile.width / tile.height <= 490 / 268 + 0.01,
-					named: name.left >= tile.left && name.right <= tile.right && name.top > tile.top && name.bottom <= tile.bottom,
-				};
-			}),
-		};
-	}, menu);
-	check(drawn.tiles.length === 4 && drawn.perRow === perRow && drawn.back && !drawn.sideways && drawn.tiles.every(tile => Object.values(tile).every(Boolean)), `Figures at ${width}px: ${JSON.stringify(drawn)}`);
-	check(fetched.size === 8, `Eight figure pictures at ${width}px, each fetched once: ${fetched.size}`);
-	const frame = () => figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => getComputedStyle(item, '::after').opacity);
-	check(await frame() === '0', `No figure is framed when «Мета» opens at ${width}px`);
-	await figures.screenshot({ path: `${shots}/figures-${width}.png` });
-	if (desktop) {
-		await figures.focus('[data-hs-section="meta"] .hs-hdr__caret');
-		await figures.keyboard.press('Tab');
-		check(await figures.evaluate(root => document.activeElement === document.querySelector(`${root} .hs-hdr__figure`), menu), 'Tab goes from the arrow to the first figure');
-		check(await reaches(figures, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused figure shows its gold frame');
-	} else {
-		await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => item.setAttribute('aria-current', 'page'));
-		check(await reaches(figures, () => getComputedStyle(document.querySelector('#hs-hdr-lv-meta .hs-hdr__figure'), '::after').opacity === '1'), 'The figure of the current page keeps its gold frame');
+	for (const id of ['meta', 'bg', 'decks', 'guides']) {
+		const menu = `#hs-hdr-${desktop ? 'dd' : 'lv'}-${id}`;
+		// Phones have «Потасовки» on the first level.
+		const count = !desktop && id === 'guides' ? 3 : 4;
+		const row = Math.min(count, desktop && ['decks', 'guides'].includes(id) ? 4 : perRow);
+		const before = fetched.size;
+		await figures.click(desktop ? `[data-hs-section="${id}"] .hs-hdr__caret` : `[data-hs-open="${id}"]`);
+		await figures.waitForFunction(root => [...document.querySelectorAll(`${root} .hs-hdr__figure img`)].every(img => img.complete && img.naturalWidth === 490), menu, { timeout: 10000 }).catch(() => {});
+		await figures.evaluate(root => document.querySelector(`${root} .hs-hdr__figure`).scrollIntoView({ block: 'center' }), menu);
+		await figures.waitForTimeout(400);
+		const drawn = await figures.locator(`${menu} .hs-hdr__figure`).evaluateAll((items, root) => {
+			const box = document.querySelector(root).getBoundingClientRect();
+			const tiles = items.map(item => item.getBoundingClientRect());
+			const back = document.querySelector(`${root} .hs-hdr__back`), bar = back?.getBoundingClientRect();
+			const words = [...document.querySelectorAll(`${root} .hs-hdr__text, ${root} .hs-hdr__gtitle`)].filter(el => !el.closest('.hs-hdr__figure') && el.offsetWidth > 1).map(el => {
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				return range.getBoundingClientRect();
+			});
+			// Whether the hero itself, not the transparent part of its picture, lies over the words.
+			const covers = (img, hero, word) => {
+				const left = Math.max(hero.left, word.left), top = Math.max(hero.top, word.top), wide = Math.min(hero.right, word.right) - left, high = Math.min(hero.bottom, word.bottom) - top;
+				if (wide < 1 || high < 1) return false;
+				const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(hero.width), height: Math.ceil(hero.height) }), pen = canvas.getContext('2d');
+				pen.drawImage(img, 0, 0, hero.width, hero.height);
+				return pen.getImageData(left - hero.left, top - hero.top, wide, high).data.some((value, at) => at % 4 === 3 && value > 64);
+			};
+			return {
+				perRow: tiles.filter(tile => Math.round(tile.top) === Math.round(tiles[0].top)).length,
+				// Pictures far below the heading leave it alone, and it may be scrolled away.
+				back: !back || tiles[0].top - bar.bottom > 60 || document.elementFromPoint(bar.right - 4, bar.bottom - 2)?.closest('button') === back,
+				sideways: document.documentElement.scrollWidth > innerWidth || document.querySelector(root).scrollWidth > document.querySelector(root).clientWidth,
+				tiles: items.map((item, i) => {
+					const tile = tiles[i], hero = item.querySelector('.hs-hdr__figure-art img').getBoundingClientRect(), name = item.querySelector('.hs-hdr__text').getBoundingClientRect();
+					const wide = tile.width > tiles[0].width * 1.5;
+					return {
+						loaded: [...item.querySelectorAll('img')].map(img => `${img.naturalWidth}x${img.naturalHeight}`).join() === '490x268,490x328',
+						over: hero.top < tile.top - 15 && hero.top > box.top,
+						clear: words.every(word => !covers(item.querySelector('.hs-hdr__figure-art img'), hero, word)),
+						// The hero below reaches over the row gap with transparent pixels: every edge of a tile still opens its own link.
+						pressed: [[0.5, 5], [0.9, 5], [0.7, tile.height - 5], [0.1, tile.height - 5]].every(([x, y]) => document.elementFromPoint(tile.left + tile.width * x, tile.top + y)?.closest('a') === item),
+						shape: wide ? i === items.length - 1 && i % 2 === 0 && Math.abs(tile.height - tiles[0].height) <= 2 : tile.width / tile.height <= 490 / 268 + 0.01 && Math.abs(tile.width - tiles[0].width) <= 1,
+						full: i < items.length - 1 || Math.abs(tile.right - item.closest('ul').getBoundingClientRect().right) <= 1,
+						named: name.left >= tile.left && name.right <= tile.right && name.top > tile.top && name.bottom <= tile.bottom,
+					};
+				}),
+			};
+		}, menu);
+		check(drawn.tiles.length === count && drawn.perRow === row && drawn.back && !drawn.sideways && drawn.tiles.every(tile => Object.values(tile).every(Boolean)), `Figures of ${id} at ${width}px: ${JSON.stringify(drawn)}`);
+		check(fetched.size === before + count * 2, `Pictures of ${id} at ${width}px are fetched when it opens, each once: ${before}, then ${fetched.size}`);
+		check(await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => getComputedStyle(item, '::after').opacity) === '0', `No figure is framed when ${id} opens at ${width}px`);
+		await figures.screenshot({ path: `${shots}/figures-${id}-${width}.png` });
+		if (!desktop) {
+			await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => item.setAttribute('aria-current', 'page'));
+			check(await reaches(figures, root => getComputedStyle(document.querySelector(`${root} .hs-hdr__figure`), '::after').opacity === '1', menu), `The figure of the current page keeps its gold frame in ${id}`);
+			await figures.click(`${menu} .hs-hdr__back`);
+		} else if (id === 'meta') {
+			// While the pictures are on their way (hs-smooth-loading marks them so), only the scene has a ground.
+			const ground = await figures.locator(`${menu} .hs-hdr__figure`).first().evaluate(item => [...item.querySelectorAll('img')].map(img => {
+				const classes = img.className;
+				img.setAttribute('data-hs-skeleton', '');
+				img.className += ' lazyloading';
+				const { backgroundColor, animationName } = getComputedStyle(img);
+				img.removeAttribute('data-hs-skeleton');
+				img.className = classes;
+				return backgroundColor !== 'rgba(0, 0, 0, 0)' || animationName !== 'none';
+			}));
+			check(ground.join() === 'true,false', `Loading ground of the scene and of the hero: ${ground}`);
+			await figures.focus('[data-hs-section="meta"] .hs-hdr__caret');
+			await figures.keyboard.press('Tab');
+			check(await figures.evaluate(root => document.activeElement === document.querySelector(`${root} .hs-hdr__figure`), menu), 'Tab goes from the arrow to the first figure');
+			check(await reaches(figures, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused figure shows its gold frame');
+		}
 	}
 	await figureContext.close();
 }

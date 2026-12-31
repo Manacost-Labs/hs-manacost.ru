@@ -11,9 +11,6 @@ defined( 'ABSPATH' ) || exit;
 /** Builds the header HTML. Everything visible is escaped here; the tree holds plain text and site paths. */
 final class HS_Manacost_Site_Header_Render {
 
-	/** Picture sizes of hs-manacost-nav-menu/tiles/ (width, height). */
-	private const TILE_SIZE = array( 480, 210 );
-
 	/** Picture sizes of classes/ (ops/site-header/build-class-art.py). */
 	private const HERO_SIZE = array( 288, 144 );
 
@@ -36,7 +33,7 @@ final class HS_Manacost_Site_Header_Render {
 	private const WIDE = array(
 		'heroes'  => 'heroes',
 		'crests'  => 'classes',
-		'banners' => 'tiles',
+		'banners' => 'figures',
 		'line'    => 'list',
 	);
 
@@ -188,7 +185,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * A group of links, titled or not: list rows, picture tiles, figures or banners, class crests or class pictures.
+	 * A group of links, titled or not: list rows, figures, class crests or class pictures.
 	 *
 	 * @param array<string, mixed> $group Group.
 	 * @param string               $key   Unique id part.
@@ -196,7 +193,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
 	 */
 	private static function group( array $group, string $key, string $here, string $where ): string {
-		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'figures', 'classes', 'heroes', 'crests', 'banners', 'line' ), true ) ? (string) $group['layout'] : 'list';
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'figures', 'classes', 'heroes', 'crests', 'banners', 'line' ), true ) ? (string) $group['layout'] : 'list';
 		$title  = (string) ( $group['title'] ?? '' );
 		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
 		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
@@ -219,12 +216,13 @@ final class HS_Manacost_Site_Header_Render {
 	 */
 	private static function item( array $item, string $layout, string $here ): string {
 		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? HS_Manacost_Site_Header_Posts::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
-		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>' . self::badge( $item );
-		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
-		if ( in_array( $layout, array( 'tiles', 'banners' ), true ) ) {
-			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
-		}
-		if ( 'figures' === $layout ) {
+		$label = esc_html( (string) ( $item['label'] ?? '' ) );
+		// A figure's name stands one word a line (site-header.css), and «Тир-лист» is one word.
+		$figure = in_array( $layout, array( 'figures', 'banners' ), true );
+		$label  = $figure ? (string) preg_replace( '/\S+-\S+/u', '<span class="hs-hdr__word">$0</span>', $label ) : $label;
+		$text   = '<span class="hs-hdr__text">' . $label . '</span>' . self::badge( $item );
+		$class  = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
+		if ( $figure ) {
 			return self::link( 'hs-hdr__figure', $url, self::figure_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
 		}
 		if ( 'heroes' === $layout ) {
@@ -335,7 +333,7 @@ final class HS_Manacost_Site_Header_Render {
 		}
 		$tool = (array) ( $card['tool'] ?? array() );
 		if ( ! $options && $tool ) {
-			$options[] = array( '<ul class="hs-hdr__tiles hs-hdr__tiles--one"', '><li>' . self::item( $tool, 'tiles', '' ) . '</li></ul>' );
+			$options[] = array( '<ul class="hs-hdr__figures hs-hdr__figures--one"', '><li>' . self::item( $tool, 'figures', '' ) . '</li></ul>' );
 		}
 		if ( ! $options ) {
 			return '';
@@ -544,7 +542,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Class picture from classes/, lazy like the tiles: a closed dropdown or phone level downloads nothing, the browser
+	 * Class picture from classes/, lazy: a closed dropdown or phone level downloads nothing, the browser
 	 * fetches the pictures when the Arena menu opens. '' if unknown.
 	 *
 	 * @param string $name Picture name (class without dashes, or neutral).
@@ -562,7 +560,7 @@ final class HS_Manacost_Site_Header_Render {
 
 	/**
 	 * Pictures of a figure tile from figures/: the scene and its hero, who stands over the top edge of the tile. Lazy
-	 * like the tiles; '' if either is missing.
+	 * like the class pictures; '' if either is missing.
 	 *
 	 * @param string $name Picture name.
 	 */
@@ -582,22 +580,5 @@ final class HS_Manacost_Site_Header_Render {
 			$html             .= '<span class="hs-hdr__figure-' . $layer . '" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
 		}
 		return $html;
-	}
-
-	/**
-	 * Tile picture from hs-manacost-nav-menu/tiles/, lazy (a closed dropdown downloads nothing); '' if unknown.
-	 *
-	 * @param string $name Picture name.
-	 */
-	private static function tile_art( string $name ): string {
-		$file = dirname( __DIR__ ) . '/hs-manacost-nav-menu/tiles/' . $name . '.webp';
-		if ( 1 !== preg_match( '/^[a-z0-9-]{2,32}$/', $name ) || ! is_readable( $file ) ) {
-			return '';
-		}
-		static $versions = array();
-		// Each tile shows twice (dropdown and phone level): hash its file once per request.
-		$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
-		$src               = plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-site-header.php' ) . 'hs-manacost-nav-menu/tiles/' . $name . '.webp?ver=' . $versions[ $file ];
-		return '<span class="hs-hdr__tile-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::TILE_SIZE[0] . '" height="' . self::TILE_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
 	}
 }

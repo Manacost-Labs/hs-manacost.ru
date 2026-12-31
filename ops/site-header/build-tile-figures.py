@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Build the pictures of the «Мета» tiles in the header menu (hs-manacost-site-header/figures/).
+"""Build the picture tiles of the header menu (hs-manacost-site-header/figures/).
 
-A tile has two pictures: `<name>-scene.webp`, the art without its hero, and `<name>.webp`, the hero alone on a
-transparent ground, taller than the tile by POP, so that horns or a crown stand over its edge. Both are drawn at twice
-the size of a desktop tile (245x134). The hero is cut out with ops/site-header/figures/<name>.png (white is the hero;
-made once with BiRefNet, then cleaned by hand). Sources are official art: hero skins come from the reader banners of
-this repository, card art from art.hearthstonejson.com.
+A tile has two pictures: `<name>-scene.webp`, the ground, and `<name>.webp`, the hero alone on a transparent ground,
+taller than the tile by POP, so that horns or a crown stand over its edge. Both are drawn at twice the size of a
+desktop tile (245x134). Card art is square, too narrow for a tile, so such a hero stands in the scene of another card,
+a location; a banner is wide enough and keeps its own scene with the hero painted over. The hero is cut out with
+ops/site-header/figures/<name>.png (white is the hero; made once with BiRefNet, then cleaned by hand). Sources are
+official art: card art from art.hearthstonejson.com, hero skins from the reader banners of this repository.
 
     python3 ops/site-header/build-tile-figures.py            # draw, write, print sizes
     python3 ops/site-header/build-tile-figures.py --check    # verify the committed files (size, dimensions, budget)
 
 Drawing needs Pillow with WebP support and numpy, `--check` neither. To change a hero: a new source and mask, then
-`scale`, `left` and `top`, and a look at the open menu.
+`scale`, `left`, `top` and a scene, and a look at the open menu.
 """
 
 from __future__ import annotations
@@ -37,8 +38,17 @@ CARD_ART = "https://art.hearthstonejson.com/v1/512x/{card}.jpg"
 SCENE = (490, 268)
 POP = 60  # how far the hero's picture reaches over the tile, in picture pixels
 HERO = (SCENE[0], SCENE[1] + POP)
-SCENE_BUDGET, HERO_BUDGET = 14 * 1024, 26 * 1024
+SCENE_BUDGET, HERO_BUDGET = 24 * 1024, 34 * 1024
 GLOW = 0.5  # strength of the scene's light behind the hero
+SHADE = 0.6  # and of the hero's shadow on a scene of its own
+
+
+class Scene(NamedTuple):
+    source: str
+    left: int  # crop in source pixels; its height follows from the tile's shape
+    top: int
+    width: int
+    flip: bool = False
 
 
 class Figure(NamedTuple):
@@ -46,15 +56,28 @@ class Figure(NamedTuple):
     scale: float  # picture pixels per source pixel
     left: int  # where the source's left edge stands in the picture
     top: int  # where its top edge stands, counted from the top of the hero's picture
-    trim: tuple[int, int] = (0, 0)  # white margins of a card's art, left and right
+    scene: Scene | None = None  # None: the hero's own art, wide enough only in a banner
     light: float = 1.0  # brightness of the hero, for one as dark as the menu around the tile
+    flip: bool = False  # mirrored: art that cuts the hero off on its left side
 
 
 FIGURES = {
     "meta": Figure("sinestra-c6e00852.webp", 0.57, -363, 9),
-    "archetypes": Figure("metal-king-c6e00852.webp", 0.6, -403, -1),
-    "library": Figure("card:KAR_009", 0.67, 183, 12, (66, 66)),
-    "expansions": Figure("card:BE_017", 0.96, 112, -8, (68, 63), 1.18),
+    "archetypes": Figure("metal-king-c6e00852.webp", 0.6, -403, -1, Scene("card:TTN_090", 8, 70, 496)),
+    "library": Figure("card:KAR_009", 0.67, 183, 12, Scene("card:REV_371", 0, 130, 512)),
+    "expansions": Figure("card:BE_017", 0.96, 112, -8, Scene("card:CATA_584", 0, 75, 512, True), 1.18),
+    "wild": Figure("card:WW_0700", 0.7, 165, -4, Scene("card:WW_001t11", 0, 140, 512)),
+    "collections": Figure("card:HERO_03be", 0.7, 133, -4, Scene("card:VAC_923t", 0, 100, 512), 1.0, True),
+    "fun": Figure("card:BOT_914", 0.8, 100, -10, Scene("card:TOY_359", 12, 70, 490)),
+    "streamers": Figure("card:BG25_HERO_105", 0.75, 139, -50, Scene("card:JAM_009", 0, 100, 512)),
+    "strategies": Figure("card:LOE_077", 0.7, 175, -16, Scene("card:TLC_100t1", 0, 100, 512)),
+    "games": Figure("card:TB_BaconShop_HERO_17", 0.68, 150, -10, Scene("card:BE_561", 0, 100, 512)),
+    "heroes": Figure("card:TB_BaconShop_HERO_10", 0.66, 153, -4, Scene("card:REV_602", 0, 110, 512)),
+    "timewarp": Figure("card:WON_041", 0.85, 110, -62, Scene("card:TIME_436t2", 0, 90, 512)),
+    "newbies": Figure("card:EX1_015", 0.75, 107, -14, Scene("card:TIME_044t1", 0, 110, 512), 1.0, True),
+    "brawls": Figure("card:WW_423", 0.95, 90, -34, Scene("card:WW_359t", 16, 80, 480)),
+    "authors": Figure("card:HERO_06af", 0.68, 150, -2, Scene("card:VAC_334", 0, 90, 512)),
+    "guides": Figure("card:EX1_100", 0.72, 130, -24, Scene("card:WON_053t6", 0, 110, 512)),
 }
 
 
@@ -109,30 +132,29 @@ def without_hero(art, mask):
     return art * (1 - grown[..., None]) + filled * grown[..., None]
 
 
-def draw_scene(art, mask, size: tuple[int, int], place: tuple[int, int]) -> Image.Image:
-    """The tile's ground: past the left edge of the art it goes on as its own soft reflection."""
-    middle = without_hero(art, mask)
-    rows = [np.concatenate((part[:, ::-1], part, part[:, ::-1]), 1) for part in (middle[::-1], middle)]
-    wide = picture(np.concatenate((*rows, rows[0]))).resize((size[0] * 3, size[1] * 3), Image.LANCZOS)
-    left, top = size[0] - place[0], size[1] - place[1] + POP
-    scene = wide.crop((left, top, left + SCENE[0], top + SCENE[1]))
-    if place[0] <= 0:
-        return scene
-    fade = 50
-    sharp = Image.new("L", SCENE)
-    sharp.paste(255, (place[0] + fade, 0, *SCENE))
-    return Image.composite(scene, scene.filter(ImageFilter.GaussianBlur(26)), sharp.filter(ImageFilter.GaussianBlur(fade / 2)))
+def draw_scene(figure: Figure, art, mask, size: tuple[int, int], place: tuple[int, int]) -> Image.Image:
+    """The tile's ground: a sharp piece of its own art, or the source itself with the hero painted over."""
+    if not figure.scene:
+        return picture(without_hero(art, mask)).resize(size, Image.LANCZOS).crop((-place[0], POP - place[1], SCENE[0] - place[0], POP - place[1] + SCENE[1]))
+    name, left, top, width, flip = figure.scene
+    crop = source(name).crop((left, top, left + width, top + round(width * SCENE[1] / SCENE[0])))
+    scene = (ImageOps.mirror(crop) if flip else crop).resize(SCENE, Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 40, 2))
+    # A soft shadow parts the hero from a ground as rich as itself.
+    shade = Image.new("L", HERO)
+    shade.paste(picture(mask * 255).resize(size, Image.LANCZOS), place)
+    shade = shade.filter(ImageFilter.GaussianBlur(16)).crop((0, POP, *HERO)).point(lambda value: round(value * SHADE))
+    return Image.composite(Image.new("RGB", SCENE), scene, shade)
 
 
 def draw(name: str, figure: Figure) -> tuple[Image.Image, Image.Image]:
     art, mask = source(figure.source), Image.open(MASKS / f"{name}.png").convert("L")
     if art.size != mask.size:
         raise SystemExit(f"{name}: art {art.size}, mask {mask.size}")
-    box = (figure.trim[0], 0, art.width - figure.trim[1], art.height)
-    art, mask = np.asarray(art.crop(box), "float32"), np.asarray(mask.crop(box), "float32") / 255
-    size = (round(art.shape[1] * figure.scale), round(art.shape[0] * figure.scale))
-    place = (figure.left + round(figure.trim[0] * figure.scale), figure.top)
-    scene, hero = draw_scene(art, mask, size, place), cut_hero(art, mask, figure, size, place)
+    if figure.flip:
+        art, mask = ImageOps.mirror(art), ImageOps.mirror(mask)
+    art, mask = np.asarray(art, "float32"), np.asarray(mask, "float32") / 255
+    size, place = (round(art.shape[1] * figure.scale), round(art.shape[0] * figure.scale)), (figure.left, figure.top)
+    scene, hero = draw_scene(figure, art, mask, size, place), cut_hero(art, mask, figure, size, place)
 
     # A faint light of the scene behind the hero: dark horns would be lost on the dark menu above the tile.
     colour = scene.crop((SCENE[0] // 2, 0, SCENE[0], 40)).resize((1, 1), Image.BOX).getpixel((0, 0))
@@ -142,7 +164,7 @@ def draw(name: str, figure: Figure) -> tuple[Image.Image, Image.Image]:
 
 
 def encode(image: Image.Image, budget: int) -> bytes:
-    for quality in range(86, 40, -3):
+    for quality in range(80, 40, -3):
         buffer = io.BytesIO()
         image.save(buffer, "WEBP", quality=quality, alpha_quality=90, method=6)
         if buffer.tell() <= budget:
