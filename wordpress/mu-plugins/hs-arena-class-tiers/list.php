@@ -191,9 +191,9 @@ final class HS_Arena_Class_Tiers_List {
 			'Забегов'               => self::drafts( (float) $figures['drafts'] ),
 			'За сутки'              => self::signed( $figures['day'] ),
 		);
-
-		$list[ '' === $change ? 'За месяц' : $change ] = self::signed( $figures['month'] );
-
+		if ( '' !== $change ) {
+			$list[ $change ] = self::signed( $figures['month'] );
+		}
 		$html = '';
 		foreach ( $list as $title => $value ) {
 			$html .= '<div><dt>' . esc_html( $title ) . '</dt><dd>' . $value . '</dd></div>';

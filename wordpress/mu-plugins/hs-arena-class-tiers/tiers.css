@@ -339,7 +339,9 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 #hs-arena-class-tiers .hs-act-change.is-up { color: var(--hs-tool-good); }
 #hs-arena-class-tiers .hs-act-change.is-down { color: var(--hs-bad); }
 
+/* In the last column, also while there is no change to show. */
 #hs-arena-class-tiers .hs-act-chevron {
+	grid-column: -2 / -1;
 	width: 24px;
 	height: 24px;
 	fill: var(--act-muted);
@@ -547,7 +549,8 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 		flex: 1 1 auto;
 		padding: 0 2px;
 		font-size: 14px;
-		white-space: nowrap;
+		line-height: 17px;
+		white-space: normal;
 	}
 
 	#hs-arena-class-tiers .hs-act-tier {

@@ -18,7 +18,7 @@ final class HS_Arena_Class_Tiers_Data {
 	public const SOURCE = 'hsreplay_arena';
 
 	/**
-	 * Playable classes: HSReplay deck_class id and Russian name, keyed by the HSReplay slug (also the icon file name).
+	 * Playable classes: HSReplay deck_class id and Russian name, keyed by the HSReplay slug (also the art file name).
 	 */
 	public const CLASSES = array(
 		'deathknight' => array( 1, 'Рыцарь смерти' ),

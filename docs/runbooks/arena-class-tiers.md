@@ -23,9 +23,9 @@ the page ran (or the days seeded by the step below).
   7+ share, pick rate, runs (the word «мало» after a number under 150), the win rate line of the period
   (own scale per row, at least six points high) and its change. A narrow tablet moves the runs into the
   open row; a phone row shows one figure.
-- The period is the last 30 stored days. The column is called «За месяц» once 27 days are stored, and
-  «С 9 декабря» before that; it is absent while there is one day. The change counts from the first day of
-  the period that has the class.
+- The period is the last stored day and the 30 days before it. The column is called «За месяц» when the
+  first and the last stored day of the period are at least 27 days apart, and «С 9 декабря» before that; it
+  is absent while there is one day. The change counts from the first day of the period that has the class.
 - An open row (native `<details>`, several may be open) shows the win rate of the class by day over the
   grey lines of the others, the patches released inside the shown days, and the pages of the class: cards,
   12-win decks, legendary groups. On a tablet and a phone it also has all six figures. The lines are

@@ -368,6 +368,7 @@ check(substr_count($html, '<span class="hs-act-few"') === 4 && str_contains($row
 // The bar of a row grows from 50% on the shared scale of the list.
 check(preg_match('/<span class="hs-act-track" style="--mid:([0-9.]+)%"><i class="is-up" style="left:([0-9.]+)%;width:([0-9.]+)%">/', $first, $bar) === 1 && $bar[1] === $bar[2] && abs((float) $bar[2] + (float) $bar[3] - (53.1 - 35.5) / 19 * 100) < 0.02, 'A strong class grows right from 50%: ' . implode(' ', array_slice($bar, 1)));
 check(preg_match('/<i class="is-down" style="left:([0-9.]+)%;width:([0-9.]+)%">/', $row_of($html, 'demonhunter'), $bar) === 1 && abs((float) $bar[1] + (float) $bar[2] - (50 - 35.5) / 19 * 100) < 0.02, 'A weak class grows left up to 50%: ' . implode(' ', array_slice($bar, 1)));
+check(str_contains(HS_Arena_Class_Tiers_Charts::spark(['2026-12-01' => ['mage' => [50.0, 1.0, 1.0, 10.0]], '2026-12-02' => ['mage' => [50.7, 1.0, 1.0, 10.0]]], 'mage'), 'points="0,550 1000,450"'), 'A wobble of a few tenths stays almost flat in the row');
 check(HS_Arena_Class_Tiers_Charts::axis(['mage' => [53.2, 1.0, 1.0, 10.0], 'druid' => [51.1, 1.0, 1.0, 10.0]]) === [49.5, 54.5], '50% stays on the scale when every class is above it');
 
 // Order buttons wait for the script; without it the list keeps its tiers.
@@ -406,11 +407,12 @@ check(str_contains($html, '<a href="https://hs-manacost.ru/arena/legendary-group
 // Patch inside the shown days.
 $with_patch = $kept;
 $with_patch['patches'][] = ['version' => '37.2', 'at' => strtotime('2026-12-04T15:00:00Z'), 'url' => ''];
-check(substr_count(HS_Arena_Class_Tiers_Render::page($with_patch), '<span class="hs-act-patch" style="--x:33.33%">Патч 37.2</span>') === 11, 'Patch released inside the shown days is marked on every chart');
+$patched = HS_Arena_Class_Tiers_Render::page($with_patch);
+check(substr_count($patched, '<span class="hs-act-patch" style="--x:33.33%">Патч 37.2</span>') === 11 && substr_count($patched, '%, патч 37.2 от 4 декабря">') === 11, 'Patch released inside the shown days is marked on every chart and named in its description');
 $one_day = $kept;
 $one_day['history'] = array_slice($kept['history'], -1, null, true);
 $single = HS_Arena_Class_Tiers_Render::page($one_day);
-check(str_contains($single, '<ol class="hs-act-list">') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-trend') && !str_contains($single, 'data-sort="month"') && !str_contains($single, 'График появится'), 'One day: the list without lines, charts, the change column or a placeholder');
+check(str_contains($single, '<ol class="hs-act-list">') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-trend') && !str_contains($single, 'data-sort="month"') && !str_contains($single, 'За месяц') && !str_contains($single, 'График появится'), 'One day: the list without lines, charts, the change column or a placeholder');
 $empty = HS_Arena_Class_Tiers_Render::page(['classes' => [], 'fetched_at' => 0, 'history' => [], 'patches' => []]);
 check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-cat-head__stats') && !str_contains($empty, 'hs-act-list'), 'Empty state: band without counters, a way to the Arena decks');
 $GLOBALS['categories'] = [];

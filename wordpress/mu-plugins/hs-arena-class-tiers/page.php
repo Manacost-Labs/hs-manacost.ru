@@ -48,11 +48,11 @@ final class HS_Arena_Class_Tiers_Page {
 		// Deck cards on the overview open their sheet in the site lightbox, whatever other Arena pages do.
 		add_filter( 'hs_manacost_lightbox_should_enqueue', array( self::class, 'lightbox' ) );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
-		// Class art below the tier list loads lazily through the browser, not WP Rocket's script.
+		// Card art of the overview loads lazily through the browser, not WP Rocket's script.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_style' ) );
 		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_style' ) );
-		// Chart controls must answer the first tap, not wait for optimizer-delayed scripts.
+		// Order buttons must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		// Switching the page off or on must not leave cached copies of the old state.
@@ -218,7 +218,7 @@ final class HS_Arena_Class_Tiers_Page {
 	}
 
 	/**
-	 * Keep the page styles whole: chart states and sorted tables use selectors absent from the first paint.
+	 * Keep the page styles whole: open rows and the other orders use selectors absent from the first paint.
 	 *
 	 * @param mixed $exclusions Optimizer rules.
 	 * @return mixed

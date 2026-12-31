@@ -113,7 +113,7 @@ final class HS_Arena_Class_Tiers_Charts {
 			if ( count( $values ) < 2 ) {
 				continue;
 			}
-			$words          = HS_Arena_Class_Tiers_Data::name( $key ) . ': процент побед по дням' . $span . ', от ' . HS_Arena_Class_Tiers_Format::percent( min( $values ) ) . ' до ' . HS_Arena_Class_Tiers_Format::percent( max( $values ) );
+			$words          = HS_Arena_Class_Tiers_Data::name( $key ) . ': процент побед по дням' . $span . ', от ' . HS_Arena_Class_Tiers_Format::percent( min( $values ) ) . ' до ' . HS_Arena_Class_Tiers_Format::percent( max( $values ) ) . $marks[2];
 			$charts[ $key ] = '<figure class="hs-act-trend" role="img" aria-label="' . esc_attr( $words ) . '">' . $marks[1]
 				. '<div class="hs-act-trend__plot"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" focusable="false">' . $grid . $marks[0]
 				. '<use href="#hs-act-lines"/><use class="is-active" href="#hs-act-line-' . esc_attr( $key ) . '"/></svg>' . $labels . '</div></figure>';
@@ -143,23 +143,26 @@ final class HS_Arena_Class_Tiers_Charts {
 	 *
 	 * @param string[]                                           $days    Days.
 	 * @param list<array{version: string, at: int, url: string}> $patches Patches.
-	 * @return array{0: string, 1: string} SVG lines, HTML labels.
+	 * @return array{0: string, 1: string, 2: string} SVG lines, HTML labels, the same in words.
 	 */
 	private static function patch_marks( array $days, array $patches ): array {
 		$lines  = '';
 		$labels = '';
+		$words  = '';
 		$first  = strtotime( $days[0] . ' 00:00:00 UTC' );
 		$last   = strtotime( (string) end( $days ) . ' 00:00:00 UTC' );
 		foreach ( $patches as $patch ) {
-			$day = strtotime( wp_date( 'Y-m-d', $patch['at'] ) . ' 00:00:00 UTC' );
+			$date = (string) wp_date( 'Y-m-d', $patch['at'] );
+			$day  = strtotime( $date . ' 00:00:00 UTC' );
 			if ( false === $day || false === $first || false === $last || $day <= $first || $day > $last ) {
 				continue;
 			}
 			$x       = self::share( (float) $day, (float) $first, (float) $last );
 			$lines  .= '<line class="is-mid" x1="' . self::coord( $x * 10 ) . '" x2="' . self::coord( $x * 10 ) . '" y1="0" y2="1000"/>';
 			$labels .= '<span class="hs-act-patch" style="--x:' . self::coord( $x ) . '%">Патч ' . esc_html( $patch['version'] ) . '</span>';
+			$words  .= ', патч ' . $patch['version'] . ' от ' . HS_Arena_Class_Tiers_Format::long_day( $date );
 		}
-		return array( $lines, $labels );
+		return array( $lines, $labels, $words );
 	}
 
 	/**

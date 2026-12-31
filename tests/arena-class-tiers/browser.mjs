@@ -86,8 +86,9 @@ const lines = await row('mage').locator('.hs-act-trend').evaluate(chart => {
 });
 check(lines.target === '#hs-act-line-mage' && lines.known === 1 && lines.all === 11 && lines.wide > .9 && lines.stroke, 'The line of the class is drawn over the lines of the others: ' + JSON.stringify(lines));
 check(await row('mage').locator('.hs-act-patch').first().textContent() === 'Патч 37.2.2', 'Patch inside the shown days is marked');
-const pages = await row('mage').locator('.hs-act-go a').evaluateAll(links => links.map(link => link.textContent + ' ' + link.pathname + link.search + link.hash));
-check(pages.includes('Колоды на 12 побед /arena-decks/?arena_class=mage') && pages.every(link => /mage$|mage\/$/.test(link)), 'Pages of the class: ' + pages.join(', '));
+// Death Knight and Demon Hunter are one word in the data and two in the addresses of the Arena pages.
+const pages = await row('deathknight').locator('.hs-act-go a').evaluateAll(links => links.map(link => link.textContent + ' ' + link.pathname + link.search + link.hash));
+check(pages.join() === 'Какие карты брать /arena/card-tier-list/death-knight/,Колоды на 12 побед /arena-decks/?arena_class=deathknight,Легендарные группы /arena/legendary-groups/#class=death-knight', 'Pages of the class: ' + pages.join(', '));
 await row('druid').locator('summary').focus();
 await page.keyboard.press('Enter');
 check(await page.locator('.hs-act-class[open]').evaluateAll(nodes => nodes.map(node => node.dataset.class).join()) === 'mage,druid', 'Enter opens another class and keeps the first');
@@ -126,6 +127,16 @@ const shown = () => touch.locator('.hs-act-class').first().evaluate(node => [...
 check(!await touch.locator('.hs-act-head').isVisible() && await touch.locator('.hs-act-switch button').count() === 4 && await shown() === 'winrate', 'A phone row shows the win rate');
 await touch.locator('.hs-act-switch [data-sort="pick"]').tap();
 check(await shown() === 'pick' && await byFigure('pick', touch) && (await order(touch))[0] === 'deathknight', 'The switch shows and orders by another figure');
+await touch.setViewportSize({ width: 320, height: 700 });
+check(await touch.locator('.hs-act-switch').evaluate(node => {
+	const button = node.querySelector('[data-sort="month"]');
+	const title = button.textContent;
+	button.textContent = 'С 23 сентября';
+	const fits = node.scrollWidth <= node.clientWidth && button.scrollWidth <= button.clientWidth;
+	button.textContent = title;
+	return fits;
+}), 'The longest title of the change fits the switch at 320px');
+await touch.setViewportSize({ width: 390, height: 844 });
 await touch.locator('.hs-act-switch [data-sort="winrate"]').tap();
 await touch.locator('.hs-act-class[data-class="hunter"] summary').tap();
 const figures = await touch.locator('.hs-act-class[open] .hs-act-figs dt').allTextContents();
