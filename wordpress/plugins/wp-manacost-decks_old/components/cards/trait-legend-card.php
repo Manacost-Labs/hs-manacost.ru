@@ -146,7 +146,8 @@ trait HS_Decks_Legend_Card {
      */
     private function legend_picture_class($thumbnail_id) {
         $file = wp_basename((string) get_post_meta($thumbnail_id, '_wp_attached_file', true));
-        $meta = wp_get_attachment_metadata($thumbnail_id);
+        // Поле бывает пустым у файла без разобранных размеров.
+        $meta = get_post_meta($thumbnail_id, '_wp_attachment_metadata', true);
         $width = is_array($meta) ? (int) ($meta['width'] ?? 0) : 0;
         $added = (string) get_post_field('post_date', $thumbnail_id);
         if ($width < 1670 || $width > 1920 || $added < '2026-03-01' || !preg_match('/^deck-[0-9a-f]{12}(?:-[0-9]+)?\.jpg$/D', $file)) {

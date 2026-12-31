@@ -207,7 +207,7 @@ trait HS_Decks_Feed_Query {
                 $args['meta_key'] = '_deck_copies';
                 break;
             case 'rank':
-                $args['meta_key'] = self::FEED_SORT_RANK_META;
+                $args['meta_key'] = self::FEED_SORT_RANK_META; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Готовый числовой ключ, страница ленты лежит в кэше.
                 break;
             case 'winrate':
             case 'games':

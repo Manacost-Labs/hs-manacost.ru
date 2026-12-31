@@ -1291,9 +1291,12 @@ html[data-hs-theme="dark"] #hs-decks-filter-form { --feed-field: var(--hs-dark-s
     #hs-decks-filter-form #hs-advanced-toggle .hs-filter-badge { margin-left: auto; }
     #hs-decks-filter-form .hs-advanced-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
 }
-@media (max-width: 359px) {
+/* Four modes stay in one row: without the crests they fit from 320px up. */
+@media (max-width: 389px) {
     #hs-decks-filter-form .hs-filter-chips--modes .hs-chip .hs-chip-body { font-size: 14px; }
     #hs-decks-filter-form .hs-filter-chips--modes .hs-chip-body::before { display: none; }
+}
+@media (max-width: 359px) {
     #hs-decks-filter-form .hs-filters-bar .hs-filter-field:not(.hs-filter-search) { flex: 1 1 auto; }
     #hs-decks-filter-form .hs-advanced-filters { grid-template-columns: minmax(0, 1fr); }
 }

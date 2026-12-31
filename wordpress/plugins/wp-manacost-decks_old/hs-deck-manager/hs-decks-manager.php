@@ -708,7 +708,7 @@ class HS_Decks_Manager {
                         </div>
                         <button type="button" class="hs-filter-toggle" id="hs-advanced-toggle" aria-expanded="false" aria-controls="hs-advanced-filters">
                             <span>Ещё фильтры</span>
-                            <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html($advanced_active); ?></span>
+                            <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html((string) $advanced_active); ?></span>
                         </button>
                         <?php if (function_exists('hs_deck_view_switch')) {
                             echo hs_deck_view_switch(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.

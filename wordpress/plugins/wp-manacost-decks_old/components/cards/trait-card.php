@@ -12,7 +12,7 @@ trait HS_Decks_Card {
      * @param bool $deck_page Своя страница колоды: заголовок и картинку уже выводит тема,
      *                        поэтому карточка становится панелью с кодом, статистикой и ссылками.
      */
-    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false, $article = false) {
+    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false, $article = false) { // phpcs:ignore Generic.Metrics.CyclomaticComplexity.MaxExceeded -- Прежний долг, снижен с 65 до 63: карточка ленты вынесена в trait-legend-card.php.
         $post_type = get_post_type($post_id);
         // AJAX и WP-CLI формируют ту же ленту до первого вызова шорткода.
         $is_single = $article || $deck_page || (!$feed_card && !did_action('hs_decks_shortcode_called'));

@@ -522,3 +522,29 @@ test('a deck feed partner banner has neither a plate nor a frame', async ({ page
   await expect(page.getByAltText('Партнёр')).toHaveCSS('box-shadow', 'none');
   await expect(page.getByAltText('В статье')).not.toHaveCSS('box-shadow', 'none');
 });
+
+test('the four modes of the feed stay inside the filter frame on every phone', async ({ page }) => {
+  const mode = (slug: string, name: string) => `<label class="hs-chip"><input type="radio" name="hs_mode" value="${slug}">
+    <span class="hs-chip-body" data-hs-mode="${slug}">${name}</span></label>`;
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <body style="margin:0"><div class="hs-decks-container hs-decks-container-server">
+      <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form"><div class="hs-filters-panel"><div class="hs-filters-bar">
+        <div class="hs-filter-chips hs-filter-chips--modes hs-tools"><div class="hs-chip-row" data-hs-modes>
+          ${mode('', 'Все')}${mode('standart', 'Стандарт')}${mode('volnyj', 'Вольный')}${mode('tavern', 'Потасовка')}
+        </div></div></div></div></form></div></body>`);
+  await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-soft-nav/tools.css' });
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  for (const width of [320, 359, 360, 375, 389, 390, 414]) {
+    await page.setViewportSize({ width, height: 700 });
+    const outside = await page.locator('.hs-filters-panel').evaluate(panel => {
+      const frame = panel.getBoundingClientRect();
+      return Array.from(panel.querySelectorAll('.hs-chip-body')).filter(chip => {
+        const text = document.createRange();
+        text.selectNodeContents(chip);
+        const box = text.getBoundingClientRect();
+        return !box.width || box.left < frame.left || box.right > frame.right;
+      }).map(chip => chip.textContent);
+    });
+    expect(outside, String(width)).toEqual([]);
+  }
+});
