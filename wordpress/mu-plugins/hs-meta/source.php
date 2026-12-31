@@ -238,8 +238,9 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 				$fresh[ $format ] = $slice;
 			}
 		}
+		$changed = $fresh !== $stored && self::store( $fresh );
 		self::refresh_rare();
-		return $fresh !== $stored && self::store( $fresh );
+		return $changed;
 	}
 
 	/**
@@ -257,8 +258,8 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 	}
 
 	/**
-	 * Refresh the rare archetypes. The fresh mode adds those of the last hours to the usual numbers. Without either
-	 * answer the previous list stays, so an outage takes no page away.
+	 * Refresh the rare archetypes. The fresh mode adds those of the last hours to the usual numbers, and it can have
+	 * none. Without either answer the previous list stays, so an outage takes no page away.
 	 */
 	private static function refresh_rare(): void {
 		$rare = array();
@@ -266,7 +267,7 @@ final class HS_Meta_Source extends HS_Archetypes_Values {
 			$usual           = self::fetch( $format, self::WIDEST + HS_Meta_Data::DEFAULTS );
 			$latest          = self::fetch( $format, self::WIDEST + array( 'data' => 'fresh' ) + HS_Meta_Data::DEFAULTS );
 			$rare[ $format ] = self::rare( $format );
-			if ( 'ok' === $usual['state'] && 'ok' === $latest['state'] && $usual['fetched'] >= $rare[ $format ]['fetched'] ) {
+			if ( 'ok' === $usual['state'] && 'error' !== $latest['state'] && $usual['fetched'] >= $rare[ $format ]['fetched'] ) {
 				$rare[ $format ] = array(
 					'fetched' => $usual['fetched'],
 					'rows'    => array_diff_key( $usual['rows'] + $latest['rows'], HS_Archetypes_Data::items( $format ) ),

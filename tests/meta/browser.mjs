@@ -266,6 +266,8 @@ await page.screenshot({ path: out + '/opponent.png' });
 await page.locator('#hs-meta .hm-tile__name', { hasText: 'без колоды' }).click();
 await page.waitForURL(base + '/archetypes/xl-deckless-warlock/');
 assert.match(await page.locator('h1').textContent(), /без колоды/);
+assert.match(await page.title(), /без колоды/);
+assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base + '/archetypes/xl-deckless-warlock/');
 assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 assert.deepEqual((await page.locator('.hs-cat-head__stats li').allTextContents()).slice(0, 2), ['Все ранги', '30 дней']);
 assert.equal(await page.locator('#hs-archetypes .hs-arch-summary dt').first().textContent(), 'Винрейт');
@@ -275,6 +277,8 @@ for (const width of [1440, 390]) {
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rare archetype overflow at ' + width);
 	await page.screenshot({ path: out + '/rare-' + width + '.png' });
 }
+const old = await page.request.get('/standard/archetypes/standard/xl-deckless-warlock/', { maxRedirects: 0 });
+assert(old.status() === 200 && /без колоды/.test(await old.text()), 'the old address of the section');
 assert.equal((await page.request.get('/archetypes/no-such-deck/', { maxRedirects: 0 })).status(), 404);
 // The numbers of a row are a part of its link, for the pointer and for the keyboard focus.
 await page.setViewportSize({ width: 1440, height: 900 });

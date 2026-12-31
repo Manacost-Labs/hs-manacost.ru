@@ -5,13 +5,13 @@ define('ABSPATH', '/');
 define('DAY_IN_SECONDS', 86400);
 define('HOUR_IN_SECONDS', 3600);
 $options = $hooks = $purges = [];
-// The meta slice endpoint: answers by format, or null for an outage.
+// The meta slice endpoint: answers by format, or by format and mode, or null for an outage.
 final class Manacost_Koloda_API {
     public static array $asked = [], $answers = [];
     public static function get(string $path, array $query, int $keep) {
         check($path === '/v1/hsguru/meta/slice', 'Only the slice endpoint is read');
         self::$asked[] = $query;
-        $answer = self::$answers[$query['format']] ?? null;
+        $answer = self::$answers[$query['format'] . ' ' . $query['mode']] ?? self::$answers[$query['format']] ?? null;
         if (null === $answer) { return new WP_Error(); }
         return ['data' => ['data' => ($answer['data'] ?? []) + $query, 'meta' => ['fetched_at' => $answer['at']]]];
     }
@@ -406,7 +406,16 @@ check($options['hs_meta_rare'] === $rare && $paths() === $pages, 'An outage take
 $api::$answers['standard'] = $answer($now - 60, []);
 HS_Meta_Source::refresh();
 check($options['hs_meta_rare'] === $rare, 'Neither does an older or empty answer');
+$api::$answers['standard'] = null;
+$api::$answers['standard aggregated'] = $answer($now, array_slice($decks, 0, 3));
+HS_Meta_Source::refresh();
+check($options['hs_meta_rare'] === $rare, 'Nor an outage of the fresh mode alone');
+$api::$answers['standard fresh'] = ['at' => null, 'data' => ['available' => false, 'items' => [], 'dimensions' => $known]];
+HS_Meta_Source::refresh();
+check(array_keys($options['hs_meta_rare']['standard']['rows']) === ['std-ramp-druid'], 'An empty fresh mode does not hold back the usual numbers');
+unset($api::$answers['standard aggregated'], $api::$answers['standard fresh']);
 $api::$answers['standard'] = $answer($now, $decks);
+HS_Meta_Source::refresh();
 unset($options['hs_meta_rare']);
 HS_Meta_Source::forget();
 check(array_filter($paths()) === ['Fire Mage' => '/archetypes/fire-mage/', 'Ramp Druid' => '/archetypes/ramp-druid/'], 'Before the first import a rare archetype is not a dead link');
