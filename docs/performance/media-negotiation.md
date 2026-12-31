@@ -31,7 +31,8 @@ result are in neither set and need a separate run with explicit `ids=`.
 Edges cache the first format they fetch, so an image opened before its sidecars
 exist stays an original there. On 2026-12-22 Chrome got originals for 22 of 31
 recovered images from London and 26 of 31 from Novosibirsk; Moscow does not cache
-uploads. When the optimizer finishes an attachment, `manacost_cache_purge_images`
+uploads (since 2026-12-31 the [origin image store](../../ops/nginx/media-negotiation/README.md)
+covers it). When the optimizer finishes an attachment, `manacost_cache_purge_images`
 removes only its image URLs from every configured edge. It runs 3 minutes later:
 `open_file_cache` on the origin remembers a missing sidecar for up to 120 s. An
 unreachable edge is skipped for 10 minutes; a failed batch is repeated hourly,
@@ -164,35 +165,41 @@ then proves the next request reaches a recovered peer without entering a
 `502, 502, 502`; the protected source produces `502, 502, 200`.
 
 The fixed S3 host uses `max_fails=0`. All resolved addresses serve the same
-dependency. Optional AVIF and WebP requests each allow 1 s to connect and 2 s
-between reads, with no retry. The final original allows 5 s to connect and 9 s
-between reads. On 2026-12-31, successful direct reads of the same original
-took up to 4.91 s for TLS setup. The longest wait after TLS was 8.06 s.
-A transport failure can start one retry within 6 s of starting the original.
-HTTP errors never trigger that retry. The send timeout stays at 2 s.
-These are per-operation limits. During an outage readers may wait longer
-and each new request can still reach a slow peer. Deploy `server.conf` and
-`proxy.conf` together before a single configuration reload.
+dependency. These are per-operation limits.
+
+### Origin image store (2026-12-31)
+
+On 2026-12-30 the TLS endpoint of the S3 region became slow: TCP connected in
+5 ms without loss, while the handshake took up to 6 s and the first byte up to
+12.5 s. Timeouts in the origin error log grew from 32 to 2049 per hour. Images
+absent on the local disk answered 504, most of all through Moscow, which has no
+image cache. Longer waits for the original (PR #951) helped 82 % of JPEG/PNG
+requests, 14 % of readers left before the answer.
+
+Both public routes now read S3 only through a private server on
+`127.0.0.1:18098`, which keeps images on `/data`. It allows 5 s to connect and
+12 s between reads, up to three attempts started within 8 s, and finishes the
+download after the reader has left. An HTTP answer never triggers a retry. The
+public routes wait 2 s for an optional AVIF or WebP and 25 s for the original,
+without retries of their own. Storage rules, purge, installation and rollback
+are in [the store runbook](../../ops/nginx/media-negotiation/README.md).
 
 The initial assertion failed against the previous JPEG-only route before the
 new configuration was written.
 
 ### Connection reuse (2026-10-27)
 
-Both S3 pools keep idle connections: `hs_media_verified_s3` here and
-`hs_media_s3_fallback` (`ops/nginx/media-s3-fallback-upstream-http.conf`, used
-by `resources/00-object-storage-fallback.conf`). Before this, every object
-storage miss opened a new TCP+TLS connection to Paris (30-60 ms measured from
-the origin). In the 24 hours to 2026-10-27 16:20 UTC the origin logged 293
+The S3 pool `hs_media_verified_s3` keeps idle connections. Since 2026-12-31 it
+also serves `resources/00-object-storage-fallback.conf` through the image store.
+Before this, every object storage miss opened a new TCP+TLS connection to Paris
+(30-60 ms measured from the origin). In the 24 hours to 2026-10-27 16:20 UTC the origin logged 293
 upstream timeouts, 290 of them on this route (99 while TLS handshaking, mostly
 AVIF/WebP variant probes), and an original-format miss surfaced to a client as
 504 after a handshake timeout. OVH closes an idle connection after 60 s
 (measured), so `keepalive_timeout 20s` expires pooled connections first; the
-static check asserts both pools declare `keepalive` and stay below 60 s.
-With retries disabled, a connection that OVH still closes during reuse falls
-through the same variant chain as any other upstream error. On the fallback
-route the change was measured on the origin before being codified: S3-only
-2015-2016 JPEGs went from p50 60-72 ms to 21-41 ms.
+static check asserts that the pool declares `keepalive` and stays below 60 s.
+On the fallback route the change was measured on the origin before being
+codified: S3-only 2015-2016 JPEGs went from p50 60-72 ms to 21-41 ms.
 
 This test does not prove the live regional cache configuration, real upload
 latency, realistic compression ratios or authenticated production editor flows.
@@ -227,8 +234,8 @@ part of activation or rollback.
 - Confirm both actual regional cache layers honor Vary or use representation
   keys; otherwise fix that owning layer first.
 - Measure cold/warm timings and S3 request amplification. This bounded canary
-  adds up to two sidecar probes per cold original request. It intentionally adds
-  no permanent image cache on the application server; do not widen it blindly.
+  adds up to two sidecar probes per cold original request. The image store above
+  now remembers both a found and a missing sidecar.
 - Select a verified-availability index or bounded cache strategy if missing
   variants add unacceptable latency/load. Do not infer existence from filenames.
 - Check original source hashes and dimensions/visual quality on real deck/text,

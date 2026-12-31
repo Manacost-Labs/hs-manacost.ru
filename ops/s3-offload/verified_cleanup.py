@@ -119,6 +119,15 @@ def is_waiting(entry: list | None, path: Path, now: float) -> bool:
     return (stat.st_size, stat.st_mtime_ns) == (size, mtime_ns) and 0 <= now - checked_at < RECHECK_SECONDS[reason]
 
 
+def forget_stored_copy(store: Path, address: str) -> None:
+    """Drop what nginx keeps for this address, see ops/nginx/media-negotiation/http.conf.
+
+    It was fetched before the local file appeared: an older image or its absence.
+    """
+    name = hashlib.md5(b"v1:" + os.fsencode(address), usedforsecurity=False).hexdigest()
+    (store / name[-1] / name[-3:-1] / name).unlink(missing_ok=True)
+
+
 def clean_one(path: Path, source: Path, primary: str, backup: str, rclone: str) -> tuple[bool, str | None]:
     """Release one verified file. Return whether it was removed and why it is held."""
     relative = path.relative_to(source).as_posix()
@@ -146,6 +155,9 @@ def clean_one(path: Path, source: Path, primary: str, backup: str, rclone: str) 
         ):
             print(f"held: local file changed during verification: {relative}", file=sys.stderr)
             return False, None
+        store = Path(os.environ.get("HS_S3_IMAGE_STORE", "/data/hs-media-cache"))
+        # Both folders are published under their own names.
+        forget_stored_copy(store, f"/wp-content/{source.name}/{relative}")
         path.unlink()
         return True, None
     except subprocess.TimeoutExpired as error:
