@@ -85,6 +85,10 @@ try {
 						const texts = ['.td-category', '.entry-title', '.td-post-sub-title', '.td-post-date', '.td-post-views'];
 						const color = selector => getComputedStyle(find(selector)).color;
 						return {
+							frameSources: [...hero.querySelectorAll('.mc-cover-frame--sides, .mc-cover-frame--bottom')]
+								.filter(node => node.getClientRects().length)
+								.map(node => node.currentSrc || getComputedStyle(node).backgroundImage.match(/url\("([^"]+)"\)/)?.[1]),
+							coverSource: image.currentSrc,
 							wide: h.width >= 860,
 							overCover: getComputedStyle(find('.td-post-title')).position === 'absolute',
 							ratio: i.width / i.height, natural: image.naturalWidth / image.naturalHeight,
@@ -101,6 +105,9 @@ try {
 						};
 					});
 					assert.equal(view.overCover, view.wide, 'Text on the cover or under it: ' + where);
+					for (const source of view.frameSources) {
+						assert.equal(source, view.coverSource, 'Frame must reuse the selected cover: ' + where);
+					}
 					assert.ok(Math.abs(view.ratio - view.natural) < .02, `The whole cover is seen: ${where} ${view.ratio} ${view.natural}`);
 					if (view.wide) assert.ok(Math.abs(view.hero - view.image) <= 1, `Nothing under the cover: ${where} ${view.hero} ${view.image}`);
 					assert.deepEqual([view.covered, view.outside, view.buttonsInside], [[], [], true], 'Text and buttons: ' + where);
