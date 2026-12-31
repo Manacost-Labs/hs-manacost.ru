@@ -14,7 +14,8 @@ const plate = 'data:image/svg+xml,%3Csvg%20xmlns=\'http://www.w3.org/2000/svg\'%
 const rocket = (id, attributes = '') => `<img id="${id}" data-hs-skeleton src="${plate}" data-lazy-src="/${id}.svg" width="300" height="200" alt="" ${attributes}>`;
 const native = (id, width = 300, height = 200, attributes = '') => `<img id="${id}" src="/${id}.svg" loading="lazy" width="${width}" height="${height}" alt="" ${attributes}>`;
 // Only the calls: which distance is asked for and when. tests/reader-ui/lazy-loader.mjs runs the loader of WP Rocket itself.
-const rocketApi = `window.asked = []; window.LazyLoad = function (options) { asked.push([options.threshold, options.elements_selector, options.data_src]); };
+const rocketApi = `window.asked = []; window.LazyLoad = function (options) { asked.push([options.threshold, options.elements_selector, options.data_src]); window.enter = options.callback_enter; };
+  window.rocket = { left: [], _settings: { cancel_on_exit: true }, _observer: { unobserve(image) { rocket.left.push(image.id); } } };
   window.lazyLoadOptions = [{ threshold: 300, elements_selector: 'img[data-lazy-src],.rocket-lazyload,iframe[data-lazy-src]', data_src: 'lazy-src' }];`;
 const loader = `window.start = id => { const img = document.getElementById(id); img.classList.add('lazyloading');
   const done = name => () => { img.classList.remove('lazyloading'); img.classList.add(name); };
@@ -95,7 +96,7 @@ try {
       for (const [id, marked] of [['native', true], ['dim', true], ['native-lost', true], ['icon', false], ['foreign', false]]) {
         assert.equal((await look(tab, id)).marked, marked, `${id}: skeleton ${marked}, ${where}`);
       }
-      await tab.evaluate(() => { document.getElementById('rocket').scrollIntoView(); start('rocket'); start('rocket-lost'); });
+      await tab.evaluate(() => { dispatchEvent(new CustomEvent('LazyLoad::Initialized', { detail: { instance: rocket } })); document.getElementById('rocket').scrollIntoView(); start('rocket'); start('rocket-lost'); });
       const waiting = await look(tab, 'rocket');
       assert.deepEqual([waiting.tone, waiting.position, waiting.pulse, waiting.box],
         [TONE, '780px 0px', reducedMotion === 'reduce' ? 'none' : 'hs-skeleton-tone', [300, 200]],
@@ -115,6 +116,8 @@ try {
         `each late picture fades in once, ${where}`);
       assert.deepEqual(await tab.evaluate(() => asked), [[1000, 'img[data-lazy-src],.rocket-lazyload', 'lazy-src']], `pictures start earlier once the reader scrolls, ${where}`);
       if (engine === 'chromium') assert.equal(await tab.evaluate(() => shifts), 0, `nothing moves, ${where}`);
+      assert.deepEqual(await tab.evaluate(() => { enter(document.getElementById('dim')); return [rocket.left, rocket._settings.cancel_on_exit]; }), [['dim'], false],
+        `WP Rocket lets go of a picture that has started and never takes a load back, ${where}`);
       assert.deepEqual(errors, [], where);
       await tab.close();
     }

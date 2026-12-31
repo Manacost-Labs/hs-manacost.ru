@@ -66,7 +66,13 @@
 		}));
 	}
 	w.addEventListener('LazyLoad::Initialized', function (event) {
-		rockets.push(event.detail.instance);
+		var rocket = event.detail.instance;
+		rockets.push(rocket);
+		/* Firefox and Safari still report a picture that was let go of in the same frame. WP Rocket would
+		   take back its load, and nobody would start it again. */
+		if (rocket._settings) {
+			rocket._settings.cancel_on_exit = false;
+		}
 	});
 	w.addEventListener('scroll', lookAhead, { passive: true });
 })(document, window);
