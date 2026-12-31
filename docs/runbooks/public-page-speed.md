@@ -54,6 +54,7 @@ links in `partner-placements.css` (none with reduced motion).
 ```sh
 python3 -m unittest tests.test_smooth_loading -v
 node tests/smooth-loading/browser.mjs
+node tests/reader-ui/lazy-loader.mjs
 bash ops/integration/image-frame.sh
 ```
 

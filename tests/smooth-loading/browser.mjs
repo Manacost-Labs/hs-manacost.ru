@@ -8,15 +8,12 @@ import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 const plugin = fileURLToPath(new URL('../../wordpress/mu-plugins/hs-smooth-loading/', import.meta.url));
 const css = readFileSync(`${plugin}smooth-loading.css`, 'utf8');
 const js = readFileSync(`${plugin}smooth-loading.js`, 'utf8');
-const vendor = fileURLToPath(new URL('../../wordpress/plugins/wp-rocket/', import.meta.url));
-const version = readFileSync(`${vendor}inc/Engine/Media/Lazyload/Subscriber.php`, 'utf8').match(/SCRIPT_VERSION = '([\d.]+)'/)[1];
-const lazyload = readFileSync(`${vendor}assets/js/lazyload/${version}/lazyload.min.js`, 'utf8');
 
 // WP Rocket as it is on the site: a plate in src, the address beside it, a class at every step.
 const plate = 'data:image/svg+xml,%3Csvg%20xmlns=\'http://www.w3.org/2000/svg\'%20viewBox=\'0%200%20300%20200\'%3E%3C/svg%3E';
 const rocket = (id, attributes = '') => `<img id="${id}" data-hs-skeleton src="${plate}" data-lazy-src="/${id}.svg" width="300" height="200" alt="" ${attributes}>`;
 const native = (id, width = 300, height = 200, attributes = '') => `<img id="${id}" src="/${id}.svg" loading="lazy" width="${width}" height="${height}" alt="" ${attributes}>`;
-// Only the calls: which distance is asked for and when. The page /rocket runs the loader of WP Rocket itself.
+// Only the calls: which distance is asked for and when. tests/reader-ui/lazy-loader.mjs runs the loader of WP Rocket itself.
 const rocketApi = `window.asked = []; window.LazyLoad = function (options) { asked.push([options.threshold, options.elements_selector, options.data_src]); };
   window.lazyLoadOptions = [{ threshold: 300, elements_selector: 'img[data-lazy-src],.rocket-lazyload,iframe[data-lazy-src]', data_src: 'lazy-src' }];`;
 const loader = `window.start = id => { const img = document.getElementById(id); img.classList.add('lazyloading');
@@ -37,18 +34,6 @@ ${rocket('rocket', 'style="object-position:50% 20%"')}${rocket('rocket-lost')}
 ${native('native')}${native('dim', 300, 200, 'style="opacity:.5"')}${native('native-lost')}${native('icon', 32, 32)}</div>
 ${native('foreign')}${script}</body></html>`;
 
-// WP Rocket's own loader with its options on the site, and a list of everything put into src.
-const long = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Лента</title>
-<style>${css}</style><style>body{margin:0}img{display:block;margin-bottom:300px}</style><script>window.sources = {};
-new MutationObserver(list => list.forEach(({ target }) => (sources[target.id] ??= []).push(target.getAttribute('src'))))
-  .observe(document, { subtree: true, attributeFilter: ['src'] });</script></head><body>
-<img id="inline" class="manacost-native-thumbnail" width="300" height="200" alt="">
-${Array.from({ length: 12 }, (_, at) => rocket(at === 6 ? 'p6-lost' : `p${at}`)).join('')}
-<script>const common = { data_src: 'lazy-src', class_loading: 'lazyloading', class_loaded: 'lazyloaded', threshold: 300 };
-window.lazyLoadOptions = [{ ...common, elements_selector: 'img[data-lazy-src],.rocket-lazyload,iframe[data-lazy-src]' }, { ...common, elements_selector: '.rocket-lazyload' }];</script>
-<script>document.getElementById('inline').src = "${plate}"; /* A picture inside the page, not decoded yet. */
-${js}</script><script src="/lazyload.js" async></script></body></html>`;
-
 let gates = new Map();
 /** Pictures wait for release(), so the skeleton can be looked at. */
 const gate = name => {
@@ -57,10 +42,9 @@ const gate = name => {
 };
 const release = (...ids) => ids.forEach(id => gate(id).open());
 const server = createServer(async (request, response) => {
-  const html = { '/': page(`<script>${js}</script>`), '/late': page('<script src="/late.js"></script>'), '/rocket': long }[request.url];
+  const html = { '/': page(`<script>${js}</script>`), '/late': page('<script src="/late.js"></script>') }[request.url];
   if (html) return response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html);
   if (request.url === '/late.js') { await gate('script').ready; return response.writeHead(200, { 'content-type': 'text/javascript' }).end(js); }
-  if (request.url === '/lazyload.js') return response.writeHead(200, { 'content-type': 'text/javascript' }).end(lazyload);
   const id = request.url.slice(1).replace('.svg', '');
   await gate(id).ready;
   if (id.endsWith('lost')) return response.writeHead(404).end();
@@ -148,28 +132,6 @@ try {
     assert.equal((await look(late, 'cover')).tone, CLEAR, `${engine}: nothing is left behind a transparent cover`);
     await late.close();
 
-    // With WP Rocket's own loader: pictures start earlier after a scroll, and each starts once, also on the way back.
-    gates = new Map();
-    const names = Array.from({ length: 12 }, (_, at) => (at === 6 ? 'p6-lost' : `p${at}`));
-    release(...names);
-    const feed = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    await feed.goto(`${origin}/rocket`, { waitUntil: 'load' });
-    await feed.waitForFunction(() => document.getElementById('p1').classList.contains('lazyloaded'));
-    await feed.waitForTimeout(300);
-    assert.equal(await feed.evaluate(() => sources.p2?.length ?? 0), 0, `${engine}: WP Rocket keeps its distance on the first screen`);
-    await feed.evaluate(() => scrollTo(0, 60));
-    await feed.waitForFunction(() => document.getElementById('p2').classList.contains('lazyloaded'), null, { timeout: 5000 });
-    for (const ways of [['p6-lost', 'p11'], ['p6-lost', 'p0'], ['p6-lost', 'p11'], ['p0']]) {
-      for (const id of ways) {
-        await feed.evaluate(name => document.getElementById(name).scrollIntoView(), id);
-        await feed.waitForTimeout(250);
-      }
-    }
-    assert.deepEqual(await feed.evaluate(() => { const { inline, ...started } = sources; return started; }), Object.fromEntries(names.map(name => [name, [`/${name}.svg`]])),
-      `${engine}: every picture starts once, however the reader scrolls`);
-    assert.equal(await feed.locator('[data-hs-skeleton]').count(), 0, `${engine}: no picture stays a skeleton`);
-    await feed.close();
-
     // Without scripts nobody could take the mark off, so native pictures never get it.
     gates = new Map();
     release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign');
@@ -181,7 +143,7 @@ try {
     assert.equal(seen, (await plain.locator('#first').screenshot()).toString('base64'), `${engine}: the cover is on the screen without scripts`);
     await browser.close();
   }
-  console.log('Smooth loading: skeleton, fade, lost pictures, first screen, eager cover, late script, WP Rocket loader, reduced motion, no scripts: PASS');
+  console.log('Smooth loading: skeleton, fade, lost pictures, first screen, eager cover, late script, reduced motion, no scripts: PASS');
 } finally {
   release(...gates.keys());
   server.close();
