@@ -4,7 +4,6 @@
 Only loopback sockets and a private temporary directory are used. No live
 configuration, WordPress, credentials, media objects or services are mutated.
 """
-import argparse
 import base64
 import hashlib
 import http.client
@@ -23,13 +22,14 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "ops/nginx/media-negotiation"
 FALLBACK_UPSTREAM = ROOT / "ops/nginx/media-s3-fallback-upstream-http.conf"
-BUCKET = "https://hs-manacost-media-3az.s3.eu-west-par.io.cloud.ovh.net"
+BUCKET = "hs-manacost-media-3az.s3.eu-west-par.io.cloud.ovh.net"
 PREFIX = "/wp-content/uploads/2026/09/hs-media-7716-dfxxbv2-production-jpg/"
 CURRENT_UPLOAD_PREFIX = "/wp-content/uploads/2026/09/real-article/"
 FUTURE_UPLOAD_PREFIX = "/wp-content/uploads/2027/01/real-article/"
 BACKFILLED_UPLOAD_PREFIX = "/wp-content/uploads/2021/01/archive/"
 HISTORICAL_UPLOAD_PREFIX = "/wp-content/uploads/2020/12/archive/"
 MODERN = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+FRESH = 4  # Seconds in the test instead of five days.
 
 
 class ObjectStorage(http.server.BaseHTTPRequestHandler):
@@ -48,10 +48,6 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
         delay = 2.5 if path == PREFIX + "slow-original.jpg" else self.delays.pop(path, 0)
         if delay:
             time.sleep(delay)
-            if delay > 2 and path.endswith((".avif", ".webp")):
-                # The optional upstream's read timeout should already have fired.
-                self.close_connection = True
-                return
         if path == PREFIX + "interrupted.jpg" and len(self.requests) == 1:
             self.close_connection = True
             self.connection.shutdown(socket.SHUT_RDWR)
@@ -77,7 +73,7 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def check_sidecar_cache(request, public, authenticated):
+def check_store(request, public, authenticated, store):
     objects = ObjectStorage.objects
     requests = ObjectStorage.requests
     key = PREFIX + "repeat.png"
@@ -97,26 +93,28 @@ def check_sidecar_cache(request, public, authenticated):
         assert (status, headers["Content-Type"], body) == (200, mime, payload), (accept, headers, body)
         assert headers["Vary"] == "Accept" and "max-age=604800" in headers["Cache-Control"]
     paths = [path for path, _ in requests]
-    assert paths == [key + ".avif", key + ".webp", key, key], paths
+    assert paths == [key + ".avif", key + ".webp", key], paths
 
-    # A hit must not outrank a new local copy or cross hosts, credentials or versions.
-    objects[key + ".avif"] = (200, "image/avif", b"updated")
+    # Every reader and both sites share the public object. Nothing private
+    # reaches the storage, and a query cannot force another download.
     for extra in ({"Cookie": "fixture=1"}, {"Authorization": "Bearer fixture"}, {"Cache-Control": "no-cache"},
                   {"Pragma": "no-cache"}, {"Range": "bytes=0-1"}, {"If-Range": '"original"'},
                   {"Host": "test.hs-manacost.ru", "Authorization": authenticated}):
-        assert request("repeat.png", MODERN, extra=extra)[2] == b"updated", extra.keys()
-    assert request("repeat.png?ver=2", MODERN)[2] == b"updated"
+        status, headers, body = request("repeat.png", MODERN, extra=extra)
+        assert (status, headers["X-Media-Cache"], body) == (200, "HIT", b"avif"), (extra.keys(), headers)
+    assert request("repeat.png?ver=2", MODERN)[2] == b"avif"
     status, headers, body = request("repeat.png", MODERN, "HEAD")
-    assert (status, headers["Content-Length"], body) == (200, str(len(b"updated")), b"")
-    assert request("repeat.png", MODERN)[2] == b"avif"
+    assert (status, headers["Content-Length"], body) == (200, str(len(b"avif")), b"")
     _, headers, body = request("repeat.png", MODERN, extra={"Host": "hs-manacost.com"})
-    assert body == b"updated" and headers["X-Robots-Tag"] == "noindex, follow"
-    assert all("Cookie" not in headers and "Authorization" not in headers for _, headers in requests)
-    objects[key + ".webp"] = (200, "image/webp", b"new-webp")
-    assert request("repeat.png", "image/webp", extra={"Host": "cache-off.invalid"})[2] == b"new-webp"
-    objects[key + ".webp"] = (200, "image/webp", b"latest-webp")
-    assert request("repeat.png", "image/webp", extra={"Host": "cache-off.invalid"})[2] == b"latest-webp"
-    for extension, accept in ((".avif", MODERN), (".webp", "image/webp")):
+    assert body == b"avif" and headers["X-Robots-Tag"] == "noindex, follow"
+    # The direct address of a format takes the other route to the same copy.
+    for extension, body in ((".avif", b"avif"), (".webp", b"webp")):
+        assert request("repeat.png" + extension)[2] == body
+    assert len(requests) == 3 and all("Cookie" not in headers and "Authorization" not in headers
+                                      for _, headers in requests)
+
+    # A new local file outranks every copy at once.
+    for extension, accept in ((".avif", MODERN), (".webp", "image/webp"), ("", None)):
         local = public / (key + extension).lstrip("/")
         # A direct URL uses a different location and can leave a negative
         # entry in nginx's shared file cache before the optimizer publishes.
@@ -127,18 +125,43 @@ def check_sidecar_cache(request, public, authenticated):
     # Hold one cold fill in flight while a second reader asks for the same variant.
     shared = PREFIX + "shared.jpg.webp"
     objects[shared] = (200, "image/webp", b"shared")
-    ObjectStorage.delays[shared] = 0.1
+    ObjectStorage.delays[shared] = 0.4
     requests.clear()
     with ThreadPoolExecutor(max_workers=2) as pool:
         readers = [pool.submit(request, "shared.jpg", "image/webp") for _ in range(2)]
         assert [reader.result()[2] for reader in readers] == [b"shared", b"shared"]
     assert [path for path, _ in requests] == [shared], "concurrent readers filled the same key twice"
-    print(f"Origin requests: 3 AVIF -> {paths.count(key + '.avif')}, 3 WebP -> {paths.count(key + '.webp')}, "
-          f"2 originals -> {paths.count(key)}, 2 concurrent WebP -> {len(requests)}")
+
+    # The reader leaves before a slow storage answers. The next one gets the copy.
+    left = PREFIX + "left.jpg"
+    objects[left] = (200, "image/jpeg", b"finished")
+    ObjectStorage.delays[left] = 1
+    requests.clear()
+    with socket.create_connection(("127.0.0.1", store), timeout=1) as reader:
+        reader.sendall(f"GET {left} HTTP/1.1\r\nHost: store\r\n\r\n".encode())
+        time.sleep(0.3)
+    time.sleep(1.2)
+    status, headers, body = request("left.jpg")
+    assert (status, headers["X-Media-Cache"], body) == (200, "HIT", b"finished"), headers
+    assert len(requests) == 1
+
+    # Only images under uploads, only reads.
+    for method, path, expected in (("GET", "/", 404), ("GET", "/wp-content/plugins/x.jpg", 404),
+                                   ("GET", "/wp-content/uploads/../plugins/x.jpg", 404), ("POST", left, 405)):
+        client = http.client.HTTPConnection("127.0.0.1", store, timeout=5)
+        try:
+            client.request(method, path)
+            assert client.getresponse().status == expected, (method, path)
+        finally:
+            client.close()
+    assert len(requests) == 1
+    print(f"Storage requests: 3 AVIF -> {paths.count(key + '.avif')}, 3 WebP -> {paths.count(key + '.webp')}, "
+          f"2 originals -> {paths.count(key)}, 2 concurrent WebP -> 1, a reader who left -> 1")
 
 
 def check_uncacheable_responses(request):
     # An upstream lifetime must never override the public, complete image requirement.
+    # The store keeps none of these: the next reader gets the repaired object.
     for index, (status, mime, body, headers) in enumerate((
         (200, "image/webp", b"private", {"Cache-Control": "private, max-age=31536000"}),
         (200, "image/webp", b"no-store", {"Cache-Control": "public, no-store"}),
@@ -152,7 +175,6 @@ def check_uncacheable_responses(request):
         (200, "image/webp", b"partial", {"Content-Range": "bytes 0-6/8"}),
         (200, "image/webp", b"encoded", {"Content-Encoding": "gzip"}),
         (200, "image/webp", b"", {}),
-        (200, "image/webp", b"x" * 1_000_000, {}),
         (200, "image/avif", b"wrong-format", {}),
         (200, "text/html", b"wrong-type", {}),
         (206, "image/webp", b"partial", {"Cache-Control": "public, max-age=31536000"}),
@@ -165,10 +187,7 @@ def check_uncacheable_responses(request):
         ObjectStorage.response_headers[key] = headers
         code, response, received = request(name, "image/webp")
         assert code == status, index
-        if status == 200 and len(body) == 1_000_000:
-            assert received == body and "max-age=604800" in response["Cache-Control"]
-        else:
-            assert response["Cache-Control"] == "no-store", (index, response)
+        assert received == body and response["Cache-Control"] == "no-store", (index, response)
         ObjectStorage.objects[key] = (200, "image/webp", b"recovered")
         assert request(name, "image/webp")[2] == b"recovered", index
 
@@ -226,10 +245,10 @@ def check_fallback_cache_policy(request):
     assert set(results.values()) == {"no-store"}, results
 
 
-def check_variant_recovery(request):
-    # The lower-priority WebP may be reused, but the missing AVIF must be
+def check_variant_recovery(request, public):
+    # The lower-priority WebP may be reused, but an AVIF that failed must be
     # tried again. Start each failure on a cold key, then publish both formats.
-    for failure in (403, 404, 429, 500, 502, 503, 504):
+    for failure in (429, 500, 502, 503, 504):
         name = f"recover-{failure}.jpg"
         key = PREFIX + name
         ObjectStorage.objects[key] = (200, "image/jpeg", b"original")
@@ -240,104 +259,132 @@ def check_variant_recovery(request):
         ObjectStorage.objects[key + ".webp"] = (200, "image/webp", b"webp")
         for _ in range(2):
             _, headers, body = request(name, MODERN)
-            assert body == b"webp", failure
-            assert (headers["Cache-Control"] == "no-store") == (failure not in (403, 404)), (failure, headers)
+            assert body == b"webp" and headers["Cache-Control"] == "no-store", (failure, headers)
         ObjectStorage.objects[key + ".avif"] = (200, "image/avif", b"avif")
         assert request(name, MODERN)[2] == b"avif", failure
         assert request(name, MODERN)[2] == b"avif", failure
         paths = [path.removeprefix(key) for path, _ in ObjectStorage.requests]
         assert paths == [".avif", ".webp", "", ".avif", ".webp", ".avif", ".avif"], (failure, paths)
 
+    # A missing format is remembered for a while, so it costs no waiting. The
+    # optimizer publishes on the local disk, which is always checked first.
+    for absence in (403, 404):
+        name = f"absent-{absence}.jpg"
+        key = PREFIX + name
+        ObjectStorage.objects[key] = (200, "image/jpeg", b"original")
+        for extension in (".avif", ".webp"):
+            ObjectStorage.objects[key + extension] = (absence, "application/xml", b"absent")
+        ObjectStorage.requests.clear()
+        for _ in range(3):
+            _, headers, body = request(name, MODERN)
+            assert body == b"original" and "max-age=604800" in headers["Cache-Control"], (absence, headers)
+        assert len(ObjectStorage.requests) == 3, absence
+        (public / (key + ".webp").lstrip("/")).write_bytes(b"published")
+        assert request(name, MODERN)[2] == b"published", absence
+        # An object that appears only in the storage is noticed after the pause.
+        ObjectStorage.objects[key + ".avif"] = (200, "image/avif", b"later")
+        eventually(lambda: request(name, MODERN)[2] == b"later", f"{absence} was remembered for good")
 
-def check_timeout_and_expiry(request, error_log, real_ttl):
-    expiring = PREFIX + "expires.jpg.avif"
-    ObjectStorage.objects[expiring] = (200, "image/avif", b"first")
-    ObjectStorage.requests.clear()
-    started = time.monotonic()
-    assert request("expires.jpg", MODERN)[2] == b"first"
-    assert request("expires.jpg", MODERN)[2] == b"first"
-    assert len(ObjectStorage.requests) == 1
 
-    # While the entry ages out, a different AVIF really times out at nginx.
-    # Its recovered response must outrank the cached WebP.
+def eventually(ready, message):
+    deadline = time.monotonic() + 8
+    while not ready():
+        assert time.monotonic() < deadline, message
+        time.sleep(0.2)
+
+
+def check_timeout_and_expiry(request, error_log):
+    # A slow AVIF gives way to WebP in time, yet the store finishes it.
     slow = PREFIX + "slow.jpg"
     ObjectStorage.delays[slow + ".avif"] = 2.5
     ObjectStorage.objects[slow + ".avif"] = (200, "image/avif", b"recovered")
     ObjectStorage.objects[slow + ".webp"] = (200, "image/webp", b"fallback")
+    ObjectStorage.requests.clear()
     _, headers, body = request("slow.jpg", MODERN)
     assert body == b"fallback" and headers["Cache-Control"] == "no-store", headers
     assert "upstream timed out" in error_log.read_text()
+    time.sleep(0.8)
     assert request("slow.jpg", MODERN)[2] == b"recovered"
+    assert [path for path, _ in ObjectStorage.requests] == [slow + ".avif", slow + ".webp"]
 
+    # An old copy is better than an outage, and nobody waits for its renewal.
+    expiring = PREFIX + "expires.jpg.avif"
+    ObjectStorage.objects[expiring] = (200, "image/avif", b"first")
+    assert request("expires.jpg", MODERN)[2] == b"first"
     ObjectStorage.objects[expiring] = (503, "image/avif", b"outage")
-    ObjectStorage.objects[PREFIX + "expires.jpg"] = (429, "text/plain", b"limited")
-    if real_ttl:
-        time.sleep(max(0, started + 58 - time.monotonic()))
-        assert request("expires.jpg", "image/avif")[2] == b"first"
-        time.sleep(4)
-    status, headers, _ = request("expires.jpg", "image/avif")
-    assert status == 429 and headers["Cache-Control"] == "no-store", (status, headers)
+    time.sleep(FRESH + 1.5)  # nginx counts whole seconds.
+    ObjectStorage.requests.clear()
+    for _ in range(3):
+        status, headers, body = request("expires.jpg", MODERN)
+        assert (status, body) == (200, b"first") and "max-age=604800" in headers["Cache-Control"], headers
+        time.sleep(0.2)
+    assert {path for path, _ in ObjectStorage.requests} == {expiring}
     ObjectStorage.objects[expiring] = (200, "image/avif", b"refreshed")
-    assert request("expires.jpg", "image/avif")[2] == b"refreshed"
-    if real_ttl:
-        print("Unscaled cache TTL: warm at 58s, expired at 62s, canonical error and recovery PASS")
+    ObjectStorage.delays[expiring] = 1.5
+    started = time.monotonic()
+    assert request("expires.jpg", MODERN)[2] == b"first" and time.monotonic() - started < 1
+    eventually(lambda: request("expires.jpg", MODERN)[2] == b"refreshed", "the copy was never renewed")
 
 
-def main(real_ttl=False):
+def main():
     nginx = shutil.which("nginx") or "/usr/sbin/nginx"
     # Verified TLS must not share the legacy implicit upstream peer/session
     # cache with proxy locations that do not load trusted certificates.
     assert "upstream hs_media_verified_s3" in (SOURCE / "http.conf").read_text()
-    assert "proxy_pass https://hs_media_verified_s3;" in (SOURCE / "proxy.conf").read_text()
-    # The legacy fallback resolves several OVH addresses; a stalled handshake
-    # must fail over within seconds, not after nginx's 60 s default.
+    http_source = (SOURCE / "http.conf").read_text()
+    assert "proxy_pass https://hs_media_verified_s3;" in http_source
+    # Both public routes read through the store. Nothing else talks to S3.
     fallback = (ROOT / "ops/nginx/resources/00-object-storage-fallback.conf").read_text()
-    assert "proxy_connect_timeout 3s;" in fallback
-    assert "proxy_next_upstream_tries 3;" in fallback
+    for route in (fallback, (SOURCE / "proxy.conf").read_text()):
+        assert "proxy_pass http://hs_media_store;" in route and "https://" not in route
     # Every object-storage miss used to pay a fresh TCP+TLS handshake to Paris;
-    # both pools reuse connections and expire idle ones before OVH does (60 s).
-    assert "proxy_pass https://hs_media_s3_fallback;" in fallback
+    # the pool reuses connections and expires idle ones before OVH does (60 s).
+    block = re.search(r"upstream hs_media_verified_s3 \{(?P<body>[^}]*)\}", http_source)
+    assert block, "hs_media_verified_s3 upstream is missing"
+    assert re.search(r"^\s*keepalive \d+;", block["body"], re.MULTILINE), "S3 has no keepalive pool"
+    idle = re.search(r"^\s*keepalive_timeout (\d+)s;", block["body"], re.MULTILINE)
+    assert idle and int(idle[1]) < 60, "S3 keepalive_timeout must stay below the OVH 60 s idle close"
+    # A replaced image is served from the local disk for the retention time. Its
+    # previous copy must be gone by then, however it was used before.
+    retention = re.search(r'HS_S3_RETENTION_DAYS", "(\d+)"', (ROOT / "ops/s3-offload/verified_cleanup.py").read_text())
+    for setting in (r"inactive=(\d+)d", r"proxy_cache_valid 200 (\d+)d;"):
+        assert int(re.search(setting, http_source)[1]) < int(retention[1]), "the store may outlive a replaced image"
+    # A reader of the last format outwaits the last retry of the store.
+    seconds = [int(re.search(rf"^\s*{name} (\d+)s;", http_source, re.MULTILINE)[1])
+               for name in ("proxy_next_upstream_timeout", "proxy_connect_timeout", "proxy_read_timeout")]
+    for route in (fallback, (SOURCE / "server.conf").read_text()):
+        assert f"proxy_read_timeout {sum(seconds)}s;" in route, seconds
     fallback_upstream = FALLBACK_UPSTREAM.read_text()
-    for pool, text in (("hs_media_verified_s3", (SOURCE / "http.conf").read_text()),
-                       ("hs_media_s3_fallback", fallback_upstream)):
-        block = re.search(rf"upstream {pool} \{{(?P<body>[^}}]*)\}}", text)
-        assert block, f"{pool} upstream is missing"
-        assert re.search(r"^\s*keepalive \d+;", block["body"], re.MULTILINE), f"{pool} has no keepalive pool"
-        idle = re.search(r"^\s*keepalive_timeout (\d+)s;", block["body"], re.MULTILINE)
-        assert idle and int(idle[1]) < 60, f"{pool} keepalive_timeout must stay below the OVH 60 s idle close"
     with tempfile.TemporaryDirectory(prefix="hs-media-negotiation-") as temporary:
         work = Path(temporary)
         upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ObjectStorage)
         thread = threading.Thread(target=upstream.serve_forever, daemon=True)
         thread.start()
         ports = []
-        for _ in range(3):
+        for _ in range(4):
             with socket.socket() as candidate:
                 candidate.bind(("127.0.0.1", 0))
                 ports.append(candidate.getsockname()[1])
+        store = ports.pop()
         port = ports[0]
         # Substitute only transport, paths and the clock for cache expiration.
         for source in SOURCE.glob("*.conf"):
             content = source.read_text().replace(str(SOURCE), str(work))
             content = content.replace("/etc/nginx/hs-media-negotiation", str(work))
-            content = content.replace("/var/cache/hs-media-variants", f"{work}/variants")
-            if not real_ttl:
-                content = content.replace("proxy_cache_valid 200 60s;", "proxy_cache_valid 200 1s;")
-            content = content.replace(BUCKET, f"http://127.0.0.1:{upstream.server_port}")
+            content = content.replace("/data/hs-media-cache", f"{work}/store")
+            content = content.replace("127.0.0.1:18098", f"127.0.0.1:{store}")
+            content = content.replace("proxy_cache_valid 200 5d;", f"proxy_cache_valid 200 {FRESH}s;")
+            content = content.replace("proxy_cache_valid 403 404 10m;", "proxy_cache_valid 403 404 2s;")
             content = content.replace("https://hs_media_verified_s3", "http://hs_media_verified_s3")
             # Two logical peers, as with OVH DNS, backed by the same recording fixture.
             peer = f"127.0.0.1:{upstream.server_port}"
-            content = content.replace(BUCKET.removeprefix("https://") + ":443", f"{peer} max_fails=0; server {peer}")
+            content = content.replace(BUCKET + ":443", f"{peer} max_fails=0; server {peer}")
             (work / source.name).write_text(content)
         if (work / "server.conf").exists():
             route = f"include {work}/server.conf;"
             for filename in ("00-object-storage-fallback.conf", "01-image-variants.conf"):
-                route += (ROOT / "ops/nginx/resources" / filename).read_text().replace(
-                    BUCKET, f"http://127.0.0.1:{upstream.server_port}"
-                ).replace("https://hs_media_s3_fallback", "http://hs_media_s3_fallback")
-            maps = f"include {work}/http.conf;" + fallback_upstream.replace(
-                BUCKET.removeprefix("https://") + ":443", f"127.0.0.1:{upstream.server_port}"
-            )
+                route += (ROOT / "ops/nginx/resources" / filename).read_text()
+            maps = f"include {work}/http.conf;" + fallback_upstream
         else:
             # RED: current production route only returns the original format.
             route = (ROOT / "ops/nginx/resources/01-image-variants.conf").read_text()
@@ -433,8 +480,8 @@ def main(real_ttl=False):
 
             for failure in (403, 404, 429, 500, 502, 503, 504):
                 ObjectStorage.requests.clear()
-                ObjectStorage.objects[PREFIX + "failed.jpg"] = (failure, "text/plain", b"fail")
-                assert request("failed.jpg")[0] == (404 if failure == 403 else failure)
+                ObjectStorage.objects[PREFIX + f"failed-{failure}.jpg"] = (failure, "text/plain", b"fail")
+                assert request(f"failed-{failure}.jpg")[0] == (404 if failure == 403 else failure)
                 assert len(ObjectStorage.requests) == 1, "Do not retry application responses"
             ObjectStorage.requests.clear()
             status, headers, body = request("all.jpg", "image/avif,image/webp")
@@ -498,14 +545,14 @@ def main(real_ttl=False):
                 status, headers, body = request_from_prefix(CURRENT_UPLOAD_PREFIX, "offloaded.jpg", accept)
                 assert (status, body) == (200, expected), (status, headers, body)
             for failure in (403, 404, 429, 503):
-                # Force a fresh read of this previously successful URL.
-                bypass = {"Cache-Control": "no-cache"}
-                ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + "offloaded.jpg.avif"] = (failure, "text/plain", b"error")
-                assert request_from_prefix(CURRENT_UPLOAD_PREFIX, "offloaded.jpg", MODERN, extra=bypass)[2] == b"current-remote-webp", failure
-                ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + "offloaded.jpg.webp"] = (failure, "text/plain", b"error")
-                assert request_from_prefix(CURRENT_UPLOAD_PREFIX, "offloaded.jpg", MODERN, extra=bypass)[2] == b"current-remote-original", failure
-                ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + "offloaded.jpg.webp"] = (200, "image/webp", b"current-remote-webp")
-            ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + "offloaded.jpg.avif"] = (200, "image/avif", b"current-remote-avif")
+                for failed, expected in (((".avif",), b"remote-webp"), ((".avif", ".webp"), b"remote-original")):
+                    name = f"offloaded-{failure}-{len(failed)}.jpg"
+                    for extension, mime, payload in (("", "image/jpeg", b"remote-original"),
+                                                     (".webp", "image/webp", b"remote-webp")):
+                        ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + name + extension] = (200, mime, payload)
+                    for extension in failed:
+                        ObjectStorage.objects[CURRENT_UPLOAD_PREFIX + name + extension] = (failure, "text/plain", b"error")
+                    assert request_from_prefix(CURRENT_UPLOAD_PREFIX, name, MODERN)[2] == expected, (failure, failed)
 
             for accept, expected in (
                 (None, b"original"), ("*/*", b"original"), ("image/*", b"original"),
@@ -552,15 +599,15 @@ def main(real_ttl=False):
             # OVH returns 403 for absent keys (no anonymous ListBucket). Unavailable
             # sidecars fall through; absent canonical keys map 403 -> 404 with no-store
             # while real storage errors (503) preserve their upstream status.
-            check_sidecar_cache(request, work / "public", authenticated)
+            check_store(request, work / "public", authenticated, store)
             check_uncacheable_responses(request)
             check_fallback_cache_policy(request)
-            check_variant_recovery(request)
-            check_timeout_and_expiry(request, work / "error.log", real_ttl)
+            check_variant_recovery(request, work / "public")
+            check_timeout_and_expiry(request, work / "error.log")
             status, headers, _ = request("missing.jpg", "image/avif,image/webp")
             assert status == 404 and headers["Cache-Control"] == "no-store", (status, headers)
-            ObjectStorage.objects[PREFIX + "missing.jpg"] = (503, "text/plain", b"unavailable")
-            assert request("missing.jpg")[0] == 503
+            ObjectStorage.objects[PREFIX + "unavailable.jpg"] = (503, "text/plain", b"unavailable")
+            assert request("unavailable.jpg")[0] == 503
 
             ObjectStorage.objects[PREFIX + "space # имя.jpg"] = (200, "image/jpeg", b"escaped-original")
             assert request("space%20%23%20%D0%B8%D0%BC%D1%8F.jpg?version=a%26b")[2] == b"escaped-original"
@@ -600,28 +647,29 @@ def main(real_ttl=False):
             # An explicit sidecar can be requested before offload completes.
             # A transient S3 error must not poison that URL on either edge,
             # even if S3 supplies a long-lived cache header on its error.
-            for edge_index, edge_port in enumerate(ports[1:]):
-                for prefix, extension in (
-                    (CURRENT_UPLOAD_PREFIX, ".png.webp"),
-                    (CURRENT_UPLOAD_PREFIX, ".png.avif"),
-                    (HISTORICAL_UPLOAD_PREFIX, ".jpg"),
-                    ("/wp-content/uploads-webpc/uploads/2026/11/", ".png.webp"),
-                ):
-                    for failure in (403, 404, 429, 500, 502, 503, 504):
-                        name = f"pending-{edge_index}-{failure}{extension}"
-                        key = prefix + name
-                        ObjectStorage.objects[key] = (failure, "application/xml", b"pending")
-                        status, headers, _ = request_from_prefix(prefix, name, target=edge_port)
-                        expected_error = 404 if failure == 403 else failure
-                        assert status == expected_error, (failure, status, headers)
-                        assert headers.get("Cache-Control") == "no-store", (name, headers)
-                        ObjectStorage.objects[key] = (200, "image/webp", b"offload-complete")
-                        status, headers, body = request_from_prefix(prefix, name, target=edge_port)
-                        assert (status, body) == (200, b"offload-complete"), (name, headers, body)
-                        assert headers["X-Test-Cache"] == "MISS", headers
-                        status, headers, body = request_from_prefix(prefix, name, target=edge_port)
-                        assert (status, body) == (200, b"offload-complete"), (name, headers, body)
-                        assert headers["X-Test-Cache"] == "HIT", headers
+            pending = [(edge_port, prefix, f"pending-{edge_index}-{failure}{extension}", failure, mime)
+                       for edge_index, edge_port in enumerate(ports[1:])
+                       for prefix, extension, mime in (
+                           (CURRENT_UPLOAD_PREFIX, ".png.webp", "image/webp"),
+                           (CURRENT_UPLOAD_PREFIX, ".png.avif", "image/avif"),
+                           (HISTORICAL_UPLOAD_PREFIX, ".jpg", "image/jpeg"),
+                           ("/wp-content/uploads-webpc/uploads/2026/11/", ".png.webp", "image/webp"),
+                       )
+                       for failure in (403, 404, 429, 500, 502, 503, 504)]
+            for edge_port, prefix, name, failure, mime in pending:
+                ObjectStorage.objects[prefix + name] = (failure, "application/xml", b"pending")
+                status, headers, _ = request_from_prefix(prefix, name, target=edge_port)
+                assert status == (404 if failure == 403 else failure), (failure, status, headers)
+                assert headers.get("Cache-Control") == "no-store", (name, headers)
+                ObjectStorage.objects[prefix + name] = (200, mime, b"offload-complete")
+            for edge_port, prefix, name, failure, _ in pending:
+                if failure in (403, 404):
+                    # The store remembers absence. Ask it, not the edge, until it looks again.
+                    eventually(lambda: request_from_prefix(prefix, name)[0] == 200, name)
+                for expected in ("MISS", "HIT"):
+                    status, headers, body = request_from_prefix(prefix, name, target=edge_port)
+                    assert (status, body) == (200, b"offload-complete"), (name, headers, body)
+                    assert headers["X-Test-Cache"] == expected, (name, headers)
 
             ObjectStorage.objects[PREFIX + "private.png.webp"] = (503, "application/xml", b"pending")
             assert request("private.png.webp", extra={"Host": "test.hs-manacost.ru"})[0] == 401
@@ -655,6 +703,4 @@ def main(real_ttl=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--real-ttl", action="store_true", help="exercise the full 60-second origin cache TTL")
-    main(parser.parse_args().real_ttl)
+    main()
