@@ -126,6 +126,7 @@ trait HS_Decks_Feed_Index {
             '_rank_proof',
             '_hide_from_feed',
             '_hs_deck_archived',
+            '_hs_morph_archetype',
             '_exclude_from_random',
             '_use_feed_shortcode',
             '_feed_shortcode',

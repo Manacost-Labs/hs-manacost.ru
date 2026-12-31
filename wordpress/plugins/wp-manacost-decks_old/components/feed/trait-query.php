@@ -43,7 +43,13 @@ trait HS_Decks_Feed_Query {
             return array();
         }
 
-        $ids = array_map('absint', array_merge((array) $titles, (array) $metadata));
+        // Карточка показывает имя архетипа по коду, а в записи может лежать другое: ищем и по видимому имени.
+        $named = (array) apply_filters('hs_decks_search_ids', array(), $search);
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
+
+        $ids = array_map('absint', array_merge((array) $titles, (array) $metadata, $named));
         return array_values(array_unique(array_filter($ids)));
     }
 
@@ -401,7 +407,8 @@ trait HS_Decks_Feed_Query {
                 continue;
             }
 
-            $deck_name = $post->post_title;
+            // Повтор — это одинаковые имена на карточках, а не в записях.
+            $deck_name = (string) apply_filters('hs_decks_card_title', $post->post_title, $post_id);
             $normalized_name = $this->normalize_deck_name($deck_name);
 
             // Пропускаем последовательные дубликаты
@@ -469,7 +476,7 @@ trait HS_Decks_Feed_Query {
         return $normalized;
     }
 
-    /** Для отбора берём то же сохранённое имя, что и при проверке соседних повторов. */
+    /** Для отбора берём то же имя с карточки, что и при проверке соседних повторов. */
     private function get_deck_primary_archetype_key($post_id, $normalized_name) {
         $terms = get_the_terms($post_id, 'deck_archetype');
         if (empty($terms) || is_wp_error($terms)) {

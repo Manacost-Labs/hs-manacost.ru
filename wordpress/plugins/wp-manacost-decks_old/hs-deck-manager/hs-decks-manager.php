@@ -112,7 +112,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-27.localized-cards';
+    const FEED_MARKUP_VERSION = '2026-12-31.morph-names';
 
     public function __construct() {
         $this->register_data_hooks();
