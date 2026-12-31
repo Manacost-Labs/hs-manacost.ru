@@ -2497,7 +2497,9 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     color: #dbe6ee;
     font: 400 13px/1.35 Roboto, Arial, sans-serif;
 }
-.deck-card.deck-card--legend:not(.hs-view-list *) .legend-player { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+/* The channel icon and the name never part, so a long name wraps beside the icon and not under it. */
+.deck-card.deck-card--legend:not(.hs-view-list *) .legend-person { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.deck-card.deck-card--legend:not(.hs-view-list *) .legend-player { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .deck-card.deck-card--legend:not(.hs-view-list *) .legend-player:not(.legend-player--unknown) { color: #fff; }
 .deck-card.deck-card--legend:not(.hs-view-list *) .legend-player--unknown { font-size: 14px; font-weight: 400; }
 /* The padding widens the touch area without moving the line. */
@@ -2510,8 +2512,10 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     color: #fff;
     text-decoration: none;
 }
+/* Two names one under the other: the touch area of the second does not cover the first. */
+.deck-card.deck-card--legend:not(.hs-view-list *) .legend-person + .legend-person a { margin-top: 0; padding-top: 0; }
 .deck-card.deck-card--legend:not(.hs-view-list *) .legend-who a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.deck-card.deck-card--legend:not(.hs-view-list *) .legend-channel { min-width: 24px; margin-right: -12px; }
+.deck-card.deck-card--legend:not(.hs-view-list *) .legend-channel { flex: none; min-width: 24px; }
 .deck-card.deck-card--legend:not(.hs-view-list *) .deck-twitch-icon { color: #a970ff; }
 .deck-card.deck-card--legend:not(.hs-view-list *) > :is(.deck-image, .hs-deckview) {
     grid-row: 2;

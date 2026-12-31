@@ -411,7 +411,7 @@ for (const view of ['deckview', 'cards']) {
           ${place ? `<span class="legend-place legend-place--d${String(place).length}"><b>${place}</b></span>` : '<span class="legend-place legend-place--none"></span>'}
           <div class="legend-about"><p class="legend-caption">${place ? 'место в Легенде, ' : ''}Стандарт</p>
             <h3 class="deck-title"><a href="#deck">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</a></h3>
-            <p class="legend-who"><a class="legend-channel" href="#channel"><svg width="20" height="20"></svg></a><a class="legend-player" href="#player">Стример</a><time>вчера, 21:06</time></p></div>
+            <p class="legend-who"><span class="legend-person"><a class="legend-channel" href="#channel"><svg width="20" height="20"></svg></a><a class="legend-player" href="#player">Стример</a></span><time>вчера, 21:06</time></p></div>
         </div>
         ${image}
         <div class="legend-foot">
@@ -546,5 +546,30 @@ test('the four modes of the feed stay inside the filter frame on every phone', a
       }).map(chip => chip.textContent);
     });
     expect(outside, String(width)).toEqual([]);
+  }
+});
+
+test('a tap on the icon or on a name of the card opens its own link', async ({ page }) => {
+  const person = (id: string, name: string) => `<span class="legend-person"><a class="legend-channel" href="#channel-${id}"><svg class="deck-twitch-icon" width="14" height="14"></svg></a>
+    <a class="legend-player" href="#player-${id}">${name}</a></span>`;
+  const card = (who: string) => `<div class="deck-card deck-card--legend"><div class="deck-header"><span class="legend-place legend-place--d2"><b>18</b></span>
+    <div class="legend-about"><p class="legend-caption">место в Легенде</p><h3 class="deck-title"><a href="#deck">Маг</a></h3><p class="legend-who">${who}<time>вчера, 21:06</time></p></div></div></div>`;
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin:0">
+    <div class="hs-decks-container hs-decks-container-server hs-view-deckview"><div class="hs-decks-grid" data-server-feed="1">
+      ${card(person('a', 'VeryLongNicknameOfPlayer'))}${card(person('b', 'FirstStreamer') + person('c', 'SecondPlayerName'))}
+    </div></div></body>`);
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wrong = await page.locator('.legend-who a').evaluateAll(links => links.flatMap(link => {
+      const target = link.querySelector('svg') || link;
+      const text = document.createRange();
+      text.selectNodeContents(target);
+      const box = target === link ? text.getBoundingClientRect() : target.getBoundingClientRect();
+      return [box.top + 1, (box.top + box.bottom) / 2, box.bottom - 1]
+        .map(y => document.elementFromPoint(box.left + 3, y)?.closest('a')?.getAttribute('href'))
+        .filter(href => href !== link.getAttribute('href')).map(href => `${link.getAttribute('href')} opens ${href}`);
+    }));
+    expect(wrong, String(width)).toEqual([]);
   }
 });

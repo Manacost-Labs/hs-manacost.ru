@@ -111,17 +111,20 @@ trait HS_Decks_Legend_Card {
             return '<span class="legend-player legend-player--unknown">Игрок без имени</span>';
         }
         $html = '';
+        $known = array('');
         foreach ($names as $name) {
             // Профиль ищется для каждого имени отдельно: ссылка ведёт к тому, кто на ней подписан.
             $profile = (string) apply_filters('hs_deck_player_url', '', $name);
             $channel = $name === $streamer ? $this->get_twitch_channel_url($post_id, $streamer) : '';
-            if ($profile === '') {
-                $html .= '<span class="legend-player">' . ($channel !== '' ? $this->render_streamer_name($post_id, $streamer) : esc_html($name)) . '</span>';
+            if (in_array($profile, $known, true)) {
+                // Без профиля или второе написание того же имени: одна ссылка на страницу.
+                $html .= '<span class="legend-person"><span class="legend-player">' . ($channel !== '' ? $this->render_streamer_name($post_id, $streamer) : esc_html($name)) . '</span></span>';
                 continue;
             }
-            $html .= ($channel !== '' ? '<a class="legend-channel" href="' . esc_url($channel) . '" target="_blank" rel="noopener noreferrer nofollow">'
+            $known[] = $profile;
+            $html .= '<span class="legend-person">' . ($channel !== '' ? '<a class="legend-channel" href="' . esc_url($channel) . '" target="_blank" rel="noopener noreferrer nofollow">'
                     . self::TWITCH_ICON . '<span class="screen-reader-text">Канал ' . esc_html($streamer) . ' на Twitch (откроется в новой вкладке)</span></a>' : '')
-                . '<a class="legend-player" href="' . esc_url($profile) . '">' . esc_html($name) . '<span class="screen-reader-text">, профиль игрока</span></a>';
+                . '<a class="legend-player" href="' . esc_url($profile) . '">' . esc_html($name) . '<span class="screen-reader-text">, профиль игрока</span></a></span>';
         }
 
         return $html;

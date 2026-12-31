@@ -928,6 +928,10 @@ hs_integration_assert(
         && substr_count($legend_html, '/leaderboards/player/pizzahs/') === 1,
     'the profile link must name the player it opens'
 );
+$legend_same = static fn($url, $name) => $name === 'Another Streamer' ? home_url('/leaderboards/player/pizzahs/') : $url;
+add_filter('hs_deck_player_url', $legend_same, 99, 2);
+hs_integration_assert(substr_count($legend_card(), '/leaderboards/player/pizzahs/') === 1, 'two spellings of a name must not repeat the link');
+remove_filter('hs_deck_player_url', $legend_same, 99);
 delete_post_meta($feed_deck_ids[5], '_deck_player');
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 remove_filter('hs_deck_player_url', $legend_profile, 99);
