@@ -186,7 +186,37 @@ final class Manacost_Article_Cover {
 			return self::align_preload( $head, $attributes, $source_url ) . substr( $html, $end );
 		}
 		$html = self::align_preload( $html, $attributes, $source_url );
+		$html = self::align_frame( $html, $attributes );
 		return self::defer_mobile_module_thumbnails( $html );
+	}
+
+	/**
+	 * Let the browser use the same responsive candidate for both clipped edges.
+	 * A CSS background fixed at medium_large otherwise starts a second request.
+	 *
+	 * @param string                $html       Rendered article.
+	 * @param array<string, string> $attributes Final cover sources.
+	 */
+	private static function align_frame( string $html, array $attributes ): string {
+		if ( ! str_contains( $html, 'mc-cover-hero mc-frame--auto' ) ) {
+			return $html;
+		}
+
+		$sources = ' src="' . esc_url( $attributes['src'] ) . '"';
+		foreach ( array( 'srcset', 'sizes' ) as $name ) {
+			if ( '' !== $attributes[ $name ] ) {
+				$sources .= ' ' . $name . '="' . esc_attr( $attributes[ $name ] ) . '"';
+			}
+		}
+		foreach ( array( 'sides', 'bottom' ) as $edge ) {
+			$frame = 'class="mc-cover-frame mc-cover-frame--' . $edge . '" aria-hidden="true"';
+			$html  = str_replace(
+				'<span ' . $frame . '></span>',
+				'<img ' . $frame . ' alt="" data-no-lazy="1" style="background:none"' . $sources . '>',
+				$html
+			);
+		}
+		return $html;
 	}
 
 	/**
