@@ -1,6 +1,5 @@
-// Arena class tier list in a real browser: route, SEO tags, tiers, charts, trend switches and day readout,
-// table sorting, keyboard, dark theme and widths.
-import { unevenRows } from '../support/even-rows.mjs';
+// Arena class tier list in a real browser: route, SEO tags, the list and its open rows, order, keyboard,
+// a page without scripts, dark theme and widths; then the Arena hub.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -49,173 +48,143 @@ check(await band.locator('[aria-current="page"]').textContent() === 'Тир-ли
 check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
 const stats = await band.locator('.hs-cat-head__stats').textContent();
 check(stats.includes('забегов за сутки') && stats.includes('патч 37.2.2 от 10 декабря'), 'Runs and the latest patch in the band: ' + stats);
-check(await page.locator('.hs-act-tier').count() === 5 && await page.locator('.hs-act-class').count() === 11, 'Five tiers, eleven classes');
-check(await page.locator('.hs-act-tier--s .hs-act-class').evaluateAll(cards => cards.map(card => card.dataset.class).join(',')) === 'deathknight,hunter', 'S tier: Death Knight and Hunter');
 const letters = await page.locator('.hs-act-tier__label img.hs-act-letter').evaluateAll(imgs => imgs.map(img => img.complete && img.naturalWidth === 80));
 check(letters.length === 5 && letters.every(Boolean), 'Tier emblems load');
-const art = await page.locator('.hs-act-class__art').first().evaluate(img => img.complete && img.naturalWidth === 480);
-check(art, 'Class art of the category pages loads');
+check(await page.locator('.hs-act-strip img').evaluateAll(imgs => imgs.length === 11 && imgs.every(img => img.complete && img.naturalWidth === 480)), 'Class art of the category pages loads');
 
-// A tier of any size fills its width, and the names, win rates and figures of a row are level.
-const levels = await context.newPage();
-await levels.goto(`${base}${path}`);
-const parts = { name: '.hs-act-class__name', winrate: '.hs-act-class__wr b', figures: '.hs-act-class__figs dd', runs: '.hs-act-class__figs div:last-child dd', line: '.hs-act-spark' };
-await levels.evaluate(() => {
-	const lists = [...document.querySelectorAll('.hs-act-tier__classes')];
-	lists[0].append(...lists.slice(1).flatMap(list => [...list.children]));
-	window.classCards = [...lists[0].children];
+// The list. A closed row has every figure on a desktop; its bar starts at 50%.
+const list = page.locator('.hs-act-list');
+const row = key => page.locator(`.hs-act-class[data-class="${key}"]`);
+const order = target => target.locator('.hs-act-class').evaluateAll(nodes => nodes.map(node => node.dataset.class));
+const homeOrder = await order(page);
+check(await page.locator('.hs-act-tier').count() === 5 && homeOrder.length === 11, 'Five tiers, eleven classes');
+check(await page.locator('.hs-act-tier--s .hs-act-class').evaluateAll(nodes => nodes.map(node => node.dataset.class).join(',')) === 'deathknight,hunter', 'S tier: Death Knight and Hunter');
+check(await row('mage').locator('summary').evaluate(node => [...node.querySelectorAll('.hs-act-cell')].filter(cell => cell.offsetWidth).length) === 5, 'Win rate, 7+ share, pick rate, runs and the change in one row');
+const bars = await page.locator('.hs-act-track i').evaluateAll(nodes => nodes.map(node => {
+	const bar = node.getBoundingClientRect();
+	const track = node.parentElement.getBoundingClientRect();
+	const middle = track.left + track.width * Number.parseFloat(getComputedStyle(node.parentElement).getPropertyValue('--mid')) / 100;
+	const strong = Number(node.closest('.hs-act-class').dataset.winrate) >= 50;
+	return Math.abs((strong ? bar.left : bar.right) - middle) < 1.5 && bar.left >= track.left - 1 && bar.right <= track.right + 1;
+}));
+check(bars.length === 11 && bars.every(Boolean), 'A strong class grows right from the 50% mark, a weak one left');
+const columns = await page.locator('.hs-act-row').evaluateAll(rows => rows.map(node => [...node.children].map(cell => Math.round(cell.getBoundingClientRect().left)).join()));
+check(new Set(columns).size === 1, 'Columns of every row and tier are on the same lines');
+const headed = await page.evaluate(() => ['winrate', 'seven', 'pick', 'month'].every(name =>
+	Math.abs(document.querySelector(`.hs-act-head [data-sort="${name}"]`).getBoundingClientRect().left - document.querySelector(`.hs-act-${name}`).getBoundingClientRect().left) < 1.5));
+check(headed, 'Column titles stand over their figures');
+
+// An open row: figures, the days of the class over the others and its pages; other rows stay as they were.
+await row('mage').locator('summary').click();
+await row('mage').locator('.hs-act-trend').scrollIntoViewIfNeeded();
+check(await row('mage').locator('.hs-act-more').isVisible() && await page.locator('.hs-act-class[open]').count() === 1, 'A click opens the class');
+const lines = await row('mage').locator('.hs-act-trend').evaluate(chart => {
+	const plot = chart.querySelector('svg').getBoundingClientRect();
+	const active = chart.querySelector('use.is-active');
+	const box = active.getBoundingClientRect();
+	return { target: active.getAttribute('href'), known: document.querySelectorAll(active.getAttribute('href')).length, all: document.querySelectorAll('#hs-act-lines polyline').length, wide: box.width / plot.width, stroke: getComputedStyle(active).stroke !== getComputedStyle(chart.querySelector('use')).stroke };
 });
-for (const width of [320, 390, 768, 1024, 1440]) {
-	await levels.setViewportSize({ width, height: 900 });
-	for (let count = 1; count <= 11; count++) {
-		const rows = await levels.evaluate(count => {
-			const list = document.querySelector('.hs-act-tier__classes');
-			list.replaceChildren(...window.classCards.slice(-count));
-			const right = list.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(list).paddingRight);
-			const rows = new Map();
-			for (const card of list.children) {
-				const box = card.getBoundingClientRect();
-				rows.set(Math.round(box.top), [...rows.get(Math.round(box.top)) ?? [], box]);
-			}
-			return [...rows.values()].map(row => ({ size: row.length, gap: right - row.at(-1).right }));
-		}, count);
-		check(rows.every(row => Math.abs(row.gap) < 1.5), `${count} classes leave no empty place at ${width}px: ${JSON.stringify(rows)}`);
-		check(width < 1024 || count === 1 || rows.every(row => row.size > 1), `No class stands alone among ${count} on a wide screen (${width}px): ${rows.map(row => row.size)}`);
-		const level = await unevenRows(levels, '.hs-act-tier:first-child .hs-act-class', parts);
-		check(level.uneven.length === 0, `Rows of ${count} classes are level at ${width}px: ${level.uneven.slice(0, 3).join('; ')}`);
-	}
-	check(await levels.locator('.hs-act-class__name').evaluateAll(names => names.every(name => { const text = document.createRange(); text.selectNodeContents(name); return text.getBoundingClientRect().right <= name.closest('.hs-act-class').getBoundingClientRect().right - 4; })), `Every name fits its card at ${width}px`);
-	check(await overflow(levels) <= 0, `Tiers fit at ${width}px`);
+check(lines.target === '#hs-act-line-mage' && lines.known === 1 && lines.all === 11 && lines.wide > .9 && lines.stroke, 'The line of the class is drawn over the lines of the others: ' + JSON.stringify(lines));
+check(await row('mage').locator('.hs-act-patch').first().textContent() === 'Патч 37.2.2', 'Patch inside the shown days is marked');
+const pages = await row('mage').locator('.hs-act-go a').evaluateAll(links => links.map(link => link.textContent + ' ' + link.pathname + link.search + link.hash));
+check(pages.includes('Колоды на 12 побед /arena-decks/?arena_class=mage') && pages.every(link => /mage$|mage\/$/.test(link)), 'Pages of the class: ' + pages.join(', '));
+await row('druid').locator('summary').focus();
+await page.keyboard.press('Enter');
+check(await page.locator('.hs-act-class[open]').evaluateAll(nodes => nodes.map(node => node.dataset.class).join()) === 'mage,druid', 'Enter opens another class and keeps the first');
+check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Visible focus on a row');
+await page.keyboard.press('Space');
+check(await page.locator('.hs-act-class[open]').count() === 1, 'Space closes it');
+await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/list-1440.png` });
+
+// Order: another figure makes one flat list, the win rate brings the tiers back; an open row stays open.
+const title = name => page.locator(`.hs-act-head [data-sort="${name}"]`);
+const byFigure = (name, target = page) => target.locator('.hs-act-class').evaluateAll((nodes, name) => nodes.map(node => Number.parseFloat(node.getAttribute('data-' + name))).every((value, index, all) => !index || all[index - 1] >= value), name);
+check(await title('winrate').getAttribute('aria-pressed') === 'true', 'Ordered by win rate at first');
+for (const name of ['seven', 'pick', 'month']) {
+	await title(name).click();
+	check(await byFigure(name) && await page.locator('.hs-act-tier').count() === 11 && await title(name).getAttribute('aria-pressed') === 'true' && await title('winrate').getAttribute('aria-pressed') === 'false', `Ordered by ${name}, every class with its tier`);
+	check(await page.locator('.hs-act-tier').evaluateAll(items => items.every(item => {
+		const rate = Number(item.querySelector('.hs-act-class').dataset.winrate);
+		const tier = rate >= 52 ? 's' : rate >= 50 ? 'a' : rate >= 48 ? 'b' : rate >= 45 ? 'c' : 'd';
+		return item.classList.contains('hs-act-tier--' + tier) && item.querySelector('img').src.endsWith(`tier-${tier}.webp`);
+	})), `The emblem beside a class is its own in the ${name} order`);
 }
-await levels.close();
-check(await page.locator('.hs-act-spark').count() === 11 && await page.locator('.hs-act-delta').count() >= 11, 'Every card has its line and its change since the day before');
-await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/tiers-1440.png` });
+await title('seven').click();
+check((await order(page))[0] === 'hunter' && (await order(page)).at(-1) === 'druid', '7+ wins: Hunter first, Druid last');
+check(await row('mage').getAttribute('open') !== null, 'The open class stays open in another order');
+await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/seven-1440.png` });
+await title('winrate').press('Enter');
+check((await order(page)).join() === homeOrder.join() && await page.locator('.hs-act-tier').count() === 5 && !await list.evaluate(node => node.classList.contains('is-flat')), 'The win rate brings the tiers back');
 
-// Charts.
-check(await page.locator('.hs-act-bars--winrate .hs-act-bar').count() === 11, 'Win rate chart lists every class');
-const up = await page.locator('.hs-act-bar[data-class="deathknight"] .hs-act-bar__fill').first().evaluate(el => { const box = el.getBoundingClientRect(); const track = el.parentElement.getBoundingClientRect(); return { left: box.left - track.left, mid: track.width / 2, image: getComputedStyle(el).backgroundImage }; });
-check(Math.abs(up.left - up.mid) < 1.5 && up.image.startsWith('linear-gradient'), 'A strong class grows right from the 50% line, painted as an image');
-check(await page.locator('.hs-act-bars--seven .hs-act-bar').first().getAttribute('data-class') === 'hunter', '7+ chart: Hunter first');
-check(await page.locator('.hs-act-bars--pick .hs-act-bar').first().getAttribute('data-class') === 'deathknight', 'Pick chart: Death Knight first');
-check(await page.locator('.hs-act-dot').count() === 11, 'Strength/popularity plot has every class');
-await page.locator('.hs-act-dot').first().focus();
-check(await page.locator('.hs-act-dot').first().locator('.hs-act-dot__tip').isVisible(), 'A plot point shows its figures on focus');
-await page.locator('#hs-act-charts').screenshot({ path: `${shots}/charts-1440.png` });
-
-// Rise and fall, at the bottom.
-const order3 = await page.evaluate(() => ['hs-act-charts', 'hs-act-table', 'hs-act-trend'].map(id => document.getElementById(id).getBoundingClientRect().top));
-check(order3[0] < order3[1] && order3[1] < order3[2], 'Rise and fall section below the table');
-check(await page.locator('.hs-act-bars--change-winrate .hs-act-bar').count() === 11 && await page.locator('.hs-act-bars--change-pick .hs-act-bar').count() === 11, 'Win rate and popularity change of every class');
-const firstValue = await page.locator('.hs-act-bars--change-winrate .hs-act-bar__value').first().textContent();
-check(/^(\+|\u2212)?\d+,\d п\.п\.$/.test(firstValue), 'Change in percentage points: ' + firstValue);
-check(await page.locator('.hs-act-patch').first().textContent() === 'Патч 37.2.2', 'Patch inside the shown days is marked');
-await page.locator('#hs-act-trend').screenshot({ path: `${shots}/moves-1440.png` });
-
-// Trend.
-const trend = page.locator('.hs-act-trend');
-check(await trend.locator('.hs-act-plot--trend:not([hidden])').getAttribute('data-metric') === 'winrate', 'Win rate trend shown first');
-check(await trend.locator('.hs-act-line.is-active').first().getAttribute('data-class') === 'deathknight', 'Best class highlighted first');
-await trend.locator('.hs-act-pick[data-class="mage"]').click();
-check(await trend.locator('.hs-act-plot--trend:not([hidden]) .hs-act-line.is-active').getAttribute('data-class') === 'mage' && (await trend.locator('[data-active-name]').textContent()) === 'Маг', 'Another class highlighted');
-await trend.locator('.hs-act-switch button[data-metric="pick"]').click();
-check(await trend.locator('.hs-act-plot--trend:not([hidden])').getAttribute('data-metric') === 'pick' && await trend.locator('.hs-act-switch button[data-metric="pick"]').getAttribute('aria-pressed') === 'true', 'Metric switched');
-const plot = await trend.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await page.mouse.move(plot.x + plot.width - 2, plot.y + plot.height / 2);
-const tip = trend.locator('.hs-act-tip');
-await tip.waitFor({ state: 'visible' });
-const tipText = await tip.textContent();
-check(tipText.startsWith('11 декабря') && tipText.includes('83,3%') && tipText.includes('Рыцарь смерти'), 'Day readout lists the classes of the day: ' + tipText.slice(0, 60));
-await page.mouse.move(5, 5);
-await trend.locator('.hs-act-trend__box').focus();
-await page.keyboard.press('ArrowLeft');
-check((await tip.textContent()).startsWith('10 декабря'), 'Arrow keys move the readout through the days');
-check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Visible focus on the chart');
-await page.keyboard.press('Escape');
-check(!(await tip.isVisible()), 'Escape hides the readout');
-await page.locator('#hs-act-trend').screenshot({ path: `${shots}/trend-1440.png` });
-
-// Touch: a tap picks the day under the finger, not always the last one.
+// A phone shows one figure in a row; the switch above chooses which.
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 await phone.route(url => !url.href.startsWith(base) && !url.href.startsWith('data:'), route => { report.external.push(route.request().url()); return route.abort(); });
 const touch = await phone.newPage();
 touch.on('pageerror', e => report.errors.push(e.message));
 await touch.goto(`${base}${path}`);
-const touchPlot = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
-const touchBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await touch.touchscreen.tap(touchBox.x + 2, touchBox.y + touchBox.height / 2);
-await touch.locator('.hs-act-tip').waitFor({ state: 'visible' });
-check(touchPlot && (await touch.locator('.hs-act-tip').textContent()).startsWith('9 декабря'), 'A tap on the left edge shows the first day');
-await touch.locator('h1').tap();
-check(!(await touch.locator('.hs-act-tip').isVisible()), 'A tap elsewhere hides the readout');
-// A scroll swipe that starts on the chart: the browser cancels the pointer, the readout must not stay.
-// The h1 tap scrolled the page up: bring the chart back, or the swipe would start off screen.
-await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
-const cdp = await phone.newCDPSession(touch);
-const swipeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-const sx = swipeBox.x + swipeBox.width * 0.3;
-const sy = swipeBox.y + swipeBox.height * 0.8;
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] });
-check(await touch.locator('.hs-act-tip').isVisible(), 'The swipe starts on the chart (the readout appears)');
-for (let i = 1; i <= 10; i++) {
-	await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy - i * 25 }] });
-}
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-await touch.waitForTimeout(300);
-check(!(await touch.locator('.hs-act-tip').isVisible()), 'A scroll swipe from the chart leaves no readout behind');
-// After a tap the chart has focus: a later swipe from its left edge must not move the readout to the first day.
-await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
-const tapBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await touch.touchscreen.tap(tapBox.x + tapBox.width - 2, tapBox.y + tapBox.height / 2);
-check((await touch.locator('.hs-act-tip').textContent()).startsWith('11 декабря'), 'A tap on the right edge shows the last day');
-await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
-const edgeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeBox.x + 3, y: edgeBox.y + edgeBox.height * 0.8 }] });
-for (let i = 1; i <= 10; i++) {
-	await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeBox.x + 3, y: edgeBox.y + edgeBox.height * 0.8 - i * 25 }] });
-}
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-await touch.waitForTimeout(300);
-check((await touch.locator('.hs-act-tip').textContent()).startsWith('11 декабря'), 'A swipe after a tap keeps the tapped day');
+const shown = () => touch.locator('.hs-act-class').first().evaluate(node => [...node.querySelectorAll('.hs-act-cell')].filter(cell => cell.offsetWidth).map(cell => cell.className.replace('hs-act-cell hs-act-', '')).join());
+check(!await touch.locator('.hs-act-head').isVisible() && await touch.locator('.hs-act-switch button').count() === 4 && await shown() === 'winrate', 'A phone row shows the win rate');
+await touch.locator('.hs-act-switch [data-sort="pick"]').tap();
+check(await shown() === 'pick' && await byFigure('pick', touch) && (await order(touch))[0] === 'deathknight', 'The switch shows and orders by another figure');
+await touch.locator('.hs-act-switch [data-sort="winrate"]').tap();
+await touch.locator('.hs-act-class[data-class="hunter"] summary').tap();
+const figures = await touch.locator('.hs-act-class[open] .hs-act-figs dt').allTextContents();
+check(['Победы', '7+ побед', 'Выбор', 'Забегов', 'За сутки'].every(name => figures.includes(name)), 'The open row has every figure: ' + figures.join(', '));
+check(await touch.locator('.hs-act-switch button, .hs-act-class summary, .hs-act-class[open] .hs-act-go a').evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 44)), 'Targets are at least 44px high');
+await touch.locator('#hs-act-tiers').screenshot({ path: `${shots}/list-390.png` });
 await phone.close();
 
-// Table.
-const order = () => page.locator('.hs-act-table[data-sortable] tbody tr').evaluateAll(rows => rows.map(row => row.dataset.class));
-check((await order())[0] === 'deathknight', 'Table sorted by win rate');
-await page.locator('th[data-sort="seven"] button').click();
-check((await order())[0] === 'hunter' && await page.locator('th[data-sort="seven"]').getAttribute('aria-sort') === 'descending', 'Sorted by 7+ share');
-await page.locator('th[data-sort="seven"] button').click();
-check((await order())[0] === 'druid' && await page.locator('th[data-sort="seven"]').getAttribute('aria-sort') === 'ascending', 'Sort order flips');
+// Without scripts the list is complete, the rows open and nothing dead is offered.
+const bareContext = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+await bareContext.route(url => !url.href.startsWith(base) && !url.href.startsWith('data:'), route => route.abort());
+const bare = await bareContext.newPage();
+await bare.goto(`${base}${path}`);
+check(await bare.locator('.hs-act-class').count() === 11 && !await bare.locator('.hs-act-switch').isVisible(), 'No order switch without scripts');
+await bare.locator('.hs-act-class[data-class="mage"] summary').click();
+check(await bare.locator('.hs-act-class[data-class="mage"] .hs-act-trend').isVisible(), 'A class opens without scripts');
+await bare.setViewportSize({ width: 1440, height: 900 });
+check(await bare.locator('.hs-act-head button').evaluateAll(buttons => buttons.length === 4 && buttons.every(button => button.disabled)), 'Column titles are plain titles without scripts');
+await bareContext.close();
 
 // Dark theme keeps its own fills.
 await page.evaluate(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch { /* private mode */ } });
 await page.reload();
+await row('warlock').locator('summary').click();
 const dark = await page.evaluate(() => ({
 	theme: document.documentElement.dataset.hsTheme || '',
-	repainted: document.querySelectorAll('#hs-arena-class-tiers [data-hs-light-style]').length,
-	card: getComputedStyle(document.querySelector('.hs-act-class')).backgroundColor,
+	repainted: document.querySelectorAll('#hs-act-tiers [data-hs-light-style]').length,
+	light: [...document.querySelectorAll('#hs-act-tiers *')].filter(node => /^rgb\(2[2-5]\d, 2[2-5]\d, 2[2-5]\d\)$/.test(getComputedStyle(node).backgroundColor)).length,
 }));
 check(dark.theme === 'dark', 'Dark theme applied from the saved choice');
-check(!/rgb\(2[3-5]\d, 2[3-5]\d, 2[3-5]\d\)/.test(dark.card), 'Dark theme keeps the cards dark: ' + dark.card);
-report.notes.push(`Dark theme repainted ${dark.repainted} nodes inside the page`);
+check(dark.repainted === 0 && dark.light === 0, 'Dark theme keeps the fills of the list: ' + JSON.stringify(dark));
 await page.locator('#hs-arena-class-tiers').screenshot({ path: `${shots}/page-dark-1440.png` });
 await page.evaluate(() => { try { localStorage.removeItem('hs-color-scheme'); } catch { /* private mode */ } });
 await page.reload();
 
-// Widths.
-for (const width of [320, 390, 768, 1024, 1440]) {
+// Widths, with a class open. 720px is a 1440px window at 200% zoom.
+await row('demonhunter').locator('summary').click();
+for (const width of [320, 390, 720, 768, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
-	check(await page.locator('.hs-act-scatter').evaluate(figure => {
-		const plot = figure.querySelector('.hs-act-plot--scatter').getBoundingClientRect();
-		return [...figure.querySelectorAll('.hs-act-corner')].every(label => {
-			const box = label.getBoundingClientRect();
-			return box.width && (box.bottom <= plot.top - 14 || box.top >= plot.bottom + 14);
-		});
-	}), `Quadrant labels clear of points at the plot edges at ${width}px`);
-	check(await page.locator('.hs-act-patch:visible').first().evaluate(mark => {
+	const cut = await page.locator('#hs-act-tiers').evaluate(section => {
+		const edge = section.getBoundingClientRect();
+		const shown = [...section.querySelectorAll('.hs-act-strip span, .hs-act-cell b, .hs-act-figs dd, .hs-act-tier__range, .hs-act-trend__x, .hs-act-trend__y, .hs-act-patch, .hs-act-switch button, .hs-act-head button')].filter(node => node.offsetWidth);
+		return shown.filter(node => {
+			const text = document.createRange();
+			text.selectNodeContents(node);
+			const box = text.getBoundingClientRect();
+			const strip = node.closest('.hs-act-strip')?.getBoundingClientRect();
+			return box.left < edge.left - 1 || box.right > edge.right + 1 || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline' || strip && (box.right > strip.right || box.bottom > strip.bottom);
+		}).map(node => node.className + ' ' + node.textContent);
+	});
+	check(cut.length === 0, `Nothing is cut at ${width}px: ${cut.slice(0, 3).join('; ')}`);
+	check(await page.locator('.hs-act-class[open] .hs-act-trend').evaluate(chart => {
+		const labels = [...chart.querySelectorAll('.hs-act-trend__x')].filter(node => node.offsetWidth).map(node => node.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+		return labels.length > 1 && labels.every((box, index) => !index || box.left >= labels[index - 1].right + 4);
+	}), `Days under the chart do not touch at ${width}px`);
+	check(await page.locator('.hs-act-class[open] .hs-act-patch').first().evaluate(mark => {
 		const next = mark.cloneNode(true);
-		next.style.left = '53%';
+		next.style.setProperty('--x', '53%');
 		next.textContent = 'Патч 37.2.1';
 		mark.after(next);
 		const a = mark.getBoundingClientRect();

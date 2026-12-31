@@ -185,10 +185,7 @@ final class HS_Arena_Hub {
 		if ( ! class_exists( HS_Arena_Card_Tiers_Page::class ) || HS_Arena_Card_Tiers_Page::disabled() ) {
 			return '';
 		}
-		$slug = array(
-			'deathknight' => 'death-knight',
-			'demonhunter' => 'demon-hunter',
-		)[ $key ] ?? $key;
+		$slug = HS_Arena_Class_Tiers_Data::slug( $key );
 		$page = isset( HS_Arena_Card_Tiers_Data::CLASSES[ $slug ] ) ? $slug : 'all';
 		return '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url( $page ) ) . '">' . esc_html( 'all' === $page ? 'Тир-лист карт Арены' : 'Тир-лист карт: ' . HS_Arena_Card_Tiers_Data::CLASSES[ $slug ] ) . '</a>';
 	}
@@ -200,10 +197,7 @@ final class HS_Arena_Hub {
 	 * @param list<array<string,mixed>> $groups Validated snapshots.
 	 */
 	private static function groups( string $key, array $groups ): string {
-		$slug = array(
-			'deathknight' => 'death-knight',
-			'demonhunter' => 'demon-hunter',
-		)[ $key ] ?? $key;
+		$slug = HS_Arena_Class_Tiers_Data::slug( $key );
 		$pool = array_filter( $groups, static fn( array $group ): bool => isset( $group['stats'][ $slug ] ) );
 		usort( $pool, static fn( array $a, array $b ): int => ( $b['stats'][ $slug ][1] ?? -1 ) <=> ( $a['stats'][ $slug ][1] ?? -1 ) );
 		$cards = '';
@@ -301,7 +295,7 @@ final class HS_Arena_Hub {
 				. esc_html( $figures['seven'] ) . '</td><td>' . esc_html( $figures['pick'] ) . '</td></tr>';
 			$choices .= '<label><input type="checkbox" value="' . esc_attr( $key ) . '">' . self::face( $key ) . $name . '</label>';
 		}
-		return '<section><div class="ah-bar"><h2>Статистика классов</h2><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Графики</a></div>'
+		return '<section><div class="ah-bar"><h2>Статистика классов</h2><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Тир-лист классов</a></div>'
 			. '<table aria-label="Статистика классов Арены"><thead><tr><th scope="col">Класс</th><th scope="col" title="Изменение доли побед в процентных пунктах">За сутки</th>'
 			. '<th scope="col">7+ побед</th><th scope="col">Выбор</th></tr></thead><tbody>' . $rows . '</tbody></table></section>'
 			. '<dialog data-minimum="' . (int) HS_Arena_Class_Tiers_Data::FEW_DRAFTS . '" aria-labelledby="ah-compare-title"><form method="dialog"><div class="ah-bar"><h2 id="ah-compare-title">Сравнить классы</h2><button>Закрыть</button></div>'

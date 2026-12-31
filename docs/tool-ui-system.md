@@ -36,7 +36,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Та же рамка там, где поля ведёт свой скрипт страницы | Последний раздел [tools.css](../wordpress/mu-plugins/hs-soft-nav/tools.css): ряд ссылок и поля составляют одну рамку цветов `--hs-filter-*`, внутри ряды без своих рамок. В библиотеке рамка собрана из частей, потому что форма остаётся на экране при прокрутке | `/battleground/heroes/`, `/battleground/timewarp/`, `/arena/card-tier-list/`, `/arena/legendary-groups/`, `/library/` |
 | Панель ленты колод, которую отправляет свой скрипт | [trait-form.php](../wordpress/plugins/wp-manacost-decks_old/components/feed/trait-form.php): одна рамка, в ней формат, гербы классов, поиск, место в Легенде и сортировка. Период, архетип, игрок, источник, стиль и пороги сложены под «Ещё фильтры», число на кнопке показывает включённые. «Сбросить» видна, только когда есть что сбрасывать | `/hearthstone-top-decks/` |
 | Длинный список порциями | Первая порция в разметке, остальные группы в `<template>`, кнопка ведёт на `?page=N` и без JavaScript открывает ту же порцию | `/arena/legendary-groups/` |
-| Ровные ряды карточек | Последняя карточка не остаётся одна в ряду: число колонок зависит от числа карточек. Проверяет [even-rows.mjs](../tests/support/even-rows.mjs) | `/standard/assemble/`, `/arena/legendary-groups/`, `/arena/class-tier-list/` |
+| Ровные ряды карточек | Последняя карточка не остаётся одна в ряду: число колонок зависит от числа карточек. Проверяет [even-rows.mjs](../tests/support/even-rows.mjs) | `/standard/assemble/`, `/arena/legendary-groups/` |
 | Класс гербами | `HS_Tool_Controls::crests()`: название в подсказке и для диктора, пустой класс бледнеет | `/meta/`, `/matchups/`, `/cosmetics/`, `/fun-decks/` |
 | Ранг, период, порог, класс | `HS_Tool_Controls::filter()` и `HS_Tool_Controls::nav()`. Выбор остаётся в адресе. Для класса передайте готовую экранированную разметку герба | `/archetypes/` |
 | Смена выборки без перезагрузки | `HS_Soft_Nav::region()` вокруг изменяемой части и `HS_Soft_Nav::dependency()` у скрипта страницы, порядок в [soft-nav](runbooks/soft-nav.md) | `/arena/card-tier-list/` |
@@ -57,7 +57,8 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Архетип плиткой с ярусом | Вид «Тир-лист» в [meta.css](../wordpress/mu-plugins/hs-meta/meta.css): арт сверху, название в две строки, числа на одной линии. Крупный арт даёт `thumb()` с размером `HS_Archetypes_Assets::TILE` | `/meta/` |
 | Герб класса | `HS_Archetypes_Render_Parts::crest_url()`. В меню и таблицах с десятками гербов спрайт [class-crests.webp](../wordpress/mu-plugins/hs-manacost-nav-menu/class-crests.webp) с его таблицей позиций | `/meta/` |
 | Проценты, разница, тысячи, склонения | `pct()`, `signed()`, `number()`, `plural()` и цвет `tone()` в `HS_Archetypes_Render_Parts` | `/archetypes/` |
-| Графики | Серверный SVG в `HS_Arena_Class_Tiers_Charts` | `/arena/class-tier-list/` |
+| Тир-лист строками: ярус, арт класса, цифры в колонках, подробности под строкой | [HS_Arena_Class_Tiers_List](../wordpress/mu-plugins/hs-arena-class-tiers/list.php): строка это `<details>`, заголовки колонок меняют порядок, на телефоне в строке одна цифра и общий переключатель. Вид записан в [контракте](../config/arena-class-tiers-design-contract.json) | `/arena/class-tier-list/` |
+| Графики | Серверный SVG в `HS_Arena_Class_Tiers_Charts`: полоса от отметки 50%, линия в строке, график по дням. Линии печатаются один раз, графики берут их через `<use>` | `/arena/class-tier-list/` |
 
 ## Картинки и статьи
 

@@ -97,7 +97,7 @@ function check($condition, $message) { if (!$condition) { throw new RuntimeExcep
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-class-tiers/';
 require_once $base . '../hs-archetypes/render-parts.php';
 require_once $base . '../hs-manacost-category-archive/archive.php';
-foreach (['data', 'format', 'sync', 'charts', 'sections', 'render', 'page', 'seo'] as $part) {
+foreach (['data', 'format', 'sync', 'charts', 'list', 'render', 'page', 'seo'] as $part) {
     require $base . $part . '.php';
 }
 
@@ -335,7 +335,6 @@ $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
 $sample = ['mage'=>[55.0,12,11,312], 'priest'=>[50.0,14,18,291], 'druid'=>[70,25,22,149]];
 $choice = HS_Arena_Class_Tiers_Render::page(['classes'=>$sample, 'fetched_at'=>time(), 'history'=>[], 'patches'=>[]]);
-check(str_contains($choice, '<h2 class="screen-reader-text" id="hs-act-tiers-title">Тир-лист классов</h2><ol class="hs-act-tiers">'), 'The tier list follows its heading without an intro');
 check(!str_contains($choice, 'лидирует') && !str_contains($choice, 'Тир — по проценту побед') && !str_contains($choice, 'Сравниваем классы'), 'No tier explanation or leaders paragraph');
 $html = HS_Arena_Class_Tiers_Render::page($kept);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
@@ -344,91 +343,76 @@ check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы з�
 check(str_contains($html, 'обновлено <time datetime="2026-12-05T21:30:00+00:00">6 December, 00:30</time>'), 'Collection time in Moscow time with a genitive month');
 check(str_contains($html, '<li>6' . "\u{00A0}" . '614 забегов за сутки</li>'), 'Runs of the day with a no-break thousands space');
 check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч 37.2 от 28 ноября</a>'), 'Latest patch links to our article');
-check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
-check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
-check(substr_count($html, '<li class="hs-act-class"') === 11, 'Eleven class cards');
-check(preg_match_all('~<img class="hs-act-crest" src="https://fixture\.invalid/wp-content/mu-plugins/hs-arena-class-tiers/classes/[a-z]+\.webp\?ver=[0-9a-f]{8}"~', $html) >= 11 && !preg_match('~/hs-arena-class-tiers/classes/[a-z]+\.webp"~', $html), 'Class crests carry the version of their file');
+
+// One list: a row per class inside its tier, everything else opens in the row.
+check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act"><section class="hs-act-section" id="hs-act-tiers" aria-labelledby="hs-act-tiers-title"><h2 class="screen-reader-text" id="hs-act-tiers-title">Тир-лист классов</h2>'), 'The list comes first, without a contents block above it');
+check(preg_match_all('~<section|<figure class="hs-act-(?:card|bars)|<table|hs-act-toc|hs-act-scatter~', substr($html, strpos($html, '<main'))) === 1, 'No chart, table or trend sections repeat the list');
+check(preg_match_all('~<li class="hs-act-tier hs-act-tier--([a-z])">~', $html, $tiers) === 5 && implode('', $tiers[1]) === 'sabcd', 'Five tiers, best first');
+check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"') && str_contains($html, '<span class="screen-reader-text">Тир S, </span><span class="hs-act-tier__range">от 52%</span>'), 'Tier emblem with its win rate range');
 $tier_s = substr($html, strpos($html, 'hs-act-tier--s'), strpos($html, 'hs-act-tier--a') - strpos($html, 'hs-act-tier--s'));
 check(str_contains($tier_s, 'data-class="deathknight"') && str_contains($tier_s, 'data-class="hunter"') && !str_contains($tier_s, 'data-class="shaman"'), 'S tier: Death Knight and Hunter');
-check(str_contains($html, '<b>53,1%</b> побед <span class="hs-act-delta is-up"') && str_contains($html, '+0,8<span class="screen-reader-text"> п.п. за сутки</span>'), 'Win rate with its change since the day before');
-check(str_contains($html, '<span class="hs-act-few"') && substr_count($html, '<span class="hs-act-few"') === 2, 'Druid and Demon Hunter are marked as few runs');
-check(preg_match('~<dt>Забегов</dt><dd>[0-9]+ <span class="hs-act-few" title="Меньше 150 забегов за сутки[^"]*">мало<span class="screen-reader-text"> забегов</span></span></dd>~', $html) === 1, 'The mark stands after the number of runs, not on a line of its own');
-$cards = array_slice(explode('<li class="hs-act-class"', $html), 1);
-check(implode('', array_map(static fn(string $card): string => str_contains($card, 'loading="lazy"') ? 'L' : 'E', $cards)) === 'EEELLLLLLLL', 'The first three cards load their art at once, the rest lazily');
-check(!preg_match('/loading="lazy"[^>]*data-no-lazy|data-no-lazy[^>]*loading="lazy"/', $html), 'Native lazy images never carry data-no-lazy (WP Rocket would drop loading=lazy)');
+$rows = array_slice(explode('<details class="hs-act-class"', $html), 1);
+check(count($rows) === 11 && substr_count($html, '<summary>') === 11 && !preg_match('/<details[^>]* open/', $html), 'A closed row for every class, which opens without a script');
+$row_of = static function (string $page, string $key): string {
+    $start = strpos($page, '<details class="hs-act-class" data-class="' . $key . '"');
+    return false === $start ? '' : substr($page, $start, strpos($page, '</details>', $start) - $start);
+};
+$first = $row_of($html, 'deathknight');
+$plain = trim(preg_replace('/\s+/u', ' ', strip_tags(str_replace('</summary>', "\n\n", substr($first, strpos($first, '<summary>'), strpos($first, '</summary>') - strpos($first, '<summary>'))))));
+check($plain === 'Рыцарь смерти Победы 53,1% 7+ побед 10,2% Выбор 83% Забегов 1 541 С 3 декабря +0,4', 'A row reads as the class and its named figures: ' . $plain);
+check(str_contains($first, 'data-winrate="53.1" data-seven="10.19" data-pick="83.29" data-month="' . round(53.1 - $kept['history']['2026-12-03']['deathknight'][0], 2) . '"'), 'Values the script sorts by: ' . substr($first, 0, 160));
 check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/card-deathknight.webp" alt="" width="480" height="240"'), 'Class art of the category pages');
-check(substr_count($html, '<span class="hs-act-spark"') === 11, 'A win rate line on every card');
-check(str_contains($html, 'id="hs-act-bars-winrate"') && str_contains($html, 'id="hs-act-bars-seven"') && str_contains($html, 'id="hs-act-bars-pick"') && str_contains($html, 'id="hs-act-scatter-title"'), 'Three bar charts and the strength/popularity plot');
-check(preg_match('/<li class="hs-act-bar is-up" data-class="deathknight">.*?left:50%;width:([0-9.]+)%/', $html, $bar) === 1 && abs((float) $bar[1] - 11.07) < 0.01, 'Win rate bar grows right of 50% (53.1 on a ±14 scale): ' . ($bar[1] ?? ''));
-check(preg_match('/<li class="hs-act-bar is-down" data-class="demonhunter">.*?left:([0-9.]+)%;width:([0-9.]+)%/', $html, $bar) === 1 && abs((float) $bar[1] + (float) $bar[2] - 50) < 0.01, 'A weak class grows left up to 50%');
-check(str_contains($html, 'aria-label="Охотник: 52,1% побед, выбор 46,0%"'), 'Plot points are named for screen readers');
-check(substr_count($html, 'class="hs-act-plot hs-act-plot--trend"') === 3 && substr_count($html, 'class="hs-act-plot hs-act-plot--trend" data-metric') === 3 && substr_count($html, '" hidden>') >= 2, 'Trend of three metrics, win rate first');
-check(str_contains($html, '<polyline class="hs-act-line is-active" data-class="deathknight"'), 'Best class drawn in colour first');
-$panel = substr($html, strpos($html, 'data-metric="winrate" data-min'));
-$panel = substr($panel, 0, strpos($panel, '</svg>'));
-check(substr_count($panel, '<polyline') === 11 && strrpos($panel, '<polyline') === strpos($panel, '<polyline class="hs-act-line is-active"'), 'The coloured line is drawn last, above the grey ones');
+check(!str_contains($html, 'loading="lazy"') && substr_count($html, 'fetchpriority="low" data-no-lazy="1"') === 11, 'The art of the short list loads at once and behind the first paint, without the WP Rocket placeholder');
+check(substr_count($html, '<span class="hs-act-few"') === 4 && str_contains($row_of($html, 'demonhunter'), 'мало<span class="screen-reader-text"> забегов</span>') && str_contains($row_of($html, 'druid'), 'мало<span'), 'Druid and Demon Hunter are marked as few runs, in the row and under it');
+
+// The bar of a row grows from 50% on the shared scale of the list.
+check(preg_match('/<span class="hs-act-track" style="--mid:([0-9.]+)%"><i class="is-up" style="left:([0-9.]+)%;width:([0-9.]+)%">/', $first, $bar) === 1 && $bar[1] === $bar[2] && abs((float) $bar[2] + (float) $bar[3] - (53.1 - 35.5) / 19 * 100) < 0.02, 'A strong class grows right from 50%: ' . implode(' ', array_slice($bar, 1)));
+check(preg_match('/<i class="is-down" style="left:([0-9.]+)%;width:([0-9.]+)%">/', $row_of($html, 'demonhunter'), $bar) === 1 && abs((float) $bar[1] + (float) $bar[2] - (50 - 35.5) / 19 * 100) < 0.02, 'A weak class grows left up to 50%: ' . implode(' ', array_slice($bar, 1)));
+check(HS_Arena_Class_Tiers_Charts::axis(['mage' => [53.2, 1.0, 1.0, 10.0], 'druid' => [51.1, 1.0, 1.0, 10.0]]) === [49.5, 54.5], '50% stays on the scale when every class is above it');
+
+// Order buttons wait for the script; without it the list keeps its tiers.
+check(preg_match_all('~<button type="button" data-sort="(winrate|seven|pick|month)" aria-pressed="(true|false)"[^>]* disabled>~', $html, $buttons) === 8, 'Order buttons of the wide header and of the phone switch are inert until the script runs');
+check(array_slice($buttons[1], 0, 4) === ['winrate', 'seven', 'pick', 'month'] && array_count_values($buttons[2]) === ['true' => 2, 'false' => 6] && $buttons[2][0] === 'true' && $buttons[2][4] === 'true', 'Win rate is the order of the page');
+
+// The open row: figures for narrow screens, the chart and where to go next.
+check(preg_match('~<dl class="hs-act-figs"><div><dt>Победы</dt><dd>53,1%</dd></div><div><dt>7\+ побед</dt><dd>10,2%</dd></div><div><dt>Выбор</dt><dd>83,3%</dd></div><div><dt>Забегов</dt><dd>1' . "\u{00A0}" . '541</dd></div><div><dt>За сутки</dt><dd><span class="hs-act-change is-up">\+0,8</span></dd></div><div><dt>С 3 декабря</dt>~u', $first) === 1, 'Six figures of the open row');
+check(preg_match('~<div class="hs-act-go"><a href="https://hs-manacost\.ru/arena-decks/\?arena_class=deathknight">Колоды на 12 побед</a></div>~', $first) === 1, 'Decks of the class; pages that are switched off get no link');
+check(substr_count($html, '<polyline id="hs-act-line-') === 11 && substr_count($html, '<use href="#hs-act-lines"') === 11 && substr_count($html, '<use class="is-active" href="#hs-act-line-mage"') === 1, 'The lines are printed once and every chart reuses them');
+check(preg_match('~<figure class="hs-act-trend" role="img" aria-label="Рыцарь смерти: процент побед по дням с 3 декабря по 6 декабря, от 52,\d% до 53,1%">~u', $first) === 1, 'The chart is described in words');
+check(!str_contains($html, 'class="hs-act-patch"'), 'A patch before the shown days gets no mark');
+
 $gap = $kept;
 unset($gap['history']['2026-12-05']);
 $gap_html = HS_Arena_Class_Tiers_Render::page($gap);
-check(!str_contains($gap_html, 'hs-act-delta') && str_contains($gap_html, 'data-delta="">—</td>'), 'After a missed day there is no change «за сутки»');
+check(str_contains($row_of($gap_html, 'deathknight'), '<dt>За сутки</dt><dd>—</dd>') && !str_contains($row_of($gap_html, 'deathknight'), 'data-month=""'), 'After a missed day there is no change «за сутки», the longer one stays');
 check(HS_Arena_Class_Tiers_Render::delta($kept['history'], 'deathknight', 0) === 0.78, 'Neighbour days give the change');
-check(preg_match('/data-history="([^"]+)"/', $html, $match) === 1 && ($data = json_decode(html_entity_decode($match[1]), true)) && $data['days'] === ['3 декабря', '4 декабря', '5 декабря', '6 декабря'] && $data['x'] === [0, 33.33, 66.67, 100] && $data['metrics']['winrate']['deathknight'][3] === 53.1 && count($data['names']) === 11, 'Day readout data for the script');
-check(!str_contains($html, 'class="hs-act-patch"'), 'A patch before the shown days gets no mark');
-check(str_contains($html, '<details class="hs-act-days">') && substr_count(substr($html, strpos($html, 'hs-act-table--days')), '<tr><th scope="row">') === 4, 'Trend as a table too');
-check(str_contains($html, '<table class="hs-act-table" data-sortable>') && substr_count($html, '<th scope="col" data-sort=') === 5 && str_contains($html, 'data-winrate="53.1">53,10%</td>'), 'Sortable table of every figure');
-check(str_contains($html, '<div class="hs-sec"><h2 id="hs-act-trend-title">Кто растёт, а кто падает</h2><p>с 3 декабря по 6 декабря</p></div>'), 'Rise and fall over the stored days');
-check(strpos($html, 'id="hs-act-table"') < strpos($html, 'id="hs-act-trend"') && strpos($html, 'id="hs-act-trend"') < strpos($html, 'class="hs-links"'), 'Rise and fall at the bottom, after the table');
-check(str_contains($html, '<li><a href="#hs-act-trend">Кто растёт</a></li>'), 'Contents link to the rise and fall');
-check(preg_match('/id="hs-act-bars-change-winrate".*?<ol class="hs-act-bars hs-act-bars--change-winrate hs-act-bars--diverging">(.*?)<\/ol>/s', $html, $moves) === 1, 'Win rate change chart');
-preg_match_all('/data-class="([a-z]+)".*?class="hs-act-bar__value">([^<]+)</s', $moves[1], $rows);
-$first_day = reset($kept['history']);
-$last_day = end($kept['history']);
-$expected = [];
-foreach ($last_day as $key => $row) {
-    $expected[$key] = round($row[0] - $first_day[$key][0], 2);
+
+// A month at most, however long the stored history is.
+$days = [];
+for ($i = 0; $i < 60; $i++) {
+    $days[gmdate('Y-m-d', strtotime('2026-10-08T00:00:00Z') + $i * 86400)] = ['mage' => [40.0 + $i / 10, 30.0, 5.0, 200.0], 'rogue' => [45.0, 20.0, 3.0, 200.0]] + (59 === $i ? ['paladin' => [51.0, 10.0, 2.0, 200.0]] : []);
 }
-arsort($expected);
-check($rows[1] === array_keys($expected), 'Classes ordered from the biggest win rate rise to the biggest fall: ' . implode(',', $rows[1]));
-check($rows[2][0] === HS_Arena_Class_Tiers_Format::signed(reset($expected)) . ' п.п.' && str_starts_with(end($rows[2]), "\u{2212}"), 'Signed changes in percentage points, falls with a minus');
-check(str_contains($moves[1], 'class="hs-act-bar is-up" data-class="' . array_key_first($expected) . '"') && str_contains($moves[1], 'class="hs-act-bar is-down" data-class="' . array_key_last($expected) . '"'), 'Rises right, falls left');
-check(str_contains($html, 'id="hs-act-bars-change-pick"') && str_contains($html, '>Популярность</h3>'), 'Popularity change chart');
-// Change bars on a crafted history: a class missing on the first day, no change, a fall and a rise.
-$crafted = [
-    '2026-12-01' => ['mage' => [50.0, 30.0, 5.0, 100.0], 'rogue' => [45.0, 20.0, 3.0, 100.0], 'druid' => [40.0, 10.0, 2.0, 100.0]],
-    '2026-12-02' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [51.0, 40.0, 9.0, 100.0]],
-    '2026-12-03' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [52.0, 40.0, 9.0, 100.0], 'paladin' => [60.0, 50.0, 9.0, 100.0]],
-];
-// Warrior went 48 → 40 and is missing on the newest day; paladin has only the newest day.
-$crafted['2026-12-01']['warrior'] = [48.0, 30.0, 5.0, 100.0];
-$crafted['2026-12-02']['warrior'] = [40.0, 30.0, 5.0, 100.0];
-$change = HS_Arena_Class_Tiers_Charts::change_bars($crafted, 'winrate');
-preg_match_all('/<li class="hs-act-bar ([a-z-]+)" data-class="([a-z]+)">.*?left:([0-9.]+)%;width:([0-9.]+)%.*?class="hs-act-bar__value">([^<]+)</s', $change, $bars, PREG_SET_ORDER);
-$by_class = [];
-foreach ($bars as $bar) {
-    $by_class[$bar[2]] = ['state' => $bar[1], 'left' => (float) $bar[3], 'width' => (float) $bar[4], 'value' => $bar[5]];
-}
-check(array_column($bars, 2) === ['mage', 'hunter', 'rogue', 'druid'], 'Rises first, then no change, then falls; a class missing on the first day is compared from its own first day: ' . implode(',', array_column($bars, 2)));
-check($by_class['hunter']['value'] === '+1,0 п.п.', 'A late class changes from its own first day');
-check($by_class['mage']['state'] === 'is-up' && $by_class['mage']['left'] === 50.0 && abs($by_class['mage']['width'] - 2.3 / 3 * 50) < 0.01, 'A rise grows right from the middle on a whole-point scale (2.3 → ±3)');
-check($by_class['druid']['state'] === 'is-down' && abs($by_class['druid']['left'] + $by_class['druid']['width'] - 50) < 0.01 && $by_class['druid']['left'] < 50 && $by_class['druid']['value'] === "\u{2212}2,0 п.п.", 'A fall grows left up to the middle');
-check($by_class['rogue']['state'] === 'is-flat' && $by_class['rogue']['width'] === 0.0 && $by_class['rogue']['value'] === '0,0 п.п.', 'A change that rounds to 0,0 has no bar and no colour');
-check(str_contains($change, '<span style="left:0">' . "\u{2212}" . '3</span>') && str_contains($change, '<span style="left:100%">+3</span>'), 'Axis ends at whole points; a class missing on the newest day does not widen it');
-check(!isset($by_class['warrior']) && !isset($by_class['paladin']), 'Only classes of the newest day with an earlier day are charted');
-check(!str_contains($html, 'HSReplay показывает только последние 24 часа'), 'No source note in the section');
-check(!str_contains($html, 'Как считаем') && !str_contains($html, 'hs-act-terms'), 'No method section (owner decision, 2026-12-06)');
+$long_list = HS_Arena_Class_Tiers_Render::page(['classes' => end($days), 'fetched_at' => time(), 'history' => $days, 'patches' => []]);
+check(str_contains($row_of($long_list, 'mage'), 'data-month="3"') && str_contains($long_list, '>За месяц</button>') && str_contains($long_list, 'с 6 ноября по 6 декабря'), 'The change covers thirty days: ' . substr($row_of($long_list, 'mage'), 0, 140));
+check(preg_match('/id="hs-act-line-mage" points="([^"]+)"/', $long_list, $line) === 1 && count(explode(' ', $line[1])) === 31, 'So does the chart');
+check(str_contains($row_of($long_list, 'rogue'), '<span class="hs-act-change is-flat">0,0</span>'), 'No change has no sign and no colour');
+check(str_contains($row_of($long_list, 'paladin'), 'data-month=""') && str_contains($row_of($long_list, 'paladin'), '—') && !str_contains($row_of($long_list, 'paladin'), 'hs-act-spark'), 'A class with a single day has no change and no line');
+check(substr_count($long_list, 'class="hs-act-trend__x"') <= 6 * 3, 'Few enough days are named to fit a phone');
+
+check(!str_contains($html, 'HSReplay показывает только последние 24 часа') && !str_contains($html, 'Как считаем') && !str_contains($html, 'hs-act-terms'), 'No method section (owner decision, 2026-12-06)');
 check(str_contains($html, '<a href="https://hs-manacost.ru/arena/">Обзор Арены</a>'), 'Hub discoverable from the tier list');
 check(str_contains($html, '<a href="https://hs-manacost.ru/arena/legendary-groups/">Легендарные группы на Арене</a>') && str_contains($html, '>Гайды по Арене</a>'), 'Links to the other Arena pages');
 
 // Patch inside the shown days.
 $with_patch = $kept;
 $with_patch['patches'][] = ['version' => '37.2', 'at' => strtotime('2026-12-04T15:00:00Z'), 'url' => ''];
-check(str_contains(HS_Arena_Class_Tiers_Render::page($with_patch), '<span class="hs-act-patch" style="left:33.33%">Патч 37.2</span>'), 'Patch released inside the shown days is marked');
+check(substr_count(HS_Arena_Class_Tiers_Render::page($with_patch), '<span class="hs-act-patch" style="--x:33.33%">Патч 37.2</span>') === 11, 'Patch released inside the shown days is marked on every chart');
 $one_day = $kept;
 $one_day['history'] = array_slice($kept['history'], -1, null, true);
 $single = HS_Arena_Class_Tiers_Render::page($one_day);
-check(!str_contains($single, 'id="hs-act-trend"') && !str_contains($single, 'График появится') && !str_contains($single, '#hs-act-trend') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-delta'), 'One day: no rise and fall section, lines or changes, and no placeholder');
+check(str_contains($single, '<ol class="hs-act-list">') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-trend') && !str_contains($single, 'data-sort="month"') && !str_contains($single, 'График появится'), 'One day: the list without lines, charts, the change column or a placeholder');
 $empty = HS_Arena_Class_Tiers_Render::page(['classes' => [], 'fetched_at' => 0, 'history' => [], 'patches' => []]);
-check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-cat-head__stats') && !str_contains($empty, 'hs-act-tiers'), 'Empty state: band without counters, a way to the Arena decks');
+check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-cat-head__stats') && !str_contains($empty, 'hs-act-list'), 'Empty state: band without counters, a way to the Arena decks');
 $GLOBALS['categories'] = [];
 $bare = HS_Arena_Class_Tiers_Render::page($kept);
 check(str_contains($bare, '<a href="https://hs-manacost.ru/arena/">Арена</a>') && !str_contains($bare, 'Гайды по Арене'), 'Without the rubric: the same crumbs and no link to its guides');
@@ -440,7 +424,7 @@ $late['history'] = array_combine(['2026-12-09', '2026-12-10', '2026-12-11', '202
 $late['patches'] = [['version' => '37.2.2', 'at' => strtotime('2026-12-10T22:03:35Z'), 'url' => 'https://hs-manacost.ru/report/']];
 $report = HS_Arena_Class_Tiers_Render::page($late);
 check(str_contains($report, '<a href="https://hs-manacost.ru/report/">патч 37.2.2 от 10 декабря</a>'), 'Use the release date even when the report came out after midnight');
-check(str_contains($report, 'style="left:33.33%">Патч 37.2.2</span>'), 'Chart and heading use the same release day');
+check(str_contains($report, 'style="--x:33.33%">Патч 37.2.2</span>'), 'Chart and heading use the same release day');
 check($late['patches'][0]['at'] === strtotime('2026-12-10T22:03:35Z'), 'The original publication timestamp is unchanged');
 check(HS_Arena_Class_Tiers_Render::released($late['patches'])[0]['at'] === strtotime('2026-12-10 00:00:00 Europe/Moscow') && HS_Arena_Class_Tiers_Render::released([]) === [], 'The overview and the tier list share one release day');
 $late['patches'][0]['version'] = '99.9.9';
@@ -477,7 +461,7 @@ $_SERVER['REQUEST_URI'] = '/arena/class-tier-list/';
 $_SERVER['QUERY_STRING'] = '';
 $GLOBALS['calls'] = [];
 HS_Arena_Class_Tiers_Page::prepare();
-check($GLOBALS['status'] === 200 && str_contains(HS_Arena_Class_Tiers_Page::body(), 'hs-act-tiers'), 'Page built');
+check($GLOBALS['status'] === 200 && str_contains(HS_Arena_Class_Tiers_Page::body(), 'hs-act-list'), 'Page built');
 check($GLOBALS['calls'] === [], 'A page view never calls the Data API');
 check(HS_Arena_Class_Tiers_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
 check(HS_Arena_Class_Tiers_Page::body_class(['home', 'blog']) === ['hs-arena-class-tiers-page'], 'Body class');

@@ -154,6 +154,18 @@ final class HS_Arena_Class_Tiers_Data {
 	}
 
 	/**
+	 * Class in the addresses of the card and legendary group pages.
+	 *
+	 * @param string $key Class slug.
+	 */
+	public static function slug( string $key ): string {
+		return array(
+			'deathknight' => 'death-knight',
+			'demonhunter' => 'demon-hunter',
+		)[ $key ] ?? $key;
+	}
+
+	/**
 	 * Class slug of an API row: by deck_class id, else by the English class name.
 	 *
 	 * @param array<mixed> $row API row.

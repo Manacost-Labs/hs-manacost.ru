@@ -552,10 +552,6 @@ html[data-hs-theme="dark"] {
 	text-decoration: none;
 }
 
-#hs-arena-class-tiers .hs-act-class::before {
-	content: none;
-}
-
 #hs-card-library .hscl-metrics div {
 	border-block: 0;
 }
@@ -572,7 +568,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 
 #hs-meta table thead th,
 #hs-card-library .hscl-table thead th,
-#hs-arena-class-tiers .hs-act-table thead th,
 #mc-arena table thead th,
 #hs-bg-heroes .hs-bgh-table thead th,
 #hs-bg-timewarp .hs-bgt-table thead th,
@@ -582,18 +577,17 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	border-top: 0;
 }
 
-:is(#hs-bg-heroes, #hs-bg-timewarp, #hs-arena-class-tiers) table thead th[aria-sort] {
+:is(#hs-bg-heroes, #hs-bg-timewarp) table thead th[aria-sort] {
 	box-shadow: inset 0 -3px 0 var(--hs-filter-accent);
 }
 
-:is(#hs-meta, #hs-card-library, #hs-arena-card-tiers, #hs-arena-class-tiers, #hs-bg-heroes, #hs-bg-timewarp) table thead th :is(a, button) {
+:is(#hs-meta, #hs-card-library, #hs-arena-card-tiers, #hs-bg-heroes, #hs-bg-timewarp) table thead th :is(a, button) {
 	color: inherit;
 }
 
 /* A focus ring drawn on navy is gold: the blue one of the light theme is lost there. */
 :is(#hs-bg-heroes, #hs-bg-timewarp) table thead th button:focus-visible,
-#hs-card-library .hscl-table thead th a:focus-visible,
-#hs-arena-class-tiers .hs-act-table thead th button:focus-visible {
+#hs-card-library .hscl-table thead th a:focus-visible {
 	outline-color: #ffce68;
 }
 #hs-archetypes :is(.hs-arch-switch, .hs-arch-classes) li > a[aria-current]:focus-visible,
@@ -626,7 +620,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 #hs-bg-heroes .hs-bgh-seg :is([aria-current], button[aria-pressed="true"]),
 #hs-bg-timewarp .hs-bgt-seg :is([aria-current], button[aria-pressed="true"]),
 #mc-arena .ah-classes a[aria-current],
-#hs-arena-class-tiers :is(.hs-act-switch, .hs-act-picks) button[aria-pressed="true"],
+#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
 #hs-arena-legendaries :is(.hs-alg-classes, .hs-alg-order) button[aria-pressed="true"],
 #hs-arena-card-tiers .hs-ctl-switch li a[aria-current],
 #hs-arena-card-tiers .hs-ctl-seg label input:checked + span,
@@ -654,7 +648,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 @media (forced-colors: active) {
 	#hs-arena-card-tiers .hs-ctl-seg label input:checked + span,
 	#hs-arena-card-tiers .hs-ctl-switch a[aria-current],
-	#hs-arena-class-tiers :is(.hs-act-switch, .hs-act-picks) button[aria-pressed="true"],
+	#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
 	:is(#hs-bg-heroes .hs-bgh-seg, #hs-bg-timewarp .hs-bgt-seg) :is([aria-current], button[aria-pressed="true"]),
 	#mc-arena .ah-classes a[aria-current],
 	#hs-card-library .hscl-icons li a[aria-current],
