@@ -138,7 +138,8 @@ trait HS_Decks_Card_Images {
         }
 
         // The heading names the archetype found by the code. The picture still says what the import guessed.
-        if ($deck->post_title !== apply_filters('hs_decks_card_title', $deck->post_title, $post_id)) {
+        $shown = (string) apply_filters('hs_decks_card_title', $deck->post_title, $post_id);
+        if ($this->normalize_deck_name($shown) !== $this->normalize_deck_name($deck->post_title)) {
             return (bool) Unified_HS_Deck_Visibility::feed_ids(array($post_id));
         }
 

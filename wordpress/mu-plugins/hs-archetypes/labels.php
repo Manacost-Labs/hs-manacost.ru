@@ -244,8 +244,8 @@ final class HS_Archetypes_Labels {
 	}
 
 	/**
-	 * Preserve the original identity for grouping, even when two labels coincide. What Morph found by the code of
-	 * the deck comes before the guess of the import, but not before a title an editor wrote over it.
+	 * Preserve the original identity for grouping, even when two labels coincide. In the feed the archetype Morph
+	 * found by the code comes before the saved title, except one an editor wrote over an automatic translation.
 	 *
 	 * @param int    $post_id Deck ID.
 	 * @param string $title Stored title.
@@ -276,11 +276,15 @@ final class HS_Archetypes_Labels {
 	}
 
 	/**
-	 * Archetype Morph found by the code of a deck, if the site can name it in Russian.
+	 * Archetype Morph found by the code of a feed deck, if the site can name it in Russian. A deck hidden from the
+	 * feed was made for an article or a guide and keeps the name written there.
 	 *
 	 * @param int $post_id Deck ID.
 	 */
 	private static function detected( int $post_id ): string {
+		if ( '1' === (string) get_post_meta( $post_id, '_hide_from_feed', true ) ) {
+			return '';
+		}
 		foreach ( array( 'standard', 'wild' ) as $format ) {
 			$identity = (string) apply_filters( 'hs_morph_deck_identity', '', $post_id, $format );
 			if ( '' !== $identity ) {

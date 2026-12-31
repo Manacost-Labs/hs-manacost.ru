@@ -964,7 +964,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/data/trait-feed-index.php",
-        "line": 198
+        "line": 199
       },
       {
         "name": "_custom_tags",
@@ -1419,7 +1419,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/data/trait-feed-index.php",
-        "line": 186
+        "line": 187
       },
       {
         "name": "_deck_player",
@@ -1447,7 +1447,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/data/trait-feed-index.php",
-        "line": 203
+        "line": 204
       },
       {
         "name": "_deck_source_url",
@@ -1496,7 +1496,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/data/trait-feed-index.php",
-        "line": 185
+        "line": 186
       },
       {
         "name": "_deck_streamer",
@@ -1742,6 +1742,13 @@
         "api": "delete_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 275
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
+        "line": 285
       },
       {
         "name": "_hide_from_feed",
@@ -7462,7 +7469,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 820
+        "line": 821
       },
       {
         "name": "manacost_cloudflare_api_key",
@@ -10242,7 +10249,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 558
+        "line": 559
       },
       {
         "name": "manacost_cache_purge_cron",
@@ -11959,21 +11966,21 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 599
+        "line": 600
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 627
+        "line": 628
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 779
+        "line": 780
       },
       {
         "name": "manage_options",

@@ -280,6 +280,11 @@ $title_meta[328131] = ['_hs_english_title_source' => 'Herald Shaman', '_hs_engli
 $raw_title = 'Шаман Манакоста';
 check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A title an editor wrote over the automatic one stays');
 unset($title_meta);
+$title_meta[328131] = ['_hide_from_feed' => '1'];
+check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A deck of an article keeps the name written there');
+$title_meta[328131] = ['_hide_from_feed' => '0'];
+check('Ренатал Рено Дрыжеглот Шаман' === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A feed deck without the mark of a translation is named by its code');
+unset($title_meta);
 $morph_formats = ['standard' => 'Brand New Mage'];
 check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'An archetype without a Russian name does not bring English to the card');
 $morph_formats = [];

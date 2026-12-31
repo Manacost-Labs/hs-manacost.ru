@@ -241,7 +241,7 @@ final class HS_Morph_Decks {
 		if ( ! is_array( $ids ) || '' === $text || HS_Morph_Client::disabled() || ! class_exists( 'HS_Archetypes_Labels' ) ) {
 			return $ids;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A few hundred names behind the meta_key index. The feed caches the page of results.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A few hundred names behind the meta_key index, next to the two searches the feed already makes.
 		$names = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", self::ARCHETYPE ) );
 		$names = array_values( array_filter( $names, static fn( string $name ): bool => str_contains( self::searchable( HS_Archetypes_Labels::public_heading( $name ) ), $text ) ) );
 		if ( ! $names ) {

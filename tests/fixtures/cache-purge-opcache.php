@@ -235,11 +235,12 @@ switch ( $scenario ) {
 		}
 		break;
 	case 'decks_meta_content_change':
+	case 'decks_meta_archetype_change':
 		$GLOBALS['fixture']['posts'][21] = new WP_Post( 'hs_deck', 'publish' );
 		$listing_path = WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.ru/hearthstone-top-decks';
 		mkdir( $listing_path, 0777, true );
 		file_put_contents( $listing_path . '/index-https-webp.html', 'fixture' );
-		Manacost_Cache_Purge::purge_after_deck_meta_change( 1, 21, '_deck_winrate', '61.5' );
+		Manacost_Cache_Purge::purge_after_deck_meta_change( 1, 21, 'decks_meta_content_change' === $scenario ? '_deck_winrate' : '_hs_morph_archetype', '61.5' );
 		break;
 	case 'ci_assets':
 	case 'ci_assets_invalid_path':

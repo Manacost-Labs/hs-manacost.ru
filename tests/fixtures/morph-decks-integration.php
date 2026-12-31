@@ -403,6 +403,11 @@ $morph_found = static function ($text) use ($morph_private, $morph_named) {
 hs_integration_assert($morph_found('на БРОНЕ') === array($morph_named[0], $morph_named[1]) && $morph_found('К’Тун воин') === array($morph_named[2]), 'the feed is not searched by the names on its cards');
 hs_integration_assert($morph_found('догадка импорта') === array($morph_named[0]) && $morph_found('ничего похожего') === array() && $morph_found('%') === array(), 'the search by the saved title changed');
 hs_integration_assert($morph_private('filter_decks', $morph_named) === array($morph_named[0], $morph_named[2]), 'repeats in the feed are not told by the names on the cards');
+update_post_meta($morph_named[1], '_hide_from_feed', '1');
+hs_integration_assert($morph_private('deck_card_title', $morph_named[1]) === 'Другая догадка', 'a deck made for an article lost the name written there');
+$morph_version = HS_Decks_Manager::get_decks_cache_version();
+update_post_meta($morph_named[2], '_hs_morph_archetype', 'Armor Warrior');
+hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() > $morph_version && $morph_private('deck_card_title', $morph_named[2]) === 'Воин на броне', 'a new answer left the old name in the cached feed');
 update_option(HS_Morph_Client::DISABLED, 1);
 hs_integration_assert($morph_found('на броне') === array() && $morph_private('deck_card_title', $morph_named[0]) === 'Догадка импорта', 'the switched-off module still names cards');
 delete_option(HS_Morph_Client::DISABLED);
