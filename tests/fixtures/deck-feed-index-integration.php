@@ -44,7 +44,7 @@ $index_raw_meta = static function ($deck_id, array $meta) {
     foreach ($meta as $key => $value) {
         $GLOBALS['wpdb']->insert($GLOBALS['wpdb']->postmeta, array('post_id' => $deck_id, 'meta_key' => $key, 'meta_value' => $value));
     }
-    foreach (array(Unified_HS_Deck_Feed_Index::GAMES_META, Unified_HS_Deck_Feed_Index::WINRATE_META) as $key) {
+    foreach (array(Unified_HS_Deck_Feed_Index::GAMES_META, Unified_HS_Deck_Feed_Index::WINRATE_META, Unified_HS_Deck_Feed_Index::RANK_META) as $key) {
         $GLOBALS['wpdb']->delete($GLOBALS['wpdb']->postmeta, array('post_id' => $deck_id, 'meta_key' => $key));
     }
     wp_cache_delete($deck_id, 'post_meta');
@@ -92,7 +92,7 @@ $index_feed_ids = static function (array $filters, array $atts = array()) use ($
     $args = $index_query_args->invoke($index_manager, array_merge(array(
         'search' => '', 'class' => '', 'mode' => '', 'period' => 0, 'archetype' => '', 'streamer' => '',
         'source' => '', 'tags' => array(), 'tags_mode' => 'any', 'dust_max' => 0, 'games_min' => 0,
-        'winrate_min' => 0, 'sort' => 'date', 'page' => 1,
+        'winrate_min' => 0, 'rank_max' => 0, 'sort' => 'date', 'page' => 1,
     ), $filters), 50, $atts);
     $args['post__in'] = $index_ids;
     $args['fields'] = 'ids';
@@ -136,6 +136,19 @@ hs_integration_assert(
 hs_integration_assert(
     $index_feed_ids(array('winrate_min' => 64.4)) === array(),
     'winrate minimum filter rounds decimals'
+);
+
+// The place in Legend: both stored formats sort as numbers, a deck without a place comes last.
+update_post_meta($index_record_deck, '_deck_peak', '#100 Legend');
+update_post_meta($index_tie_deck, '_deck_peak', '9');
+update_post_meta($index_editor_deck, '_deck_peak', '101');
+hs_integration_assert(
+    $index_feed_ids(array('sort' => 'rank')) === array($index_tie_deck, $index_record_deck, $index_editor_deck, $index_empty_deck),
+    'the best place must come first, and a deck without a place last'
+);
+hs_integration_assert(
+    $index_feed_ids(array('rank_max' => 100)) === array($index_record_deck, $index_tie_deck),
+    'the top 100 must include the hundredth place only'
 );
 
 // deckview sets the mode term before the deck code meta; the term must follow the code.

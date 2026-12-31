@@ -93,6 +93,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 		'hs_dust_max',
 		'hs_games_min',
 		'hs_winrate_min',
+		'hs_rank',
 	);
 
 	/**
@@ -729,7 +730,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 	public static function class_headings(): array {
 		$headings = array();
 		foreach ( self::CLASSES as $slug => $row ) {
-			$headings[ $slug ] = 'Топ колоды ' . $row[1] . ' Hearthstone';
+			$headings[ $slug ] = HS_Manacost_SEO_Feed::heading( $row[1] );
 		}
 		return $headings;
 	}

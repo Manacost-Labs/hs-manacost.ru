@@ -5,12 +5,12 @@ const origin = 'https://api.decks.hs-manacost.ru';
 const code = 'AAECAQcAAAAA';
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="340"><text x="5" y="25">Блок щитом</text></svg>';
 const stored = `data:image/svg+xml,${encodeURIComponent(picture.replace('Блок щитом', 'Cannon Warrior').replace('340', '375'))}`;
-const preview = (value: string, translated = true) => `<div class="deck-card">
+const preview = (value: string, translated = true) => `<div class="deck-card deck-card--legend">
   <div class="deck-header"><h3 class="deck-title">Воин с пушками</h3></div>
   <div class="deck-image deck-feed-preview">
     <img tabindex="0" alt="Оригинал" src="${stored}" ${translated ? 'data-deckview-ru="1"' : ''}>
   </div>
-  <button class="copy-code-btn" data-code="${value}">Код</button>
+  <div class="legend-foot"><button class="copy-code-btn" data-code="${value}">Код</button></div>
   <div class="deck-image deck-image--cards">Плитки карт</div>
 </div>`;
 

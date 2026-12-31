@@ -6,6 +6,8 @@
 defined('ABSPATH') || exit;
 
 trait HS_Decks_Card {
+    private const MONTHS = array('января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря');
+
     /**
      * @param bool $deck_page Своя страница колоды: заголовок и картинку уже выводит тема,
      *                        поэтому карточка становится панелью с кодом, статистикой и ссылками.
@@ -21,9 +23,9 @@ trait HS_Decks_Card {
             $deck_code = get_post_meta($post_id, 'code', true);
         }
         $deck_code = is_string($deck_code) ? trim($deck_code) : '';
-        $rank_proof = get_post_meta($post_id, '_rank_proof', true);
+        $rank_proof = (string) get_post_meta($post_id, '_rank_proof', true);
         if (empty($rank_proof) && $post_type === 'top_deck_legend') {
-            $rank_proof = get_post_meta($post_id, 'evidence', true);
+            $rank_proof = (string) get_post_meta($post_id, 'evidence', true);
         }
         $custom_tags = get_post_meta($post_id, '_custom_tags', true);
         $custom_tags_array = array();
@@ -49,11 +51,6 @@ trait HS_Decks_Card {
         $winrate = $stats['winrate'];
         $winrate_label = $this->format_winrate($winrate);
         $winrate_class = $winrate >= 50 ? 'good' : ($winrate >= 40 ? 'medium' : 'low');
-
-        // Ранги
-        $peak = get_post_meta($post_id, '_deck_peak', true);
-        $latest = get_post_meta($post_id, '_deck_latest', true);
-        $worst = get_post_meta($post_id, '_deck_worst', true);
 
         // Стример
         $streamer = get_post_meta($post_id, '_deck_streamer', true);
@@ -98,6 +95,25 @@ trait HS_Decks_Card {
             }
         }
 
+        $data = array(
+            'deck-id' => $post_id,
+            'copy-class' => $copy_class,
+            'class' => $show_all_class_modes ? 'all' : implode(',', $class_slugs),
+            'mode' => $show_all_class_modes ? 'all' : implode(',', $mode_slugs),
+            'title' => hs_mb_lower($title),
+            'dust' => $dust_cost,
+        );
+        $data = $this->card_data_attributes($article ? $data : $data + array(
+            'likes' => $likes,
+            'dislikes' => $dislikes,
+            'games' => $total_games,
+            'winrate' => $winrate,
+            'date' => $date_timestamp,
+            'streamer' => $streamer_key,
+            'tags' => wp_json_encode($tag_keys),
+            'search' => $search_string,
+        ));
+
         $is_feed_context = !$is_single;
         if ($is_feed_context && $use_feed_shortcode && !empty(trim($feed_shortcode))) {
             $normalized_shortcode = trim($feed_shortcode);
@@ -107,21 +123,7 @@ trait HS_Decks_Card {
             $shortcode_html = do_shortcode(shortcode_unautop($normalized_shortcode));
             ob_start();
             ?>
-            <div class="deck-card deck-shortcode<?php echo $single_class; ?>"
-                 data-deck-id="<?php echo $post_id; ?>"
-                 data-copy-class="<?php echo esc_attr($copy_class); ?>"
-                 data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
-                 data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>"
-                 data-likes="<?php echo esc_attr($likes); ?>"
-                 data-dislikes="<?php echo esc_attr($dislikes); ?>"
-                 data-dust="<?php echo esc_attr((string) $dust_cost); ?>"
-                 data-games="<?php echo esc_attr($total_games); ?>"
-                 data-winrate="<?php echo esc_attr($winrate); ?>"
-                 data-date="<?php echo esc_attr($date_timestamp); ?>"
-                 data-streamer="<?php echo esc_attr($streamer_key); ?>"
-                 data-tags="<?php echo esc_attr(wp_json_encode($tag_keys)); ?>"
-                 data-title="<?php echo esc_attr(hs_mb_lower($title)); ?>"
-                 data-search="<?php echo esc_attr($search_string); ?>">
+            <div class="deck-card deck-shortcode<?php echo $single_class; ?>"<?php echo $data; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- card_data_attributes() экранирует сама. ?>>
                 <div class="deck-shortcode-content">
                     <?php echo $shortcode_html; ?>
                 </div>
@@ -131,28 +133,39 @@ trait HS_Decks_Card {
         }
 
         $list_cards = $deck_page ? array() : $this->get_deck_list_cards((string) $deck_code);
+        if ($feed_card) {
+            return $this->render_legend_card(array(
+                'post_id' => $post_id,
+                'data' => $data,
+                'title' => $title,
+                'permalink' => $permalink,
+                'image' => $deck_image,
+                'thumbnail_id' => $thumbnail_id,
+                'all_classes' => $show_all_class_modes,
+                'class_name' => $class_name_display,
+                'class_names' => $class_names,
+                'class_slugs' => $class_slugs,
+                'crest_url' => $class_chip_icon_url ? $class_chip_icon_url : $class_icon_url,
+                'mode_name' => $mode_name_display,
+                'mode_slugs' => $mode_slugs,
+                'streamer' => $display_streamer,
+                'player' => $display_player,
+                'dust' => $dust_cost,
+                'stats' => $stats,
+                'winrate_label' => $winrate_label,
+                'winrate_class' => $winrate_class,
+                'deck_code' => $deck_code,
+                'proof' => $show_proof ? $rank_proof : '',
+                'list_cards' => $list_cards,
+            ));
+        }
+
         $manual = ($article || $deck_page) && $deck_code !== ''
             ? '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($deck_code) . '"></noscript>'
             : '';
         ob_start();
         ?>
-        <div class="deck-card<?php echo $single_class; ?>"
-             data-deck-id="<?php echo $post_id; ?>"
-             data-copy-class="<?php echo esc_attr($copy_class); ?>"
-             data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
-             data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>"
-             data-title="<?php echo esc_attr(hs_mb_lower($title)); ?>"
-             <?php if ($dust_cost !== null): ?>data-dust="<?php echo esc_attr($dust_cost); ?>"<?php endif; ?>
-             <?php if (!$article): ?>
-             data-likes="<?php echo esc_attr($likes); ?>"
-             data-dislikes="<?php echo esc_attr($dislikes); ?>"
-             data-games="<?php echo esc_attr($total_games); ?>"
-             data-winrate="<?php echo esc_attr($winrate); ?>"
-             data-date="<?php echo esc_attr($date_timestamp); ?>"
-             data-streamer="<?php echo esc_attr($streamer_key); ?>"
-             data-tags="<?php echo esc_attr(wp_json_encode($tag_keys)); ?>"
-             data-search="<?php echo esc_attr($search_string); ?>"
-             <?php endif; ?>>
+        <div class="deck-card<?php echo $single_class; ?>"<?php echo $data; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- card_data_attributes() экранирует сама. ?>>
 
             <div class="deck-header">
                 <?php if (!$deck_page): ?>
@@ -207,7 +220,7 @@ trait HS_Decks_Card {
             </div>
 
             <?php if ($deck_image): ?>
-            <div class="deck-image<?php echo $feed_card ? ' deck-feed-preview' : ''; ?>">
+            <div class="deck-image">
                 <?php echo $deck_image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             </div>
             <?php endif; ?>
@@ -246,9 +259,6 @@ trait HS_Decks_Card {
             <?php endif; ?>
 
             <?php echo $show_all_class_modes ? '' : $this->render_deck_archetype_link($post_id, $title, $mode_slugs, $this->get_deck_class_key($class_slugs, $class_names)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-            <?php if ($feed_card) {
-                echo $this->render_feed_tiles($list_cards, $title); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the tile renderer.
-            } ?>
             <?php
             if (!$deck_page && !$article) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_deck_list_row() экранирует сам.
@@ -274,6 +284,15 @@ trait HS_Decks_Card {
         return ob_get_clean();
     }
 
+    /** Поля карточки для скриптов страницы; пустое значение null пропускает атрибут. */
+    private function card_data_attributes(array $data) {
+        $html = '';
+        foreach ($data as $name => $value) {
+            $html .= $value === null ? '' : ' data-' . $name . '="' . esc_attr((string) $value) . '"';
+        }
+        return $html;
+    }
+
     /**
      * When the deck reached the feed (its publish time, site time zone): visible text
      * and a <time> element with the exact moment for machines and screen readers.
@@ -287,13 +306,12 @@ trait HS_Decks_Card {
             return array('html' => '', 'text' => '', 'label' => 'Добавлена');
         }
 
-        $months = array('января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря');
         $same_year = wp_date('Y', $timestamp) === wp_date('Y');
         $text = wp_date(($short && $same_year) ? 'd.m, H:i' : 'd.m.Y, H:i', $timestamp);
         $label = sprintf(
             'Добавлена в ленту %d %s %s в %s',
             (int) wp_date('j', $timestamp),
-            $months[(int) wp_date('n', $timestamp) - 1],
+            self::MONTHS[(int) wp_date('n', $timestamp) - 1],
             wp_date('Y', $timestamp),
             wp_date('H:i', $timestamp)
         );
@@ -364,18 +382,19 @@ trait HS_Decks_Card {
         return rtrim(rtrim(number_format((float) $value, 1, ',', ''), '0'), ',');
     }
 
+    /** Форма слова при числе: 1 — «игра», 2 — «игры», 5 — «игр». */
+    private static function plural_form($count) {
+        $mod100 = abs((int) $count) % 100;
+        $mod10 = $mod100 % 10;
+        if ($mod10 === 1 && $mod100 !== 11) {
+            return 1;
+        }
+        return $mod10 >= 2 && $mod10 <= 4 && ($mod100 < 12 || $mod100 > 14) ? 2 : 5;
+    }
+
     private static function format_game_count($count) {
         $count = max(0, (int) $count);
-        $mod100 = $count % 100;
-        $mod10 = $count % 10;
-        if ($mod10 === 1 && $mod100 !== 11) {
-            $word = 'игра';
-        } elseif ($mod10 >= 2 && $mod10 <= 4 && ($mod100 < 12 || $mod100 > 14)) {
-            $word = 'игры';
-        } else {
-            $word = 'игр';
-        }
 
-        return number_format($count, 0, ',', ' ') . ' ' . $word;
+        return number_format($count, 0, ',', ' ') . ' ' . array(1 => 'игра', 2 => 'игры', 5 => 'игр')[self::plural_form($count)];
     }
 }

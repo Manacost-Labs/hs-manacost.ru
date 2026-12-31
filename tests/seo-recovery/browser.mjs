@@ -15,9 +15,9 @@ const html = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="v
 <div class="svl-wrapper" data-post-id="123" data-index="2"><a class="svl-subscribe-cta" href="#PRIVATE">Подписка</a></div>
 ${card}
 <main class="td-main-content">
-  <div class="td-page-header"><h1 class="td-page-title"><span>Топ колоды Hearthstone</span></h1></div>
+  <div class="td-page-header"><h1 class="td-page-title"><span>Топ колоды игроков Легенды</span></h1></div>
   <div class="td-page-content">
-    <header class="hs-decks-class-header" data-class-headings='{"mag":"Топ колоды Мага Hearthstone"}'></header>
+    <header class="hs-decks-class-header" data-class-headings='{"mag":"Топ колоды Мага в Легенде"}'></header>
     <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
     <div id="decks-grid" data-server-feed="1"></div>
   </div>
@@ -103,16 +103,16 @@ try {
     // Newspaper's no_sidebar layout has no td-ss-main-content wrapper.
     await page.locator('input[name=hs_class]').check();
     await page.getByText('Сетка обновлена').waitFor();
-    assert.equal(await page.locator('h1').innerText(), 'Топ колоды Мага Hearthstone');
+    assert.equal(await page.locator('h1').innerText(), 'Топ колоды Мага в Легенде');
     // The full-width banner is lifted above the partner ad, outside the content next to the grid.
     const lifted = `<!doctype html><html lang="ru"><meta charset="utf-8">
-<section class="hs-decks-top td-container-wrap"><h1 class="hs-decks-class-heading">Топ колоды Hearthstone</h1>
+<section class="hs-decks-top td-container-wrap"><h1 class="hs-decks-class-heading">Топ колоды игроков Легенды</h1>
 <ul class="hs-decks-context"><li>Счётчики</li></ul></section>
 <aside class="site-partnership">Реклама</aside>
 <main class="td-main-content"><div class="td-page-content">
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
-  <div class="hs-decks-class-header hs-decks-head" data-class-headings='{"mag":"Топ колоды Мага Hearthstone"}'></div>
+  <div class="hs-decks-class-header hs-decks-head" data-class-headings='{"mag":"Топ колоды Мага в Легенде"}'></div>
 </div></main></html>`;
     await page.unroute('**/*');
     await page.route('**/*', route => route.request().isNavigationRequest()
@@ -126,7 +126,7 @@ try {
     ]) await page.addScriptTag({ content: readFileSync(file, 'utf8') });
     await page.locator('input[name=hs_class]').check();
     await page.getByText('Сетка обновлена').waitFor();
-    assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага Hearthstone');
+    assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага в Легенде');
     assert.ok(await page.locator('.hs-decks-top .hs-decks-context').isHidden(), 'banner counters follow the filters');
     assert.deepEqual(errors, []);
     console.log('SEO events, clipboard fallback and lifted banner PASS');

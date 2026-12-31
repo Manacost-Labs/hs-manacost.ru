@@ -6,6 +6,8 @@
 defined('ABSPATH') || exit;
 
 trait HS_Decks_Card_Labels {
+    private const TWITCH_ICON = '<svg class="deck-twitch-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.15 0 .54 4.12v16.84h5.73V24h3.22l3.05-3.04h4.66L23.46 14.7V0H2.15zm19.16 13.62-3.58 3.58H12l-3.05 3.04v-3.04H4.12V2.15h17.19v11.47zM17.73 6.27v6.26h-2.15V6.27h2.15zm-5.73 0v6.26H9.85V6.27H12z"/></svg>';
+
     private function display_token_key($value) {
         $value = trim((string) $value);
         if ($value === '') {
@@ -178,20 +180,24 @@ trait HS_Decks_Card_Labels {
             . '>' . $icon . esc_html($label) . '</a>';
     }
 
+    private function get_twitch_channel_url($post_id, $streamer) {
+        return class_exists('Unified_HS_Twitch_Directory')
+            ? (string) Unified_HS_Twitch_Directory::channel_url(Unified_HS_Twitch_Directory::login_for_deck($post_id, $streamer))
+            : '';
+    }
+
     /**
      * Имя стримера в карточке. Известен Twitch-логин — имя становится ссылкой
      * на канал со значком Twitch; иначе остаётся текстом.
      */
     private function render_streamer_name($post_id, $streamer) {
-        $url = class_exists('Unified_HS_Twitch_Directory')
-            ? Unified_HS_Twitch_Directory::channel_url(Unified_HS_Twitch_Directory::login_for_deck($post_id, $streamer))
-            : '';
+        $url = $this->get_twitch_channel_url($post_id, $streamer);
         if ($url === '') {
             return esc_html($streamer);
         }
 
         return '<a class="deck-streamer-twitch" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer nofollow">'
-            . '<svg class="deck-twitch-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.15 0 .54 4.12v16.84h5.73V24h3.22l3.05-3.04h4.66L23.46 14.7V0H2.15zm19.16 13.62-3.58 3.58H12l-3.05 3.04v-3.04H4.12V2.15h17.19v11.47zM17.73 6.27v6.26h-2.15V6.27h2.15zm-5.73 0v6.26H9.85V6.27H12z"/></svg>'
+            . self::TWITCH_ICON
             . '<span class="deck-streamer-name">' . esc_html($streamer) . '</span>'
             . '<span class="screen-reader-text">, канал на Twitch (откроется в новой вкладке)</span>'
             . '</a>';
@@ -249,17 +255,18 @@ trait HS_Decks_Card_Labels {
     }
 
     /**
-     * Блок «Об архетипе»: страница архетипа на этом сайте (/archetypes/…), найденная модулем статистики
-     * через фильтр hs_decks_archetype_page по формату, термину, названиям и классу колоды. Нет страницы —
-     * нет блока; на внешние сайты он не ведёт.
+     * Страница архетипа на этом сайте (/archetypes/…), найденная модулем статистики через фильтр
+     * hs_decks_archetype_page по формату, термину, названиям и классу колоды.
+     *
+     * @return array<string, mixed>|null
      */
-    private function render_deck_archetype_link($post_id, $title, array $mode_slugs, $class_key = '') {
+    private function get_deck_archetype_page($post_id, $title, array $mode_slugs, $class_key = '') {
         if ($this->embedding) {
-            return '';
+            return null;
         }
         $format = in_array('volnyj', $mode_slugs, true) ? 'wild' : (in_array('standart', $mode_slugs, true) ? 'standard' : '');
         if ($format === '') {
-            return '';
+            return null;
         }
 
         $terms = get_the_terms($post_id, 'deck_archetype');
@@ -267,9 +274,14 @@ trait HS_Decks_Card_Labels {
         // Архетип, определённый по коду колоды, точнее догадки по названию или термину. Если термин выбрал
         // редактор, фильтр ничего не отвечает, и блок ведёт по этому термину.
         $identity = (string) apply_filters('hs_morph_deck_identity', '', $post_id, $format);
-        $page = ($identity !== '' ? $this->get_site_archetype_page($format, array(), array(), $class_key, $identity) : null)
+        return ($identity !== '' ? $this->get_site_archetype_page($format, array(), array(), $class_key, $identity) : null)
             ?? $this->original_archetype_page($post_id, $format, $terms, $class_key)
             ?? $this->get_site_archetype_page($format, $terms, $this->get_archetype_lookup_names($post_id, $title, $terms), $class_key);
+    }
+
+    /** Блок «Об архетипе». Нет страницы — нет блока; на внешние сайты он не ведёт. */
+    private function render_deck_archetype_link($post_id, $title, array $mode_slugs, $class_key = '') {
+        $page = $this->get_deck_archetype_page($post_id, $title, $mode_slugs, $class_key);
         if ($page === null) {
             return '';
         }

@@ -193,6 +193,9 @@ trait HS_Decks_Feed_Query {
         if ($filters['winrate_min'] > 0) {
             $args['meta_query'][] = array('key' => self::FEED_SORT_WINRATE_META, 'value' => $filters['winrate_min'], 'compare' => '>=', 'type' => 'DECIMAL(5,1)');
         }
+        if ($filters['rank_max'] > 0) {
+            $args['meta_query'][] = array('key' => self::FEED_SORT_RANK_META, 'value' => $filters['rank_max'], 'compare' => '<=', 'type' => 'NUMERIC');
+        }
 
         // Равные значения и даты должны сохранять один порядок при разных LIMIT.
         $args['orderby'] = array('date' => 'DESC', 'ID' => 'DESC');
@@ -203,6 +206,9 @@ trait HS_Decks_Feed_Query {
             case 'copies':
                 $args['meta_key'] = '_deck_copies';
                 break;
+            case 'rank':
+                $args['meta_key'] = self::FEED_SORT_RANK_META;
+                break;
             case 'winrate':
             case 'games':
                 $args['meta_key'] = $filters['sort'] === 'winrate' ? self::FEED_SORT_WINRATE_META : self::FEED_SORT_GAMES_META;
@@ -211,7 +217,7 @@ trait HS_Decks_Feed_Query {
                 return $args;
         }
 
-        $args['orderby'] = array('meta_value_num' => $filters['sort'] === 'dust' ? 'ASC' : 'DESC') + $args['orderby'];
+        $args['orderby'] = array('meta_value_num' => in_array($filters['sort'], array('dust', 'rank'), true) ? 'ASC' : 'DESC') + $args['orderby'];
         return $args;
     }
 

@@ -400,20 +400,27 @@ test('one popular card does not occupy all retry slots', async ({ page }) => {
 });
 
 for (const view of ['deckview', 'cards']) {
-  test(`feed keeps every deck and aligns the copy buttons in ${view}`, async ({ page }) => {
+  test(`feed keeps every deck and aligns the parts of a row in ${view}`, async ({ page }) => {
     const cards = Array.from({ length: 16 }, (_, index) => {
       const height = index % 2 ? 740 : 480;
-      const image = `<div class="deck-image deck-feed-preview"><img alt="Колода" width="460" height="${height}"
+      const place = index % 7 ? [1, 18, 473, 2710, 10482][index % 5] : 0;
+      const image = `<div class="deck-image deck-feed-preview${index % 4 ? '' : ' is-titled is-parchment'}"><img alt="Колода" width="460" height="${height}"
         src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='${height}'/%3E"></div>`;
-      return `<div class="deck-card">
-        <div class="deck-header"><h3 class="deck-title">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</h3>
-          <div class="deck-meta-secondary"><span class="deck-date"><time>Вчера</time></span>
-            <span class="deck-streamer"><a class="deck-streamer-twitch" href="#streamer"><svg width="20" height="20"></svg>Стример</a></span></div>
+      return `<div class="deck-card deck-card--legend">
+        <div class="deck-header">
+          ${place ? `<span class="legend-place legend-place--d${String(place).length}"><b>${place}</b></span>` : '<span class="legend-place legend-place--none"></span>'}
+          <div class="legend-about"><p class="legend-caption">${place ? 'место в Легенде, ' : ''}Стандарт</p>
+            <h3 class="deck-title"><a href="#deck">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</a></h3>
+            <p class="legend-who"><a class="legend-channel" href="#channel"><svg width="20" height="20"></svg></a><a class="legend-player" href="#player">Стример</a><time>вчера, 21:06</time></p></div>
         </div>
-        ${image}${index % 3 ? pictures(12 + index % 4) : ''}
-        <div class="deck-actions"><button class="copy-code-btn">Копировать код</button></div>
-        ${index % 2 ? '<div class="deck-stats deck-stats-modern">Винрейт 58,3%</div>' : ''}
-        ${index % 3 ? '<a href="#archetype" class="deck-archetype-link">Об архетипе</a>' : ''}
+        ${image}
+        <div class="legend-foot">
+          ${index % 2 ? '<dl class="legend-stats"><div><dt>Винрейт</dt><dd class="winrate-good">58,3%</dd></div><div><dt>Игры</dt><dd>1 204</dd></div><div><dt>Пыль</dt><dd>12 480</dd></div></dl>' : ''}
+          <div class="deck-actions"><button class="copy-code-btn">Копировать код</button></div>
+          ${index % 3 ? '<div class="legend-links"><a href="#archetype">Подробнее об архетипе</a></div>' : ''}
+        </div>
+        ${index % 3 ? pictures(12 + index % 4) : ''}
+        <div class="deck-list-row">Список</div>
       </div>`;
     });
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -425,23 +432,27 @@ for (const view of ['deckview', 'cards']) {
     const grid = page.locator('.hs-decks-grid');
     for (const width of [1440, 1081, 1024, 768, 540, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      const layout = await grid.evaluate(el => {
+      const layout = await grid.evaluate((el, tiles) => {
         const rows = new Map<number, number[][]>();
         for (const card of el.children) {
           const box = card.getBoundingClientRect();
           const button = card.querySelector('button')!.getBoundingClientRect();
-          const date = card.querySelector('.deck-date')!.getBoundingClientRect();
-          const name = card.querySelector('.deck-streamer')!.getBoundingClientRect();
-          if (Math.abs(date.top + date.bottom - name.top - name.bottom) > 2) throw new Error('Date misaligned');
+          const head = card.querySelector('.deck-header')!.getBoundingClientRect();
+          const foot = card.querySelector('.legend-foot')!.getBoundingClientRect();
+          const place = card.querySelector('.legend-place b');
+          if (place && place.getBoundingClientRect().width > place.parentElement!.offsetWidth) throw new Error('Digits wider than the medal');
           const row = rows.get(box.top) || [];
-          row.push([Math.round(box.bottom), Math.round(button.top)]);
+          // In «Плитки» the result and the button are above the cards; a deck without a card list keeps them under its picture.
+          const above = tiles && card.querySelector('.deck-image--cards');
+          if (above && Math.abs(foot.top - head.bottom) > 1) throw new Error('Copy button below the cards');
+          row.push([Math.round(box.bottom), Math.round(head.bottom), ...(tiles ? [] : [Math.round(foot.top)])]);
           rows.set(box.top, row);
           if (!button.width || button.bottom > box.bottom || button.left < box.left || button.right > box.right) {
             throw new Error('Copy button outside the deck');
           }
         }
         return { rows: [...rows.values()], overflow: el.scrollWidth - el.clientWidth };
-      });
+      }, view === 'cards');
       expect(layout.overflow, String(width)).toBeLessThanOrEqual(1);
       expect(layout.rows.flat()).toHaveLength(16);
       if (width >= 1024) expect(layout.rows.every(row => row.length >= 2), String(width)).toBe(true);
@@ -497,7 +508,7 @@ for (const view of ['deckview', 'cards']) {
   });
 }
 
-test('a deck feed partner tile frames its banner only once', async ({ page }) => {
+test('a deck feed partner banner has neither a plate nor a frame', async ({ page }) => {
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="tdc-content-wrap">
       <a href="#partner"><img class="hs-img-full" alt="Партнёр" width="729" height="90"></a>
@@ -506,7 +517,8 @@ test('a deck feed partner tile frames its banner only once', async ({ page }) =>
     <article><img class="hs-img-full" alt="В статье"></article>`);
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-article-image-frame/frame.css' });
-  await expect(page.getByRole('link')).toHaveCSS('box-shadow', /rgba/);
+  await expect(page.getByRole('link')).toHaveCSS('box-shadow', 'none');
+  await expect(page.getByRole('link')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByAltText('Партнёр')).toHaveCSS('box-shadow', 'none');
   await expect(page.getByAltText('В статье')).not.toHaveCSS('box-shadow', 'none');
 });

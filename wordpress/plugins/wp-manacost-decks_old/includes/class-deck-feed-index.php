@@ -26,6 +26,9 @@ if (!defined('ABSPATH')) {
 final class Unified_HS_Deck_Feed_Index {
     const GAMES_META = HS_Decks_Manager::FEED_SORT_GAMES_META;
     const WINRATE_META = HS_Decks_Manager::FEED_SORT_WINRATE_META;
+    const RANK_META = HS_Decks_Manager::FEED_SORT_RANK_META;
+    /** Колода без места стоит после всех мест и не попадает в отбор «Топ-100». */
+    const NO_RANK = 999999;
 
     const STATS_SOURCE_META_KEYS = array(
         '_deck_wins',
@@ -34,6 +37,7 @@ final class Unified_HS_Deck_Feed_Index {
         '_deck_winrate',
         '_deck_win_loss',
         '_deck_stats',
+        '_deck_peak',
     );
 
     const SYNCED_MODE_SLUGS = array('standart', 'volnyj');
@@ -115,7 +119,7 @@ final class Unified_HS_Deck_Feed_Index {
     }
 
     /**
-     * Копирует показанные на карточке игры и винрейт в ключи сортировки.
+     * Копирует показанные на карточке игры, винрейт и место в Легенде в ключи сортировки.
      * Колода без статистики получает нули, чтобы не выпадать из сортировки.
      *
      * @return bool Нужна ли была запись.
@@ -130,6 +134,7 @@ final class Unified_HS_Deck_Feed_Index {
         $target = array(
             self::GAMES_META => (string) absint($stats['games']),
             self::WINRATE_META => self::format_number(HS_Decks_Manager::sanitize_winrate_meta($stats['winrate'])),
+            self::RANK_META => (string) (HS_Decks_Manager::legend_place($post_id) ?: self::NO_RANK),
         );
 
         $changed = false;

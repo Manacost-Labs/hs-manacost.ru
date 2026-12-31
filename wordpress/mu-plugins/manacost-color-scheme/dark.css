@@ -265,15 +265,12 @@ html[data-hs-theme="dark"] .hs-article-card__date {
 
 /* ---------- Deck feed (wp-manacost-decks_old) ---------- */
 
-html[data-hs-theme="dark"] :is(.hs-decks-container-server, .hs-decks-filters-server) {
+html[data-hs-theme="dark"] .hs-decks-container-server {
 	--hs-feed-ink: var(--hs-dark-ink);
 	--hs-feed-navy: var(--hs-dark-navy);
 	--hs-feed-blue: var(--hs-dark-teal);
-	--hs-feed-gold: var(--hs-dark-gold);
 	--hs-feed-wash: var(--hs-dark-surface-3);
-	--hs-feed-field: var(--hs-dark-surface);
 	--hs-feed-line: var(--hs-dark-line-strong);
-	--hs-feed-line-soft: var(--hs-dark-line);
 	--hs-feed-muted: var(--hs-dark-muted);
 	--hs-feed-focus: var(--hs-dark-teal);
 }
@@ -291,31 +288,14 @@ html[data-hs-theme="dark"] :is(.deck-card, .deck-card:not(.deck-shortcode):not(.
 	--mc-card-focus: var(--hs-dark-teal);
 }
 
-html[data-hs-theme="dark"] :is(.hs-decks-filters-server, .deck-card.deck-single, .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card)) {
+/* A feed card is navy in both themes; only its row in the "list" view follows the theme. */
+html[data-hs-theme="dark"] :is(.deck-card.deck-single, .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card):not(.deck-card--legend:not(.hs-view-list *))) {
 	border-color: var(--hs-dark-line) !important;
 	background-color: var(--hs-dark-surface-2) !important;
 	box-shadow: none !important;
 }
 
-html[data-hs-theme="dark"] .hs-decks-filters-server .hs-chip-body {
-	background-color: var(--hs-dark-surface-2);
-}
-
-html[data-hs-theme="dark"] .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-body {
-	background-color: transparent;
-}
-
-html[data-hs-theme="dark"] .hs-decks-filters-server .hs-chip input:checked + .hs-chip-body {
-	border-color: var(--hs-dark-teal);
-	background-color: var(--hs-dark-navy);
-	color: var(--hs-dark-on-accent);
-}
-
-html[data-hs-theme="dark"] .hs-decks-filters-server .hs-filter-field :is(input, select):focus {
-	background-color: var(--hs-dark-surface);
-}
-
-html[data-hs-theme="dark"] :is(.hs-filter-toggle, .hs-page-btn) {
+html[data-hs-theme="dark"] .hs-page-btn {
 	border-color: var(--hs-dark-line-strong) !important;
 	background: var(--hs-dark-surface-3) !important;
 	color: var(--hs-dark-ink) !important;
@@ -325,12 +305,6 @@ html[data-hs-theme="dark"] .hs-page-btn.active {
 	border-color: var(--hs-dark-teal) !important;
 	background: var(--hs-dark-navy) !important;
 	color: var(--hs-dark-on-accent) !important;
-}
-
-html[data-hs-theme="dark"] .hs-filter-link {
-	border-color: transparent !important;
-	background: transparent !important;
-	color: var(--hs-dark-link) !important;
 }
 
 html[data-hs-theme="dark"] .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta .deck-mode {

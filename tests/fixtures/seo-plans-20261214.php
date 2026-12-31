@@ -429,7 +429,7 @@ $GLOBALS['options']['blog_public'] = '1';
 $_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
 $with_clean = HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true);
 check(str_contains($with_clean, 'Clean-param: __cf_chl_captcha_tk__&__cf_chl_tk&') && str_contains($with_clean, '&v&pagination&incident_browser_check&mbstx&w3tc_note&preview'), 'Primary robots.txt includes global Cloudflare + leaked Yandex junk Clean-param');
-check(str_contains($with_clean, 'Clean-param: hs_sort&hs_tags_mode&hs_period&hs_dust_max&hs_search&hs_games_min&hs_winrate_min&hs_streamer&hs_source&hs_tags&hs_archetype&tag_top_deck_legend /hearthstone-top-decks/'), 'Primary robots.txt includes path-scoped Clean-param for /hearthstone-top-decks/');
+check(str_contains($with_clean, 'Clean-param: hs_sort&hs_tags_mode&hs_period&hs_dust_max&hs_search&hs_games_min&hs_winrate_min&hs_rank&hs_streamer&hs_source&hs_tags&hs_archetype&tag_top_deck_legend /hearthstone-top-decks/'), 'Primary robots.txt includes path-scoped Clean-param for /hearthstone-top-decks/');
 foreach ( explode("\n", $with_clean) as $rline ) {
     if ( str_starts_with($rline, 'Clean-param:') ) {
         check(strlen($rline) <= 500, 'Clean-param line stays within Yandex 500-char limit');

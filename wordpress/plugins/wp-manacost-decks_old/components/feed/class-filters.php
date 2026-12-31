@@ -6,6 +6,12 @@
 defined('ABSPATH') || exit;
 
 final class HS_Decks_Feed_Filters {
+    /** Место игрока в Легенде: наибольшее место => подпись в списке. */
+    const RANKS = array(0 => 'Вся Легенда', 10 => 'Топ-10', 100 => 'Топ-100', 500 => 'Топ-500', 1000 => 'Топ-1000');
+    /** Период в днях => подпись в списке и в выбранных фильтрах. */
+    const PERIODS = array(0 => 'За всё время', 1 => '24 часа', 3 => '3 дня', 7 => '7 дней', 14 => '2 недели', 30 => 'Месяц', 90 => '90 дней', 365 => 'Год');
+    const SORTS = array('date' => 'Сначала новые', 'rank' => 'Выше место', 'games' => 'Больше игр', 'winrate' => 'Выше винрейт', 'copies' => 'Больше копий', 'dust' => 'Дешевле');
+
     /**
      * Одна дата в time задаёт начало периода, две — включительный диапазон.
      * При неполном диапазоне сохраняем исходный период, в том числе у случайной подборки.
@@ -120,8 +126,7 @@ final class HS_Decks_Feed_Filters {
     }
 
     /**
-     * Стили для видимой строки фильтров в постоянном порядке; остальные теги —
-     * в «Ещё фильтрах».
+     * Стили идут первой строкой «Ещё фильтров» в постоянном порядке, остальные теги — последней.
      *
      * @param WP_Term[] $tags
      * @return array{0: array<int, array{term: WP_Term, label: string}>, 1: WP_Term[]}
@@ -182,6 +187,9 @@ final class HS_Decks_Feed_Filters {
 
     private static function active_chips(array $filters, array $labels) {
         $chips = array();
+        if ($filters['period'] > 0) {
+            $chips[] = array('period', '', 'Период: ' . self::PERIODS[$filters['period']]);
+        }
         foreach (array('archetype' => 'Архетип', 'streamer' => 'Стример', 'source' => 'Источник') as $key => $title) {
             if ($filters[$key] !== '') {
                 $chips[] = array($key, '', $title . ': ' . ($labels[$key] !== '' ? $labels[$key] : $filters[$key]));
@@ -193,6 +201,9 @@ final class HS_Decks_Feed_Filters {
         if ($filters['winrate_min'] > 0) {
             $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, ',', ''), '0'), ',') . '%');
         }
+        if ($filters['dust_max'] > 0) {
+            $chips[] = array('dust', '', 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' '));
+        }
         return $chips;
     }
 
@@ -202,31 +213,20 @@ final class HS_Decks_Feed_Filters {
      *
      * @param array<string, mixed> $filters
      * @param array<string, string> $labels archetype, streamer, source → видимое имя.
-     * @param array<string, string> $tag_names slug → имя тега.
+     * @param array<string, string> $tag_labels slug → подпись «Стиль: …» или «Тег: …».
      */
-    public static function render_active_filters(array $filters, array $labels, array $tag_names, array $style_slugs = array(), $budget_dust = 0) {
+    public static function render_active_filters(array $filters, array $labels, array $tag_labels) {
         $chips = self::active_chips($filters, $labels);
-        // With scripts off the style and budget buttons are unavailable. Keep their values in the summary.
-        $summary = array_column($chips, 2);
-        if ($filters['dust_max'] > 0) {
-            $dust = 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' ');
-            $summary[] = $dust;
-            if ($filters['dust_max'] > (int) $budget_dust) {
-                $chips[] = array('dust', '', $dust);
-            }
-        }
         foreach ($filters['tags'] as $tag_slug) {
-            $tag = 'Тег: ' . ($tag_names[$tag_slug] ?? $tag_slug);
-            $summary[] = $tag;
-            if (!in_array($tag_slug, $style_slugs, true)) {
-                $chips[] = array('tag', $tag_slug, $tag);
-            }
+            $chips[] = array('tag', $tag_slug, $tag_labels[$tag_slug] ?? 'Тег: ' . $tag_slug);
         }
+        // Без скриптов кнопки не работают: те же фильтры стоят строкой текста.
+        $summary = array_column($chips, 2);
         if (count($filters['tags']) > 1) {
             $summary[] = $filters['tags_mode'] === 'all' ? 'Все выбранные теги' : 'Любой из выбранных тегов';
         }
 
-        $html = $summary ? '<noscript><span class="hs-filter-summary">' . esc_html(implode(' · ', $summary)) . '</span></noscript>' : '';
+        $html = $summary ? '<noscript><span class="hs-filter-summary">' . esc_html(implode(', ', $summary)) . '</span></noscript>' : '';
         $html .= '<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры"' . (empty($chips) ? ' hidden' : '') . '>';
         foreach ($chips as $chip) {
             $html .= '<button type="button" class="hs-active-chip" data-clear="' . esc_attr($chip[0]) . '"'
@@ -284,16 +284,20 @@ final class HS_Decks_Feed_Filters {
             'dust_max' => absint($read('hs_dust_max')),
             'games_min' => absint($read('hs_games_min')),
             'winrate_min' => max(0, min(100, (float) str_replace(',', '.', (string) $read('hs_winrate_min')))),
+            'rank_max' => absint($read('hs_rank')),
             'sort' => sanitize_key((string) $read('hs_sort', 'date')),
             'page' => max(1, absint($read('hs_page', 1))),
         );
 
-        if (!in_array($filters['period'], array(0, 1, 3, 7, 14, 30, 90, 365), true)) {
+        if (!isset(self::PERIODS[$filters['period']])) {
             $filters['period'] = 0;
+        }
+        if (!isset(self::RANKS[$filters['rank_max']])) {
+            $filters['rank_max'] = 0;
         }
 
         // Сортировки по лайкам убраны вместе с голосованием; старые ссылки откатываются на «Сначала новые».
-        if (!in_array($filters['sort'], array('date', 'dust', 'winrate', 'games', 'copies'), true)) {
+        if (!isset(self::SORTS[$filters['sort']])) {
             $filters['sort'] = 'date';
         }
 

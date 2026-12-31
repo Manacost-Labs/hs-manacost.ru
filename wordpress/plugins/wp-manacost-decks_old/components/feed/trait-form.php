@@ -16,42 +16,65 @@ trait HS_Decks_Feed_Form {
             'streamer' => HS_Decks_Feed_Filters::term_name_by_slug($streamers, $filters['streamer']),
             'source' => HS_Decks_Feed_Filters::source_label(HS_Decks_Feed_Filters::term_name_by_slug($sources, $filters['source'])),
         );
-        $tag_names = array();
-        foreach ($tags as $tag) {
-            $tag_names[$tag->slug] = $tag->name;
-        }
         list($style_tags, $tags) = HS_Decks_Feed_Filters::split_style_tags($tags);
-        return compact('archetypes', 'streamers', 'sources', 'tags', 'style_tags', 'active_labels', 'tag_names');
+        $tag_labels = array();
+        foreach ($tags as $tag) {
+            $tag_labels[$tag->slug] = 'Тег: ' . $tag->name;
+        }
+        foreach ($style_tags as $style) {
+            $tag_labels[$style['term']->slug] = 'Стиль: ' . $style['label'];
+        }
+        return compact('archetypes', 'streamers', 'sources', 'tags', 'style_tags', 'active_labels', 'tag_labels');
+    }
+
+    /** Список вариантов; его первая строка — без отбора. */
+    private function render_filter_select($id, $name, $label, array $options, $current) {
+        ?>
+                        <label class="hs-filter-field">
+                            <span class="screen-reader-text"><?php echo esc_html($label); ?></span>
+                            <select id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>">
+                                <?php foreach ($options as $value => $text): ?>
+                                <option value="<?php echo esc_attr($value === 0 ? '' : $value); ?>"<?php selected($current, $value); ?>><?php echo esc_html($text); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+        <?php
     }
 
     private function render_style_filters(array $filters, array $style_tags, int $budget_dust) {
         $budget_active = $filters['dust_max'] > 0 && $filters['dust_max'] <= $budget_dust;
         ?>
-                <div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">
-                    <span class="hs-filter-chips-label" id="hs-filter-style-label">Стиль</span>
-                    <div class="hs-chip-row">
-                        <?php foreach ($style_tags as $style): ?>
-                        <?php $style_on = in_array($style['term']->slug, $filters['tags'], true); ?>
-                        <button type="button" class="tag-filter-btn hs-style-chip<?php echo $style_on ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($style['term']->slug); ?>" aria-pressed="<?php echo $style_on ? 'true' : 'false'; ?>"><?php echo esc_html($style['label']); ?></button>
-                        <?php endforeach; ?>
-                        <button type="button" class="hs-style-chip hs-budget-chip<?php echo $budget_active ? ' active' : ''; ?>" data-dust="<?php echo esc_attr($budget_dust); ?>" aria-pressed="<?php echo $budget_active ? 'true' : 'false'; ?>" title="<?php echo esc_attr('До ' . number_format($budget_dust, 0, ',', ' ') . ' пыли'); ?>">Бюджетные</button>
+                    <div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">
+                        <span class="hs-filter-chips-label" id="hs-filter-style-label">Стиль</span>
+                        <div class="hs-chip-row">
+                            <?php foreach ($style_tags as $style): ?>
+                            <?php $style_on = in_array($style['term']->slug, $filters['tags'], true); ?>
+                            <button type="button" class="tag-filter-btn hs-style-chip<?php echo $style_on ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($style['term']->slug); ?>" aria-pressed="<?php echo $style_on ? 'true' : 'false'; ?>"><?php echo esc_html($style['label']); ?></button>
+                            <?php endforeach; ?>
+                            <button type="button" class="hs-style-chip hs-budget-chip<?php echo $budget_active ? ' active' : ''; ?>" data-dust="<?php echo esc_attr($budget_dust); ?>" aria-pressed="<?php echo $budget_active ? 'true' : 'false'; ?>" title="<?php echo esc_attr('До ' . number_format($budget_dust, 0, ',', ' ') . ' пыли'); ?>">Бюджетные</button>
+                        </div>
                     </div>
-                </div>
         <?php
     }
 
-    private function render_advanced_filters(array $filters, array $options, int $advanced_active, int $budget_dust) {
+    /** Панель открывает кнопка: выбранное в ней видно под фильтрами и без этого. */
+    private function render_advanced_filters(array $filters, array $options, int $budget_dust) {
         $active_labels = $options['active_labels'];
         $archetypes = $options['archetypes'];
         $streamers = $options['streamers'];
         $sources = $options['sources'];
         $tags = $options['tags'];
-        $tag_names = $options['tag_names'];
-        $style_tags = $options['style_tags'];
         ?>
-                <?php echo HS_Decks_Feed_Filters::render_active_filters($filters, $active_labels, $tag_names, wp_list_pluck(wp_list_pluck($style_tags, 'term'), 'slug'), $budget_dust); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
-
-                <div class="hs-advanced-filters" id="hs-advanced-filters"<?php echo $advanced_active ? '' : ' hidden'; ?>>
+                <div class="hs-advanced-filters" id="hs-advanced-filters" hidden>
+                    <?php $this->render_style_filters($filters, $options['style_tags'], $budget_dust); ?>
+                    <label class="hs-filter-field">
+                        <span>Период</span>
+                        <select id="filter-period" name="hs_period">
+                            <?php foreach (HS_Decks_Feed_Filters::PERIODS as $days => $period): ?>
+                                <option value="<?php echo esc_attr($days ?: ''); ?>"<?php selected($filters['period'], $days); ?>><?php echo esc_html($period); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
                     <label class="hs-filter-field">
                         <span>Игр от</span>
                         <input type="number" id="filter-games" name="hs_games_min" value="<?php echo esc_attr($filters['games_min'] ?: ''); ?>" placeholder="20" min="0" step="1" inputmode="numeric">
@@ -67,7 +90,7 @@ trait HS_Decks_Feed_Form {
 
                     <label class="hs-filter-field">
                         <span>Архетип</span>
-                        <input type="search" id="filter-archetype" name="hs_archetype" list="hs-archetype-options" value="<?php echo esc_attr($active_labels['archetype'] !== '' ? $active_labels['archetype'] : $filters['archetype']); ?>" placeholder="Например, Coin Rogue" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                        <input type="search" id="filter-archetype" name="hs_archetype" list="hs-archetype-options" value="<?php echo esc_attr($active_labels['archetype'] !== '' ? $active_labels['archetype'] : $filters['archetype']); ?>" placeholder="Начните вводить название" autocomplete="off" spellcheck="false" enterkeyhint="search">
                         <datalist id="hs-archetype-options">
                             <?php foreach ($archetypes as $archetype): ?>
                                 <option value="<?php echo esc_attr($archetype->name); ?>" data-slug="<?php echo esc_attr($archetype->slug); ?>"></option>

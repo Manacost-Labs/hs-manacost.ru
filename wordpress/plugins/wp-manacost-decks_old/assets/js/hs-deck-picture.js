@@ -91,7 +91,9 @@ window.hsDeckPicture = window.hsDeckPicture || (() => {
             const original = anchor.querySelector('img');
             const width = original?.naturalWidth || original?.width;
             const height = original?.naturalHeight || original?.height;
-            if (width && height) image.style.aspectRatio = width + ' / ' + height;
+            // The frame of a feed card hides the title strip (.is-titled in hs-decks-front.css): 1.02 of the height less 9.8% of the width.
+            const cropped = anchor.classList.contains('is-titled');
+            if (width && height) (cropped ? link : image).style.aspectRatio = width + ' / ' + (cropped ? 1.02 * height - 0.098 * width : height);
             link.classList.add('deck-image-link');
             link.dataset.caption = image.alt;
             link.referrerPolicy = 'no-referrer';
