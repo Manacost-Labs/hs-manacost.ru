@@ -163,15 +163,16 @@ then proves the next request reaches a recovered peer without entering a
 `no live upstreams` interval. Default passive failure accounting produced
 `502, 502, 502`; the protected source produces `502, 502, 200`.
 
-The fixed S3 host therefore uses `max_fails=0`: it is one required dependency,
-not a pool with an independent fallback. The one-second connect timeout limits
-connection setup and the two-second read/send timeouts limit idle time between
-I/O operations; none is a total response deadline. A persistently unhealthy
-resolved address can keep receiving its round-robin share while retries are
-disabled, and a complete outage still attempts the dependency on every request.
-This deliberate tradeoff avoids an amplified passive-down interval after brief
-failures; it does not make S3 highly available or turn a real outage into a
-successful response.
+The fixed S3 host uses `max_fails=0`. All resolved addresses serve the same
+dependency. Optional AVIF and WebP requests each allow 1 s to connect and 2 s
+between reads, with no retry. The final original allows 5 s to connect and 9 s
+between reads. On 2026-12-31, successful direct reads of the same original
+took up to 4.91 s for TLS setup. The longest wait after TLS was 8.06 s.
+A transport failure can start one retry within 6 s of starting the original.
+HTTP errors never trigger that retry. The send timeout stays at 2 s.
+These are per-operation limits. During an outage readers may wait longer
+and each new request can still reach a slow peer. Deploy `server.conf` and
+`proxy.conf` together before a single configuration reload.
 
 The initial assertion failed against the previous JPEG-only route before the
 new configuration was written.

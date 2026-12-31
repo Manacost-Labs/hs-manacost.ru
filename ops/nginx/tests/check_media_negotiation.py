@@ -44,10 +44,11 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         self.requests.append((path, dict(self.headers)))
-        delay = self.delays.pop(path, 0)
+        # A slow storage service delays every peer, including a retry.
+        delay = 2.5 if path == PREFIX + "slow-original.jpg" else self.delays.pop(path, 0)
         if delay:
             time.sleep(delay)
-            if delay > 2:
+            if delay > 2 and path.endswith((".avif", ".webp")):
                 # The optional upstream's read timeout should already have fired.
                 self.close_connection = True
                 return
@@ -424,6 +425,12 @@ def main(real_ttl=False):
             ObjectStorage.objects[PREFIX + "interrupted.jpg"] = (200, "image/jpeg", b"second-peer")
             assert request("interrupted.jpg")[2] == b"second-peer"
             assert len(ObjectStorage.requests) == 2
+            ObjectStorage.requests.clear()
+            ObjectStorage.objects[PREFIX + "slow-original.jpg"] = (200, "image/jpeg", b"slow original")
+            status, _, body = request("slow-original.jpg")
+            assert (status, body) == (200, b"slow original"), (status, len(ObjectStorage.requests))
+            assert len(ObjectStorage.requests) == 1, "A slow original should not need a second peer"
+
             for failure in (403, 404, 429, 500, 502, 503, 504):
                 ObjectStorage.requests.clear()
                 ObjectStorage.objects[PREFIX + "failed.jpg"] = (failure, "text/plain", b"fail")
