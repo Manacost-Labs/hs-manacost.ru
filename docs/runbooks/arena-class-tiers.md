@@ -15,34 +15,31 @@ the page ran (or the days seeded by the step below).
 - Heading band like the category pages: the Arena rubric art, crumbs «Главная › Арена ›
   Тир-лист классов», title, one line, collection time, runs of the day and the latest patch
   (linked to our patch article when the Data API knows it).
-- Tier list: tiers by win rate — S from 52%, A 50–52%, B 48–50%, C 45–48%, D below 45%
-  (`HS_Arena_Class_Tiers_Data::TIERS`). Tier emblems and colours are those of the
-  Battlegrounds tier lists (`/battleground/timewarp/`). Each class card: class art of the
-  category pages, crest and name, win rate with its change since the previous day, 7+ share,
-  pick rate, runs (the word «мало» after a number under 150), and a win rate line of the stored
-  days (own scale per card, at least six points high). The classes of a tier fill its width: up to
-  four in a row on a desktop, five, six and nine by three, and the last row shares what is left. A
-  class alone in its row (an odd tier on a phone) puts its art beside the figures. Names, win
-  rates and figures of a row are level: the browser test checks tiers of 1–11 classes.
-- Charts: win rate as bars left/right of 50% (validated blue/orange pair), 7+ share and pick
-  rate as bars from zero, and «Сила и популярность» (pick rate across, win rate up, quadrant
-  lines at 50% and the mean pick rate). Bars are HTML; fills are painted as images so the
-  dark theme's repaint of light backgrounds leaves them alone.
-- «Кто растёт, а кто падает», at the bottom after the table (owner decision, 2026-12-06): change
-  of win rate and of popularity (pick rate) from the first to the last stored day as bars around
-  zero, then the daily lines. The section and its contents link are absent until two days are
-  stored — no placeholder text.
-- Trend: three metrics × every class on one chart, one class in colour, the rest grey. The
-  metric and class buttons, the crosshair readout of a day (pointer, ←/→, Home/End, Escape)
-  and table sorting come from `tiers.js`. Patches released inside the shown days get a
-  vertical mark. The last 14 days are also a table under «Процент побед по дням таблицей».
-- «Все цифры»: every figure in a sortable table, then «Ещё про Арену»: links to the legendary
-  groups, Arena decks and Arena guides. There is deliberately no method/definitions section
-  (owner decision, 2026-12-06): tier ranges sit on the tier labels, the chart captions say what
-  each figure is, and «мало» after the runs explains itself in its tooltip.
+- One list, `HS_Arena_Class_Tiers_List` (owner's choice of 31 December 2026, layout A; the look is fixed
+  in the [design contract](../../config/arena-class-tiers-design-contract.json)). Tiers by win rate: S from
+  52%, A 50–52%, B 48–50%, C 45–48%, D below 45% (`HS_Arena_Class_Tiers_Data::TIERS`). Tier emblems and
+  colours are those of the Battlegrounds tier lists (`/battleground/timewarp/`).
+- A row is one class: art of the category pages with the name, win rate with a bar from the 50% mark,
+  7+ share, pick rate, runs (the word «мало» after a number under 150), the win rate line of the period
+  (own scale per row, at least six points high) and its change. A narrow tablet moves the runs into the
+  open row; a phone row shows one figure.
+- The period is the last stored day and the 30 days before it. The column is called «За месяц» when the
+  first and the last stored day of the period are at least 27 days apart, and «С 9 декабря» before that; it
+  is absent while there is one day. The change counts from the first day of the period that has the class.
+- An open row (native `<details>`, several may be open) shows the win rate of the class by day over the
+  grey lines of the others, the patches released inside the shown days, and the pages of the class: cards,
+  12-win decks, legendary groups. On a tablet and a phone it also has all six figures. The lines are
+  printed once in `<defs>` and drawn in each chart by `<use>`: eleven charts would otherwise repeat them.
+- `tiers.js` only orders the list by win rate, 7+ share, pick rate or change: column titles on a desktop,
+  the shared switch on a phone. By win rate the classes stand in tiers; any other order is one flat list
+  with the tier emblem beside each class. An open row stays open.
+- Under the list, «Ещё по Арене»: links to the overview, legendary groups, card tier list, decks and
+  guides. There is deliberately no method/definitions section (owner decision, 2026-12-06).
+- The earlier page also had class cards, bar charts, a strength/popularity plot, a trend chart with
+  pickers and two tables. They repeated the same four figures and were removed with this layout.
 
-Without JavaScript the page is complete (tiers, charts, the win rate trend of the best class
-and both tables). Every image is served by the site; the page makes no third-party request.
+Without JavaScript the page is complete and rows open; the column titles are inert and the phone
+switch is hidden. Every image is served by the site; the page makes no third-party request.
 It is indexable once it has classes (self canonical on `.ru`; the mirror keeps its global
 `noindex`); an empty page is `noindex, follow` with a short note.
 
@@ -105,9 +102,10 @@ The unit fixture runs on the real Data API answers of 5 December 2026 (`classes.
 and five earlier readings in `earlier.json`) and stubbed «Обновление …» articles: reading and rejection rules,
 patch versions and links, tiers, one point per day in the site time zone and the 120-day
 limit, the hourly job (purge only on change, patches only with a new reading, failures and
-partial lists keep the data, lock, schedule), damaged stored data, the markup (tiers, cards,
-lazy images without `data-no-lazy`, bars, plot, trend, tables, empty and one-day states),
+partial lists keep the data, lock, schedule), damaged stored data, the markup (tiers, rows,
+figures, lines, charts, class pages, empty and one-day states),
 formatting, routing, SEO and the switch. The integration suite runs the job through the real
 client in WordPress with Newspaper and checks the page in Chromium: route and redirects,
-tiers, charts, trend switches and the day readout from the keyboard, table sorting, the dark
-theme, 320–1440 px without horizontal scroll and no third-party requests.
+tiers and aligned columns, opening a class by click and keyboard, every order and the way back to
+tiers, a phone with the switch, a page without scripts, the dark theme, 320–1440 px without
+horizontal scroll or cut text and no third-party requests.

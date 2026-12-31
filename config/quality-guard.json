@@ -286,6 +286,30 @@
         ]
       },
       {
+        "name": "TierRows",
+        "source": "wordpress/mu-plugins/hs-arena-class-tiers/list.php",
+        "tokens": [],
+        "states": [
+          "closed",
+          "open",
+          "tiers",
+          "flat",
+          "few-runs",
+          "single-day",
+          "no-script"
+        ],
+        "keywords": [
+          "тир-лист",
+          "тир-лист строками",
+          "список классов",
+          "раскрыть строку",
+          "порядок по колонке"
+        ],
+        "stories": [
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
         "name": "Charts",
         "source": "wordpress/mu-plugins/hs-arena-class-tiers/charts.php",
         "tokens": [],
@@ -299,7 +323,8 @@
           "графики",
           "диаграмма",
           "динамика",
-          "столбцы"
+          "столбцы",
+          "линия по дням"
         ],
         "stories": [
           "docs/tool-ui-system.md"

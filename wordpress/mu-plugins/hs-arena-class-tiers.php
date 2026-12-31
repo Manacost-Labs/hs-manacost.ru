@@ -14,7 +14,7 @@ require_once __DIR__ . '/hs-arena-class-tiers/data.php';
 require_once __DIR__ . '/hs-arena-class-tiers/format.php';
 require_once __DIR__ . '/hs-arena-class-tiers/sync.php';
 require_once __DIR__ . '/hs-arena-class-tiers/charts.php';
-require_once __DIR__ . '/hs-arena-class-tiers/sections.php';
+require_once __DIR__ . '/hs-arena-class-tiers/list.php';
 require_once __DIR__ . '/hs-arena-class-tiers/render.php';
 require_once __DIR__ . '/hs-arena-class-tiers/page.php';
 require_once __DIR__ . '/hs-arena-class-tiers/seo.php';
