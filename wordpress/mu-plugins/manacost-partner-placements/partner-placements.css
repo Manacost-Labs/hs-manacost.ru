@@ -171,8 +171,8 @@ body.home .site-partnership__item {
 	visibility: hidden;
 }
 
-/* Until the script arrives the plain links would flash over the banner. They wait for it and show
-   up only if it is blocked; a reader who comes to them with the keyboard sees them at once. */
+/* Until the script arrives the plain links would flash over the banner. They give it four seconds
+   to take over and then show up; a reader who comes to them with the keyboard sees them at once. */
 @media (scripting: enabled) {
 	.site-partnership__links {
 		animation: partner-links-wait 0s 4s backwards;

@@ -240,7 +240,7 @@ try {
     const range = document.createRange();
     range.selectNodeContents(node);
     const box = node.getBoundingClientRect();
-    return { height: box.height, wordsSeen: range.getBoundingClientRect().left < box.right, drawn: getComputedStyle(node, '::before').backgroundImage.split('gradient(').length - 1 };
+    return { height: box.height, wordsSeen: range.getBoundingClientRect().left < box.right, drawn: getComputedStyle(node).backgroundImage.split('gradient(').length - 1 };
   });
   assert.deepEqual(outline, { height: 92, wordsSeen: false, drawn: 4 }, 'a skeleton of one comment while the thread loads');
   release('comments', 200, { items: [

@@ -21,21 +21,27 @@ It prints its rules inline in the head and a small script inline at the end.
 
 - A lazy picture keeps its box and shows a translucent tone instead of a white
   hole or a half-loaded strip. The server marks WP Rocket pictures with
-  `data-hs-skeleton`; the script marks covers that use native lazy loading.
+  `data-hs-skeleton`; the script marks covers the browser loads itself.
   Icons and pictures under 64×48 px have no skeleton.
-- Pictures of the first screen are never hidden or faded: a fade there delays
-  LCP. The fade runs only after the reader has scrolled, and not at all with
-  reduced motion.
-- WP Rocket starts a picture 1000 px before the screen, not 300 px.
+- Only a lazy picture (`data-lazy-src` or `loading="lazy"`) is hidden until it is
+  complete. The article cover and the first listing thumbnail are made eager
+  after WP Rocket has marked them, so they keep the tone but are never hidden,
+  even with the script blocked. Keep that condition in the selector.
+- Nothing fades before the reader scrolls: a fade on the first screen delays
+  LCP. With reduced motion nothing fades at all.
+- After the first scroll pictures start 1000 px before the screen, not the 300 px
+  of WP Rocket. Do not raise the WP Rocket threshold itself: it adds a dozen
+  covers to the first screen of the home page and delayed its LCP by about
+  170 ms in a desktop lab run.
 - The footer uses `content-visibility`; its height is reserved, so the page does
   not grow when the reader gets there. Measure it again after changing the
   footer: about 1060 px on phones, 560 px on wider screens.
 - A failed picture leaves the skeleton at once; `hs-lost-images.php` decides
   what stands in its place.
 
-A page may be cached with either kind of lazy pictures, so check both. The
-skeleton comes off in two independent ways, the script and the WP Rocket class
-`lazyloaded`: a blocked script does not leave a grey page.
+A page may be cached with either kind of lazy pictures, so check both. A WP
+Rocket picture leaves the skeleton in two independent ways, by this script and
+by the class `lazyloaded`. Native pictures are marked only by the script itself.
 
 Related rules live with their owners: the phone background of the first frame in
 `manacost-performance-optimizer.php`, the title font of the article header in

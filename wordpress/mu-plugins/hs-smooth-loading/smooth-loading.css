@@ -17,22 +17,24 @@
 	from { opacity: 0; }
 }
 
-/* A lazy picture keeps its box. The file is moved out of the box until it is complete, so a
-   half-loaded strip never shows; a failed picture goes back to the browser's own fallback. */
-img[data-hs-skeleton]:not(.lazyloaded, .error) {
-	background: var(--hs-skeleton);
-	/* !important: home grid pictures carry their own object-position in the style attribute. */
-	object-position: 200vw 0 !important;
-}
-
-/* Newspaper thumbnails are backgrounds; titles of the home grid are white, so its tone is dark. */
-.td-thumb-css.rocket-lazyload:not(.lazyloaded),
-.manacost-native-thumbnail,
-.td-module-thumb img.entry-thumb {
+/* A picture on its way keeps its box; a failed one goes back to the browser's own fallback. */
+img[data-hs-skeleton]:not(.lazyloaded, .error),
+.td-thumb-css.rocket-lazyload:not(.lazyloaded) {
 	background-color: var(--hs-skeleton);
 }
 
-.td-big-grid-flex .td-thumb-css.rocket-lazyload:not(.lazyloaded),
+/* A lazy file is moved out of the box until it is complete, so a half-loaded strip never shows.
+   Pictures the server made eager keep the mark but are never hidden: they are the first screen.
+   !important: home grid pictures carry their own object-position in the style attribute. */
+img[data-hs-skeleton]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .error) {
+	object-position: 200vw 0 !important;
+}
+
+/* Titles of the home grid are white, so every tone inside it is dark, from the first paint. */
+.td-big-grid-flex {
+	--hs-skeleton: var(--hs-skeleton-art);
+}
+
 .td-big-grid-flex :is(.manacost-lcp-thumb, .manacost-native-thumbnail) {
 	background-color: var(--hs-skeleton-art);
 }

@@ -26,16 +26,12 @@ final class HS_Smooth_Loading {
 	private const MIN_WIDTH  = 64;
 	private const MIN_HEIGHT = 48;
 
-	/** Distance below the screen, px, at which WP Rocket starts a picture; its own default is 300. */
-	private const LAZY_DISTANCE = 1000;
-
 	/** Icons stored large and shown small: the width attribute does not describe them. */
 	private const ICON = '~\sclass=(["\'])[^"\']*(?:-icon|emoji)\b[^"\']*\1|\sstyle=(["\'])(?:[^"\']*;)?\s*width:\s*\d{1,2}px~i';
 
 	/** Register hooks. */
 	public static function register(): void {
 		add_filter( 'rocket_lazyload_html', array( self::class, 'mark_image' ) );
-		add_filter( 'rocket_lazyload_threshold', array( self::class, 'lazy_distance' ) );
 		// After the theme: the icon font rule below must come later than the theme's own.
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), PHP_INT_MAX );
 	}
@@ -56,15 +52,6 @@ final class HS_Smooth_Loading {
 		return '<img ' . self::ATTRIBUTE . substr( $html, 4 );
 	}
 
-	/**
-	 * Start pictures early enough to be ready when the reader reaches them.
-	 *
-	 * @param mixed $distance Distance set by WP Rocket or another filter, px.
-	 */
-	public static function lazy_distance( $distance ): int {
-		return max( self::LAZY_DISTANCE, is_numeric( $distance ) ? (int) $distance : 0 );
-	}
-
 	/** Print the skeleton rules in the head, so they work from the first paint, and the fade in the footer. */
 	public static function enqueue(): void {
 		wp_register_style( 'hs-smooth-loading', false, array(), '1.0.0' );
@@ -77,7 +64,7 @@ final class HS_Smooth_Loading {
 	}
 
 	/**
-	 * Asset text without its comments, which readers do not need in every page.
+	 * Asset text without its block comments, which readers do not need in every page.
 	 *
 	 * @param string $file File name inside the plugin folder.
 	 */

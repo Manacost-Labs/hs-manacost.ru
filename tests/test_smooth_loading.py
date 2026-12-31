@@ -78,12 +78,6 @@ class SmoothLoadingTest(unittest.TestCase):
             with self.subTest(html=html):
                 self.assertEqual(mark(html), html)
 
-    def test_pictures_start_a_screen_ahead_and_never_later_than_asked(self) -> None:
-        self.assertEqual(
-            run_php("array_map(fn($value) => call('rocket_lazyload_threshold', $value), [300, '300', null, 1500])"),
-            [1000, 1000, 1000, 1500],
-        )
-
     def test_the_rules_are_in_the_head_and_the_script_in_the_footer(self) -> None:
         page = run_php("[call('wp_enqueue_scripts'), $hooks['wp_enqueue_scripts'][1], $printed]")
         self.assertEqual(page[1], 2**63 - 1, "the icon font rule must come later than the theme's own")
