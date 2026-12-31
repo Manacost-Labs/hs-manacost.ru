@@ -244,16 +244,23 @@ final class HS_Archetypes_Labels {
 	}
 
 	/**
-	 * Preserve the original identity for grouping, even when two labels coincide.
+	 * Preserve the original identity for grouping, even when two labels coincide. In the feed the archetype Morph
+	 * found by the code comes before the saved title, except one an editor wrote over an automatic translation.
 	 *
 	 * @param int    $post_id Deck ID.
 	 * @param string $title Stored title.
 	 */
 	public static function source( int $post_id, string $title ): string {
-		if ( isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) ) ) {
+		$english = isset( self::NAMES[ $title ] ) || ( class_exists( HS_Archetypes_Morph::class ) && preg_match( '/[a-z]/i', $title ) && isset( HS_Archetypes_Morph::names()[ $title ] ) );
+		$auto    = (string) get_post_meta( $post_id, '_hs_english_title_auto', true );
+		$found   = $english || '' === $auto || $auto === $title ? self::detected( $post_id ) : '';
+		if ( '' !== $found ) {
+			return $found;
+		}
+		if ( $english ) {
 			return $title;
 		}
-		if ( '' === $title || get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
+		if ( '' === $title || $auto !== $title ) {
 			return '';
 		}
 		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
@@ -266,6 +273,25 @@ final class HS_Archetypes_Labels {
 			return '';
 		}
 		return $source;
+	}
+
+	/**
+	 * Archetype Morph found by the code of a feed deck, if the site can name it in Russian. A deck hidden from the
+	 * feed was made for an article or a guide and keeps the name written there.
+	 *
+	 * @param int $post_id Deck ID.
+	 */
+	private static function detected( int $post_id ): string {
+		if ( '1' === (string) get_post_meta( $post_id, '_hide_from_feed', true ) ) {
+			return '';
+		}
+		foreach ( array( 'standard', 'wild' ) as $format ) {
+			$identity = (string) apply_filters( 'hs_morph_deck_identity', '', $post_id, $format );
+			if ( '' !== $identity ) {
+				return self::public_heading( $identity ) === $identity ? '' : $identity;
+			}
+		}
+		return '';
 	}
 
 	/**

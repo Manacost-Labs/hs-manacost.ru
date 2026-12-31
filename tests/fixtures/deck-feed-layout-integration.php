@@ -790,6 +790,10 @@ add_filter('post_thumbnail_id', $preview_thumbnail, 10, 2);
 add_filter('image_downsize', $preview_image, 10, 2);
 try {
     hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'An original Russian cover was replaced');
+    $preview_name = static fn($title, $id) => (int) $id === $preview_id ? 'Воин на броне' : $title;
+    add_filter('hs_decks_card_title', $preview_name, 20, 2);
+    hs_integration_assert(str_contains($preview_html(), 'data-deckview-ru="1"'), 'The cover still shows the name the card no longer has');
+    remove_filter('hs_decks_card_title', $preview_name, 20);
     update_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Cannon Warrior');
     $translated_preview = $preview_html();
     hs_integration_assert(
@@ -1137,6 +1141,8 @@ wp_delete_post($feed_page_id, true);
         $args = $build->invoke($manager, HS_Decks_Feed_Filters::read([], []), 16);
         $args['post__in'] = $mixed;
         $args['orderby'] = 'post__in';
+        // Repeats go by the name on the card: the third «Cannon Warrior» in a window of six is left out both times.
+        $kept = array_values(array_diff($mixed, [$mixed[4]]));
         $first = $page->invoke($manager, $args, 16);
         $public_title = [HS_Archetypes_Labels::class, 'card_title'];
         add_filter('the_title', $public_title, 9, 2);
@@ -1145,7 +1151,7 @@ wp_delete_post($feed_page_id, true);
             $args['paged'] = 2;
             $next = $page->invoke($manager, $args, 16);
             hs_integration_assert(
-                $first['total'] === 18 && $next['total'] === 18 && array_merge($first['post_ids'], $next['post_ids']) === $mixed,
+                $first['total'] === 17 && $next['total'] === 17 && array_merge($first['post_ids'], $next['post_ids']) === $kept,
                 'Public translation changed the filtered order across a cached first page and a live second page'
             );
         } finally {

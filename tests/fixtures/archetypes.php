@@ -262,6 +262,34 @@ check($card_label === 'Шаман на возвещении'
     && $card_label === apply_filters('post_title', $card_label, 328131, 'display'),
     'A translated card must not be translated again using obsolete automatic title metadata');
 unset($title_meta, $raw_title);
+// The archetype Morph found by the code names the deck, whatever the import guessed.
+$morph_formats = ['standard' => 'Summoner Mage'];
+add_filter('hs_morph_deck_identity', static fn($identity, $id = 0, $format = '') => 328131 === $id ? ($GLOBALS['morph_formats'][$format] ?? $identity) : $identity, 10, 3);
+$raw_title = 'Маг с Бурей маны';
+check('Манашторм Маг' === apply_filters('hs_decks_card_title', $raw_title, 328131)
+    && 'Манашторм Маг' === apply_filters('the_title', $raw_title, 328131)
+    && 'Манашторм Маг' === apply_filters('post_title', $raw_title, 328131, 'display'), 'The card, the heading and the page title of a deck use its Morph archetype');
+check($raw_title === apply_filters('post_title', $raw_title, 328131, 'edit'), 'The stored title is not touched');
+check('Summoner Mage' === HS_Archetypes_Labels::source(328131, $raw_title), 'Lists of player decks group by the same archetype');
+$morph_formats = ['wild' => 'XL HL Shudder Shaman'];
+$raw_title = 'Рено Шаман';
+check('Ренатал Рено Дрыжеглот Шаман' === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A Wild deck is named the same way');
+$raw_title = 'Herald Shaman';
+check('Ренатал Рено Дрыжеглот Шаман' === apply_filters('hs_decks_card_title', $raw_title, 328131), 'The code is more exact than an imported English name');
+$title_meta[328131] = ['_hs_english_title_source' => 'Herald Shaman', '_hs_english_title_auto' => 'Шаман на возвещении'];
+$raw_title = 'Шаман Манакоста';
+check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A title an editor wrote over the automatic one stays');
+unset($title_meta);
+$title_meta[328131] = ['_hide_from_feed' => '1'];
+check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A deck of an article keeps the name written there');
+$title_meta[328131] = ['_hide_from_feed' => '0'];
+check('Ренатал Рено Дрыжеглот Шаман' === apply_filters('hs_decks_card_title', $raw_title, 328131), 'A feed deck without the mark of a translation is named by its code');
+unset($title_meta);
+$morph_formats = ['standard' => 'Brand New Mage'];
+check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'An archetype without a Russian name does not bring English to the card');
+$morph_formats = [];
+check($raw_title === apply_filters('hs_decks_card_title', $raw_title, 328131), 'Without an answer the saved title stays');
+unset($raw_title);
 $deck_status = 'draft';
 check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Leave drafts as written');
 unset($deck_status);

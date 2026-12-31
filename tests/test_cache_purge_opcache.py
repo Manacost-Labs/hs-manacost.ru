@@ -633,9 +633,11 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
         self.assertEqual(counter["result_names"], [])
         self.assertEqual(counter["page_cache_files"], ["hs-manacost.ru/hearthstone-top-decks/index-https-webp.html"])
 
-        content = self.run_scenario("decks_meta_content_change")
-        self.assertEqual(content["result_names"], ["Deck listing cache"])
-        self.assertEqual(content["page_cache_files"], [])
+        # The archetype of the code names the deck in the list.
+        for scenario in ("decks_meta_content_change", "decks_meta_archetype_change"):
+            content = self.run_scenario(scenario)
+            self.assertEqual(content["result_names"], ["Deck listing cache"])
+            self.assertEqual(content["page_cache_files"], [])
 
     def test_deck_events_cache_schema_check_and_prime_post_cache_on_batch(self) -> None:
         events_php = ROOT / "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php"
