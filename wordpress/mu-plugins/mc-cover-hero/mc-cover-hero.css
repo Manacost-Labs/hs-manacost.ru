@@ -1,5 +1,9 @@
 @font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-cyrillic-800-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+/* Русские буквы, цифры и знаки вынесены в два маленьких файла (12 КБ вместо 30): страница просит их вместе со стилями,
+   и заголовок сразу стоит своим шрифтом. Остальные буквы берутся из файлов выше. */
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-title-letters-800-normal.woff2") format("woff2"); unicode-range: U+0401, U+0410-044F, U+0451, U+2116; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/piazzolla-title-marks-800-normal.woff2") format("woff2"); unicode-range: U+0020-0040, U+00A0, U+00AB, U+00BB, U+2013-2014, U+2018-201E, U+2026; }
 
 /* Шапка статьи Manacost, вариант Б. Всё живёт внутри .mc-cover-hero, остальной сайт не задет.
    .single:not(#_) только поднимает специфичность: правила темы для шапки статьи набирают до шести классов. */
@@ -15,6 +19,8 @@
 .single:not(#_) .mc-cover-hero .td-post-featured-image { position: static; margin: 0; }
 .single:not(#_) .mc-cover-hero .td-post-featured-image::before, .single:not(#_) .mc-cover-hero .td-post-featured-image::after { content: none; }
 .single:not(#_) .mc-cover-hero .td-post-featured-image img.entry-thumb { display: block; width: 100%; max-width: none; height: auto; margin: 0; }
+/* Пока обложка грузится, на её месте цвета её же палитры. Готовая картинка закрывает их целиком. */
+.single:not(#_) .mc-cover-hero .td-post-featured-image img.entry-thumb:not(.hs-lost-cover) { background: linear-gradient(180deg, var(--mc-top), var(--mc-bot)); }
 
 /* Текстовый блок поверх нижней части обложки */
 .single:not(#_) .mc-cover-hero .td-post-title {
@@ -116,6 +122,10 @@
 	.single:not(#_) .mc-cover-hero.mc-frame--carnival.has-frame-png .mc-article-favorite { flex: 0 0 320px; margin: 0 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .single:not(#_) .mc-cover-hero * { transition: none !important; } }
+/* Кнопки переставляет в шапку скрипт: они проявляются на своём месте, а не выскакивают. */
+@media (prefers-reduced-motion: no-preference) {
+	.single:not(#_) .mc-cover-hero .mc-article-favorite { animation: hs-appear .3s ease-out; }
+}
 
 /* Подгонка под сайт: этого не было в макете. */
 /* Затемнение и высота 280px, которые старая шапка получает от модулей сайта. */

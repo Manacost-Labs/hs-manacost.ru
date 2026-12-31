@@ -152,49 +152,49 @@
         "resolved": false,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 110
+        "line": 130
       },
       {
         "name": "@constant:MC_COVER_META",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 134
+        "line": 154
       },
       {
         "name": "@constant:MC_COVER_META",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 185
+        "line": 205
       },
       {
         "name": "@constant:MC_COVER_META",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 279
+        "line": 299
       },
       {
         "name": "@constant:MC_FRAME_META",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 149
+        "line": 169
       },
       {
         "name": "@constant:MC_FRAME_META",
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 227
+        "line": 247
       },
       {
         "name": "@constant:MC_FRAME_META",
         "resolved": false,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 248
+        "line": 268
       },
       {
         "name": "@constant:MetaKeys::ANALYSIS",
@@ -11315,7 +11315,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/mc-cover-hero.php",
-        "line": 243
+        "line": 263
       },
       {
         "name": "edit_post",

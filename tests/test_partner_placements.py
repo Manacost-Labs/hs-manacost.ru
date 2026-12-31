@@ -221,7 +221,7 @@ class PartnerPlacementsTest(unittest.TestCase):
                 self.assertNotIn("banner-rotator", markup)
                 self.assertIn("manacost-partner-placements", result["styles"])
                 self.assertEqual(
-                    "1.3.3",
+                    "1.3.4",
                     result["styles"]["manacost-partner-placements"][2],
                 )
 

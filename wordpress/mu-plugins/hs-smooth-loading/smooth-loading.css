@@ -1,0 +1,73 @@
+/*
+ * Loading states shared by the whole site; printed inline in the head.
+ * The tone is translucent, so one value works on white, on paper, on navy and in the dark theme
+ * (which repaints opaque light backgrounds).
+ */
+:root {
+	--hs-skeleton: rgb(118 134 150 / 0.2);
+	--hs-skeleton-art: #0b2c40;
+}
+
+/* For blocks: comments and lists. */
+@keyframes hs-skeleton-pulse {
+	50% { opacity: 0.55; }
+}
+
+/* For pictures, the same look without opacity: when a file fails, Chromium rebuilds the picture and
+   counts one with an opacity animation as a layout shift, although nothing moves. */
+@keyframes hs-skeleton-tone {
+	50% { background-color: color-mix(in srgb, var(--hs-skeleton) 55%, transparent); }
+}
+
+/* For a block a script puts on the page: it appears in its place instead of popping up. */
+@keyframes hs-appear {
+	from { opacity: 0; }
+}
+
+/* A picture on its way keeps its box; a failed one goes back to the browser's own fallback. */
+img[data-hs-skeleton]:not(.lazyloaded, .error),
+.td-thumb-css.rocket-lazyload:not(.lazyloaded) {
+	background-color: var(--hs-skeleton);
+}
+
+/* A lazy file is moved out of the box until it is complete, so a half-loaded strip never shows.
+   Pictures the server made eager keep the mark but are never hidden: they are the first screen.
+   !important: home grid pictures carry their own object-position in the style attribute. */
+img[data-hs-skeleton]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .error) {
+	object-position: 200vw 0 !important;
+}
+
+/* Titles of the home grid are white, so every tone inside it is dark, from the first paint. */
+.td-big-grid-flex {
+	--hs-skeleton: var(--hs-skeleton-art);
+}
+
+.td-big-grid-flex :is(.manacost-lcp-thumb, .manacost-native-thumbnail) {
+	background-color: var(--hs-skeleton-art);
+}
+
+/* The footer is laid out only near the screen; its place is kept so the page does not grow. */
+.tdc-footer-wrap {
+	contain-intrinsic-block-size: auto 560px;
+}
+
+/* Icons of the theme font stay blank until it loads instead of showing empty boxes. */
+@font-face {
+	font-family: "newspaper";
+	font-weight: normal;
+	font-style: normal;
+	font-display: block;
+	src: url("/wp-content/themes/Newspaper_new/images/icons/newspaper.woff?24") format("woff");
+}
+
+@media (max-width: 767px) {
+	.tdc-footer-wrap {
+		contain-intrinsic-block-size: auto 1060px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.lazyloading:is(img[data-hs-skeleton], .td-thumb-css) {
+		animation: hs-skeleton-tone 1.6s ease-in-out 0.4s infinite; /* Quick files finish before it starts. */
+	}
+}
