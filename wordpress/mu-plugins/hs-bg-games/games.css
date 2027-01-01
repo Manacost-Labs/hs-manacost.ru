@@ -2569,6 +2569,15 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 		color: #c9d8e6;
 	}
 
+	/* One step back, as in category-archive.css. */
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > :not(a:last-of-type) {
+		display: none;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > a::before {
+		content: "\2039\a0";
+	}
+
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__title {
 		font-size: 22px;
 		line-height: 26px;

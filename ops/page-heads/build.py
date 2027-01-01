@@ -3,9 +3,14 @@
 
 Every page has its own hero, so a reader knows the page by its picture. A head picture is 960x260 CSS pixels: the
 band shows its top 190-260 pixels, so the face stands near the top; its left third fades into the navy under the
-title (category-archive.css). The hero is cut out and put before a location card's art, or, where the cut-out is
-poor (smoke, glow, a busy ground), keeps its own ground, softened at the sides (`own=True`); the scene then takes
-the colours of that ground. Light and sparks in the hero's own colour tie the two together.
+title (category-archive.css). There are two kinds of pictures:
+
+- `Head([Figure(card, ...)])`, the usual one: the whole art of a card, and its mirror images, blurred, to the sides.
+- `Head([...], scene)`: one or more heroes cut out and put before a location card's art. Only for a cut-out that is
+  complete. The model often loses a hand, a weapon, a shoulder or a horn, and leaves a halo or pieces of the old
+  ground: compare the result with the card at full size, and when in doubt take the whole art.
+
+Light and sparks in the hero's own colour lie over both.
 
     python3 ops/page-heads/build.py --check                       # names, sizes, weight, no two pages alike
     python3 ops/page-heads/build.py --models DIR [KEY ...]        # draw all heads or the named ones
@@ -15,7 +20,8 @@ cut-outs) and `realesr-general-x4v3.onnx` (Real-ESRGAN, 4x upscale of the 512px 
 at a time with two threads and stays under 1 GB; BiRefNet cuts better but takes over 6 GB. Downloads, cut-outs and
 upscales are kept in DIR/cache. Source: official card art by Blizzard from art.hearthstonejson.com.
 
-A changed picture needs a new key: the London and Novosibirsk edges keep an image under its old address.
+After a release that changes a picture, purge both its addresses without `?ver=`: the London and Novosibirsk edges
+ignore the version and keep the old file.
 """
 
 from __future__ import annotations
@@ -51,123 +57,122 @@ class Figure(NamedTuple):
     size: int  # the art's longer side in the picture
     x: int = 1190  # where the face goes in the picture
     y: int = 176
-    own: bool = False  # keep the art's own ground instead of cutting the hero out
-    inset: tuple[float, float] = (0, 0)  # a frame inside the art to hide, left and right
+    inset: tuple[float, float] = (0, 0)  # a frame inside the whole art to hide, left and right
     back: bool = False  # a companion further away: a little darker and softer
 
 
 class Head(NamedTuple):
     figures: list[Figure]  # back to front; the last one is the hero of the page
-    scene: str = ""  # location card; '' is the hero's own art, blurred
+    scene: str = ""  # location card; '' shows the hero's whole art between its own blurred mirror images
     top: float = 0.5  # which part of the scene to show: 0 its top, 1 its bottom
 
 
 HEADS = {
-    "archetypes": Head([Figure("GIL_826", 0.5, 0.35, 640, x=800, y=190, back=True), Figure("GIL_692", 0.45, 0.4, 900)], "CATA_584"),
+    "archetypes": Head([Figure("GIL_692", 0.45, 0.4, 900)]),
     "meta": Head([Figure("HERO_01k", 0.42, 0.38, 640, x=700, y=190, back=True), Figure("BOT_238", 0.51, 0.42, 760, y=230)], "TIME_044t1"),
     "matchups": Head([Figure("HERO_10k", 0.43, 0.36, 760, x=970, y=180), Figure("HERO_11b", 0.4, 0.28, 760, x=1370)], "BE_561"),
-    "top-decks": Head([Figure("HERO_03b", 0.54, 0.3, 600, x=850, y=186, back=True), Figure("HERO_06j", 0.51, 0.33, 800, x=1288)], "CATA_492"),
-    "fun-decks": Head([Figure("TB_BaconShop_HERO_36", 0.46, 0.5, 470, x=800, y=210, back=True), Figure("JAM_001", 0.31, 0.36, 700)], "JAM_009"),
-    "vs-radar": Head([Figure("BG27_HERO_801", 0.49, 0.39, 900)], "TIME_436"),
-    "library": Head([Figure("SCH_428", 0.34, 0.28, 900, x=800, y=190, back=True), Figure("HERO_08p", 0.43, 0.33, 760)], "REV_371"),
-    "library-wild": Head([Figure("LOE_076", 0.49, 0.34, 600, x=800, y=200, back=True), Figure("LOE_079", 0.48, 0.31, 800)], "REV_794"),
+    "top-decks": Head([Figure("HERO_06j", 0.51, 0.33, 800, x=1288)]),
+    "fun-decks": Head([Figure("JAM_001", 0.31, 0.36, 700)]),
+    "vs-radar": Head([Figure("BG27_HERO_801", 0.49, 0.39, 900)]),
+    "library": Head([Figure("HERO_08p", 0.43, 0.33, 760)]),
+    "library-wild": Head([Figure("LOE_079", 0.48, 0.31, 800)]),
     "library-battlegrounds": Head([Figure("TB_BaconShop_HERO_36", 0.46, 0.5, 460, x=820, y=210, back=True), Figure("DALA_BOSS_99h", 0.46, 0.29, 760)], "WW_359t"),
-    "assemble": Head([Figure("BG31_HERO_003", 0.48, 0.47, 660, y=200)], "TIME_044t2"),
+    "assemble": Head([Figure("BG31_HERO_003", 0.48, 0.47, 660, y=200)]),
     "leaderboards": Head([Figure("HERO_11b", 0.4, 0.28, 600, x=800, y=186, back=True), Figure("HERO_01aa", 0.52, 0.3, 860, x=1270)], "WON_015"),
-    "streamers": Head([Figure("JAM_001", 0.31, 0.36, 560, x=810, y=190, back=True), Figure("ETC_395", 0.38, 0.42, 820, y=164, own=True)], "BE_251"),
+    "streamers": Head([Figure("ETC_395", 0.38, 0.42, 820, y=164)]),
     "authors": Head([Figure("DAL_566", 0.33, 0.29, 700, x=800, y=186, back=True), Figure("BGDUO31_208", 0.38, 0.31, 800)], "REV_797"),
     "assets": Head([Figure("TOY_703", 0.38, 0.4, 760, y=200)], "TOY_507"),
-    "cosmetics": Head([Figure("HERO_04a", 0.51, 0.27, 640, x=800, y=180, back=True), Figure("ETC_420", 0.2, 0.31, 1000)], "VAC_334"),
+    "cosmetics": Head([Figure("ETC_420", 0.2, 0.31, 1000)]),
     "patches": Head([Figure("EX1_083", 0.42, 0.34, 900)], "REV_362"),
-    "arena": Head([Figure("HERO_05a", 0.5, 0.29, 640, x=800, y=190, back=True), Figure("AT_117", 0.46, 0.37, 820, x=1292)], "WON_015", 0.3),
-    "arena-classes": Head([Figure("HERO_02g", 0.36, 0.4, 660, x=800, y=196, back=True), Figure("AT_132", 0.4, 0.25, 1050)], "WON_053t3"),
-    "arena-cards": Head([Figure("HERO_01k", 0.42, 0.38, 640, x=800, y=196, back=True), Figure("AT_122", 0.44, 0.31, 1050)], "WON_053t5"),
-    "arena-legendaries": Head([Figure("LOOT_541", 0.41, 0.31, 1000)], "JAIL_987"),
+    "arena": Head([Figure("AT_128", 0.415, 0.37, 900)]),
+    "arena-classes": Head([Figure("AT_132", 0.4, 0.25, 1050)]),
+    "arena-cards": Head([Figure("AT_122", 0.44, 0.31, 1050)]),
+    "arena-legendaries": Head([Figure("LOOT_541", 0.41, 0.31, 1000)]),
     "bg-section": Head([Figure("TB_BaconShop_HERO_34", 0.41, 0.34, 600, x=1545, y=196, back=True), Figure("TB_BaconShopBob", 0.47, 0.32, 860, x=1160)], "WW_359t", 0.6),
     "bg-heroes": Head([Figure("BG20_HERO_102", 0.38, 0.34, 640, x=880, y=190), Figure("TB_BaconShop_HERO_34", 0.41, 0.34, 640, x=1470, y=180), Figure("TB_BaconShop_HERO_36", 0.46, 0.55, 540, x=1170, y=250)], "WW_359t"),
-    "bg-games": Head([Figure("BG20_HERO_201", 0.43, 0.34, 800, x=1244)], "JAIL_511"),
-    "bg-strategies": Head([Figure("TB_BaconShop_HERO_28", 0.45, 0.36, 560, x=1530, y=190, back=True), Figure("TB_BaconShopBob_SKIN_AI", 0.5, 0.33, 780)], "TIME_211t1"),
-    "bg-timewarp": Head([Figure("BG34_HERO_001", 0.4, 0.33, 900, own=True)], "VAC_522"),
-    "bg-video": Head([Figure("ETC_113", 0.29, 0.34, 900)], "VAC_522"),
-    "news": Head([Figure("GIL_580", 0.35, 0.46, 620, x=800, y=216, back=True), Figure("TIME_034", 0.38, 0.33, 1050)], "WON_053t6"),
-    "feed": Head([Figure("DAL_163", 0.48, 0.4, 420, x=790, y=170, back=True), Figure("GIL_580", 0.35, 0.44, 820, y=230)], "WW_001t11"),
-    "feedback": Head([Figure("DAL_163", 0.48, 0.4, 500, y=196)], "TIME_211t2", 0.25),
+    "bg-games": Head([Figure("BG20_HERO_201", 0.43, 0.34, 800, x=1244)]),
+    "bg-strategies": Head([Figure("TB_BaconShopBob_SKIN_AI", 0.5, 0.33, 780)]),
+    "bg-timewarp": Head([Figure("BG34_HERO_001", 0.4, 0.33, 900)]),
+    "bg-video": Head([Figure("ETC_113", 0.29, 0.34, 900)]),
+    "news": Head([Figure("TIME_034", 0.38, 0.33, 1050)]),
+    "feed": Head([Figure("GIL_580", 0.35, 0.44, 820, y=230)]),
+    "feedback": Head([Figure("DAL_163", 0.48, 0.4, 700, y=196)]),
     "jobs": Head([Figure("VAC_430", 0.29, 0.36, 900, x=1272)], "VAC_425"),
-    "partners": Head([Figure("CFM_807", 0.41, 0.32, 900)], "JAIL_987", 0.7),
+    "partners": Head([Figure("CFM_807", 0.41, 0.32, 900)]),
     "privacy": Head([Figure("DAL_088", 0.37, 0.36, 800)], "JAIL_877"),
     "about": Head([Figure("DALA_BOSS_99h", 0.46, 0.29, 600, x=1535, y=180, back=True), Figure("TB_BaconShopBob_SKIN_O", 0.45, 0.3, 800)], "WW_359t", 0.2),
     "blog": Head([Figure("DAL_566", 0.33, 0.29, 920)], "TOY_512"),
     "deck-articles": Head([Figure("ULD_003", 0.37, 0.3, 840)], "TLC_100t1"),
-    "arena-decks": Head([Figure("EX1_399", 0.55, 0.36, 900, own=True)], "NX2_036"),
-    "fun-articles": Head([Figure("LETL_005H_01", 0.41, 0.33, 900)], "TOY_850"),
-    "wild": Head([Figure("LOE_079", 0.48, 0.3, 620, x=1560, y=200, back=True), Figure("LOE_076", 0.49, 0.34, 600, x=830, y=200, back=True), Figure("LOE_011", 0.44, 0.24, 900)], "TLC_100t2"),
-    "wild-articles": Head([Figure("CFM_621", 0.45, 0.3, 1000)], "CATA_527"),
-    "search": Head([Figure("BG23_HERO_303", 0.49, 0.36, 760, y=190)], "REV_290"),
+    "arena-decks": Head([Figure("EX1_399", 0.55, 0.36, 900)]),
+    "fun-articles": Head([Figure("LETL_005H_01", 0.41, 0.33, 900)]),
+    "wild": Head([Figure("LOE_011", 0.44, 0.24, 900)]),
+    "wild-articles": Head([Figure("CFM_621", 0.45, 0.3, 1000)]),
+    "search": Head([Figure("BG23_HERO_303", 0.49, 0.36, 760, y=190)]),
     "guides": Head([Figure("HERO_08p", 0.43, 0.33, 620, x=800, y=190, back=True), Figure("HERO_08b", 0.49, 0.27, 860)], "REV_798"),
-    "archetypes-wild": Head([Figure("HERO_01w", 0.53, 0.22, 900, own=True)], "TIME_446"),
+    "archetypes-wild": Head([Figure("HERO_01w", 0.53, 0.22, 900)]),
     "meta-wild": Head([Figure("CFM_637", 0.38, 0.34, 800)], "VAC_425", 0.2),
     "matchups-wild": Head([Figure("HERO_02g", 0.36, 0.39, 740, x=960, y=180), Figure("HERO_03b", 0.54, 0.3, 720, x=1370)], "REV_750"),
     "bg-guides-heroes": Head([Figure("TB_BaconShopBob_SKIN_F", 0.45, 0.33, 800)], "JAIL_887"),
     "bg-guides-strategies": Head([Figure("TB_BaconShop_HERO_28", 0.45, 0.36, 720)], "TIME_446"),
-    "bg-guides": Head([Figure("BG20_HERO_102", 0.38, 0.36, 760)], "WW_359t", 0.8),
-    "vip": Head([Figure("NEW1_030", 0.46, 0.28, 900, own=True)], "REV_794"),
-    "meta-game": Head([Figure("EX1_572", 0.45, 0.3, 860, own=True, inset=(0, 0.1))], "JAIL_877"),
-    "video": Head([Figure("EX1_116", 0.42, 0.28, 900, own=True, inset=(0.12, 0.1))], "REV_362"),
-    "history": Head([Figure("EX1_016", 0.45, 0.27, 1000, own=True)], "REV_290"),
-    "classic": Head([Figure("EX1_562", 0.6, 0.3, 860, own=True)], "REV_362"),
-    "class-meta": Head([Figure("EX1_563", 0.36, 0.22, 980, own=True)], "TIME_211t1"),
-    "twist": Head([Figure("FP1_013", 0.47, 0.38, 800, own=True)], "TIME_446"),
-    "duels": Head([Figure("EX1_383", 0.4, 0.36, 1000, own=True)], "FIR_907"),
-    "bluepost": Head([Figure("BGS_041", 0.5, 0.38, 800, own=True)], "TIME_810t2"),
-    "new-set": Head([Figure("LOOT_357", 0.45, 0.17, 1050, own=True)], "TLC_100t1"),
-    "anti-guides": Head([Figure("NEW1_040", 0.5, 0.4, 820, own=True, inset=(0.09, 0))], "TTN_465"),
-    "newbies": Head([Figure("KAR_114", 0.37, 0.24, 1050, own=True)], "CATA_301"),
-    "adventure": Head([Figure("LOE_076", 0.49, 0.34, 820)], "TLC_100t3"),
-    "cheap": Head([Figure("JAIL_852", 0.41, 0.28, 900, own=True)], "DEEP_019"),
-    "analytics": Head([Figure("CS2_023", 0.5, 0.42, 860, own=True)], "VAC_425"),
+    "bg-guides": Head([Figure("BG20_HERO_102", 0.38, 0.36, 760)]),
+    "vip": Head([Figure("NEW1_030", 0.46, 0.28, 900, inset=(0.085, 0.08))]),
+    "meta-game": Head([Figure("EX1_572", 0.45, 0.3, 860, inset=(0, 0.1))]),
+    "video": Head([Figure("EX1_116", 0.42, 0.28, 900, inset=(0.12, 0.1))]),
+    "history": Head([Figure("EX1_016", 0.45, 0.27, 1000)]),
+    "classic": Head([Figure("EX1_562", 0.6, 0.3, 860)]),
+    "class-meta": Head([Figure("EX1_563", 0.36, 0.22, 980)]),
+    "twist": Head([Figure("FP1_013", 0.47, 0.38, 800)]),
+    "duels": Head([Figure("EX1_383", 0.4, 0.36, 1000)]),
+    "bluepost": Head([Figure("BGS_041", 0.5, 0.38, 800)]),
+    "new-set": Head([Figure("LOOT_357", 0.45, 0.17, 1050)]),
+    "anti-guides": Head([Figure("NEW1_040", 0.5, 0.4, 820, inset=(0.09, 0))]),
+    "newbies": Head([Figure("KAR_114", 0.37, 0.24, 1050)]),
+    "adventure": Head([Figure("LOE_076", 0.49, 0.34, 820)]),
+    "cheap": Head([Figure("JAIL_852", 0.41, 0.28, 900)]),
+    "analytics": Head([Figure("CS2_023", 0.5, 0.42, 860)]),
     "mercenaries": Head([Figure("HERO_05d", 0.43, 0.34, 820)], "WON_053t7"),
-    "arena-articles": Head([Figure("BAR_078", 0.56, 0.3, 1000)], "WON_053t4"),
-    "tavern-brawl": Head([Figure("EX1_014", 0.47, 0.38, 800, own=True)], "TLC_100t2"),
+    "arena-articles": Head([Figure("BAR_078", 0.56, 0.3, 1000)]),
+    "tavern-brawl": Head([Figure("EX1_014", 0.47, 0.38, 800)]),
     "rubric": Head([Figure("KAR_097", 0.4, 0.22, 1050)], "REV_371"),
     "author": Head([Figure("EX1_100", 0.47, 0.2, 950)], "REV_797"),
-    "not-found": Head([Figure("EX1_557", 0.61, 0.33, 900, own=True)], "VAC_923t"),
+    "not-found": Head([Figure("EX1_557", 0.61, 0.33, 900)]),
     "tournament": Head([Figure("AT_090", 0.37, 0.25, 1000)], "WON_053t3"),
-    "blackrock": Head([Figure("BRM_028", 0.39, 0.37, 950, own=True, inset=(0.16, 0.12))], "REV_362"),
-    "naxxramas": Head([Figure("FP1_030", 0.4, 0.43, 800, own=True)], "NX2_036"),
-    "old-pages": Head([Figure("EX1_558", 0.49, 0.4, 700)], "REV_794"),
-    "class-deathknight": Head([Figure("HERO_11", 0.4, 0.28, 760)], "NX2_036"),
-    "class-demonhunter": Head([Figure("HERO_10", 0.5, 0.34, 800, own=True)], "VAC_923t"),
-    "class-druid": Head([Figure("HERO_06", 0.54, 0.32, 860, own=True)], "TIME_211t2"),
-    "class-hunter": Head([Figure("HERO_05", 0.45, 0.33, 800)], "EDR_454"),
-    "class-mage": Head([Figure("HERO_08", 0.5, 0.32, 820, own=True)], "REV_750"),
-    "class-paladin": Head([Figure("HERO_04", 0.45, 0.33, 820, x=1232)], "TTN_465"),
-    "class-priest": Head([Figure("HERO_09", 0.41, 0.28, 840)], "WON_103"),
-    "class-rogue": Head([Figure("HERO_03", 0.49, 0.36, 840)], "REV_602"),
-    "class-shaman": Head([Figure("HERO_02", 0.39, 0.43, 800, x=1196)], "DEEP_019"),
-    "class-warlock": Head([Figure("HERO_07", 0.46, 0.3, 820)], "JAIL_987"),
-    "class-warrior": Head([Figure("HERO_01", 0.49, 0.42, 820, x=1264)], "TIME_810"),
-    "decks-deathknight": Head([Figure("HERO_11l", 0.48, 0.32, 860, own=True)], "TTN_090"),
-    "decks-demonhunter": Head([Figure("HERO_10c", 0.46, 0.4, 860, own=True)], "TLC_449"),
-    "decks-druid": Head([Figure("HERO_06d", 0.48, 0.33, 900, own=True)], "BE_561"),
-    "decks-hunter": Head([Figure("HERO_05c", 0.47, 0.3, 820, x=1248)], "EDR_520"),
-    "decks-mage": Head([Figure("HERO_08c", 0.49, 0.28, 840)], "FIR_907"),
-    "decks-paladin": Head([Figure("HERO_04a", 0.51, 0.27, 900)], "TTN_090"),
-    "decks-priest": Head([Figure("HERO_09a", 0.38, 0.3, 860)], "TIME_211t2"),
-    "decks-rogue": Head([Figure("HERO_03b", 0.54, 0.3, 800)], "VAC_929"),
-    "decks-shaman": Head([Figure("HERO_02c", 0.52, 0.34, 800, own=True)], "VAC_425"),
-    "decks-warlock": Head([Figure("HERO_07b", 0.43, 0.27, 900, own=True)], "BE_561"),
-    "decks-warrior": Head([Figure("HERO_01a", 0.5, 0.27, 860, own=True)], "REV_362"),
-    "arena-deathknight": Head([Figure("HERO_11g", 0.47, 0.3, 840)], "REV_333"),
-    "arena-demonhunter": Head([Figure("HERO_10f", 0.41, 0.32, 860)], "GDB_136t"),
-    "arena-druid": Head([Figure("HERO_06b", 0.5, 0.3, 860, own=True)], "JAIL_887"),
-    "arena-hunter": Head([Figure("HERO_05a", 0.5, 0.29, 840, x=1262)], "TLC_449"),
-    "arena-mage": Head([Figure("HERO_08a", 0.5, 0.29, 860, own=True)], "TIME_810"),
-    "arena-paladin": Head([Figure("HERO_04d", 0.55, 0.28, 900)], "BE_251"),
-    "arena-priest": Head([Figure("HERO_09c", 0.44, 0.34, 820, x=1224)], "TIME_436t2"),
-    "arena-rogue": Head([Figure("HERO_03i", 0.45, 0.33, 800)], "VAC_517"),
-    "arena-shaman": Head([Figure("HERO_02g", 0.36, 0.4, 840)], "CATA_477"),
-    "arena-warlock": Head([Figure("HERO_07f", 0.31, 0.34, 820)], "MEND_044"),
-    "arena-warrior": Head([Figure("HERO_01k", 0.42, 0.38, 860)], "WON_053t3"),
+    "blackrock": Head([Figure("BRM_028", 0.39, 0.37, 950, inset=(0.155, 0.12))]),
+    "naxxramas": Head([Figure("FP1_030", 0.4, 0.43, 800)]),
+    "old-pages": Head([Figure("EX1_558", 0.49, 0.4, 700)]),
+    "class-deathknight": Head([Figure("HERO_11", 0.4, 0.28, 760)]),
+    "class-demonhunter": Head([Figure("HERO_10", 0.5, 0.34, 800)]),
+    "class-druid": Head([Figure("HERO_06", 0.54, 0.32, 860)]),
+    "class-hunter": Head([Figure("HERO_05", 0.45, 0.33, 800)]),
+    "class-mage": Head([Figure("HERO_08", 0.5, 0.32, 820)]),
+    "class-paladin": Head([Figure("HERO_04", 0.45, 0.33, 820, x=1232)]),
+    "class-priest": Head([Figure("HERO_09", 0.41, 0.28, 840)]),
+    "class-rogue": Head([Figure("HERO_03", 0.49, 0.36, 840)]),
+    "class-shaman": Head([Figure("HERO_02", 0.39, 0.43, 800, x=1196)]),
+    "class-warlock": Head([Figure("HERO_07", 0.46, 0.3, 820)]),
+    "class-warrior": Head([Figure("HERO_01", 0.49, 0.42, 820, x=1264)]),
+    "decks-deathknight": Head([Figure("HERO_11l", 0.48, 0.32, 860)]),
+    "decks-demonhunter": Head([Figure("HERO_10c", 0.46, 0.4, 860)]),
+    "decks-druid": Head([Figure("HERO_06d", 0.48, 0.33, 900)]),
+    "decks-hunter": Head([Figure("HERO_05c", 0.47, 0.3, 820, x=1248)]),
+    "decks-mage": Head([Figure("HERO_08c", 0.49, 0.28, 840)]),
+    "decks-paladin": Head([Figure("HERO_04a", 0.51, 0.27, 900)]),
+    "decks-priest": Head([Figure("HERO_09a", 0.38, 0.3, 860)]),
+    "decks-rogue": Head([Figure("HERO_03b", 0.54, 0.3, 800)]),
+    "decks-shaman": Head([Figure("HERO_02c", 0.52, 0.34, 800)]),
+    "decks-warlock": Head([Figure("HERO_07b", 0.43, 0.27, 900)]),
+    "decks-warrior": Head([Figure("HERO_01a", 0.5, 0.27, 860)]),
+    "arena-deathknight": Head([Figure("HERO_11g", 0.47, 0.3, 840)]),
+    "arena-demonhunter": Head([Figure("HERO_10f", 0.41, 0.32, 860)]),
+    "arena-druid": Head([Figure("HERO_06b", 0.5, 0.3, 860)]),
+    "arena-hunter": Head([Figure("HERO_05a", 0.5, 0.29, 840, x=1262)]),
+    "arena-mage": Head([Figure("HERO_08a", 0.5, 0.29, 860)]),
+    "arena-paladin": Head([Figure("HERO_04d", 0.55, 0.28, 900)]),
+    "arena-priest": Head([Figure("HERO_09c", 0.44, 0.34, 820, x=1224)]),
+    "arena-rogue": Head([Figure("HERO_03i", 0.45, 0.33, 800)]),
+    "arena-shaman": Head([Figure("HERO_02g", 0.36, 0.4, 840)]),
+    "arena-warlock": Head([Figure("HERO_07f", 0.31, 0.34, 820)]),
+    "arena-warrior": Head([Figure("HERO_01k", 0.42, 0.38, 860)]),
 }
 
 
@@ -259,26 +264,37 @@ def smooth(values):
     return values * values * (3 - 2 * values)
 
 
+def spot(art, figure: Figure) -> tuple[int, int, int, int]:
+    """Place and size of a figure's art in the picture."""
+    scale = figure.size / max(art.size)
+    return (round(figure.x - figure.fx * figure.size), round(figure.y - figure.fy * figure.size), round(art.width * scale), round(art.height * scale))
+
+
+def mirrors(studio: Studio, hero: Figure):
+    """The hero's art at its place, mirrored to both sides and blurred: no seam where the art ends."""
+    art = studio.large(hero.card)
+    left, top, width, height = spot(art, hero)
+    art = art.resize((width, height), Image.LANCZOS)
+    art = art.crop((round(width * hero.inset[0]), 0, round(width * (1 - hero.inset[1])), height))
+    left += round(width * hero.inset[0])
+    columns = np.abs((np.arange(WIDTH) - left + art.width) % (2 * art.width) - art.width).clip(0, art.width - 1)
+    rows = (np.arange(HEIGHT) - top).clip(0, height - 1)
+    image = Image.fromarray(np.asarray(art)[rows][:, columns]).filter(ImageFilter.GaussianBlur(34))
+    return ImageEnhance.Brightness(image).enhance(0.88)
+
+
 def ground(studio: Studio, head: Head):
-    """The scene, darker and bluer than the hero, in the colours of the hero's own ground when that stays."""
-    hero = head.figures[-1]
-    image = studio.large(head.scene or hero.card)
-    image = image.crop((8, 8, image.width - 8, image.height - 8))  # some art ends with a light line
-    image = image.filter(ImageFilter.GaussianBlur(1.2 if head.scene else 40))
+    """What lies under the heroes: a scene, darker and bluer than they are, or the blurred sides of the whole art."""
+    if not head.scene:
+        return mirrors(studio, head.figures[-1])
+    image = studio.large(head.scene)
+    image = image.crop((24, 24, image.width - 24, image.height - 24))  # some art ends with a light line
+    image = image.filter(ImageFilter.GaussianBlur(1.2))
     scale = max(WIDTH / image.width, HEIGHT / image.height)
     image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
     x = (image.width - WIDTH) // 2
-    y = round((image.height - HEIGHT) * (head.top if head.scene else hero.fy))
+    y = round((image.height - HEIGHT) * head.top)
     image = image.crop((x, y, x + WIDTH, y + HEIGHT))
-    if head.scene and hero.own:
-        pixels = np.asarray(image.convert("LAB"), "float32")
-        sides = np.asarray(studio.art(hero.card).convert("LAB").resize((32, 32)), "float32")[:, [0, 1, 2, 3, 28, 29, 30, 31]]
-        # LAB of Pillow wraps its colour channels around 128.
-        pixels[..., 1:], sides[..., 1:] = (pixels[..., 1:] + 128) % 256, (sides[..., 1:] + 128) % 256
-        pixels += 0.7 * (sides.reshape(-1, 3).mean(0) - pixels.reshape(-1, 3).mean(0))
-        pixels = pixels.clip(0, 255)
-        pixels[..., 1:] = (pixels[..., 1:] + 128) % 256
-        image = Image.fromarray(pixels.astype("uint8"), "LAB").convert("RGB")
     image = ImageEnhance.Brightness(image).enhance(0.8)
     return Image.blend(image, Image.new("RGB", image.size, NAVY), 0.16)
 
@@ -312,18 +328,14 @@ def sparks(key: str, colour, count: int, middle: int, small: bool):
     return light[..., None] * (0.55 * colour + 0.45 * 255)
 
 
-def cut(studio: Studio, figure: Figure):
-    """The figure at its size in the picture: pixels, opacity and place."""
+def cut(studio: Studio, figure: Figure, whole: bool):
+    """The figure, or the whole art, at its size in the picture: pixels, opacity and place."""
     art = studio.large(figure.card)
-    scale = figure.size / max(art.size)
-    size = (round(art.width * scale), round(art.height * scale))
-    left, top = round(figure.x - figure.fx * figure.size), round(figure.y - figure.fy * figure.size)
+    left, top, *size = spot(art, figure)
     across = np.linspace(0, 1, size[0])[None]
-    if figure.own:
-        opacity = smooth((across - figure.inset[0]) / 0.24) * smooth((1 - figure.inset[1] - across) / 0.24)
+    if whole:
+        opacity = smooth((across - figure.inset[0]) / 0.14) * smooth((1 - figure.inset[1] - across) / 0.14)
         opacity = np.repeat(opacity, size[1], 0)
-        if top > 0:
-            opacity = opacity * smooth(np.linspace(0, 1, size[1])[:, None] / 0.12)
     else:
         opacity = np.clip((np.asarray(studio.mask(figure.card).resize(size, Image.LANCZOS), "float32") / 255 - 0.18) / 0.5, 0, 1)
         # A cloak or a blade that the art itself cuts off ends softly, not at a straight line.
@@ -333,17 +345,17 @@ def cut(studio: Studio, figure: Figure):
 
 def draw(studio: Studio, key: str):
     head = HEADS[key]
-    picture, hero = ground(studio, head), head.figures[-1]
-    colour = accent(*cut(studio, hero)[:2])
+    picture, hero, whole = ground(studio, head), head.figures[-1], not head.scene
+    colour = accent(*cut(studio, hero, whole)[:2])
     rows, columns = np.mgrid[0:HEIGHT, 0:WIDTH].astype("float32")
     halo = np.exp(-(((columns - hero.x) / 380) ** 2 + ((rows - hero.y) / 250) ** 2))
     picture = screen(picture, halo[..., None] * colour * GLOW)
     picture = screen(picture, sparks(key, colour, 26, hero.x - 120, False) + sparks(key, colour, 60, hero.x - 120, True))
     for figure in head.figures:
-        art, opacity, place = cut(studio, figure)
+        art, opacity, place = cut(studio, figure, whole)
         if figure.back:
             art = ImageEnhance.Brightness(art.filter(ImageFilter.GaussianBlur(0.8))).enhance(0.8)
-        if not figure.own:
+        if not whole:
             shadow = Image.new("L", picture.size, 0)
             shadow.paste(opacity, place)
             shadow = shadow.filter(ImageFilter.GaussianBlur(22)).point(lambda value: round(value * SHADE))

@@ -1,4 +1,4 @@
-"""Head pictures: every page has its own hero, drawn by ops/page-heads/build.py and cuts.py."""
+"""Head pictures: every page has its own hero, drawn by ops/page-heads/build.py or placed by places.py."""
 
 import importlib.util
 import json
@@ -24,8 +24,8 @@ class PageHeadsTest(unittest.TestCase):
         result = subprocess.run(["python3", "-B", str(BUILDER), "--check"], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_heroes_of_cards_have_a_place_and_a_scene(self):
-        result = subprocess.run(["python3", "-B", str(BUILDER.with_name("cuts.py")), "--check"], capture_output=True, text=True, timeout=60)
+    def test_heroes_of_cards_have_a_place(self):
+        result = subprocess.run(["python3", "-B", str(BUILDER.with_name("places.py")), "--check"], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         places = json.loads((WORDPRESS / "mu-plugins/hs-manacost-category-archive/heroes/places.json").read_text(encoding="utf-8"))
         self.assertGreater(len(places), 500)
@@ -88,6 +88,22 @@ class PageHeadsTest(unittest.TestCase):
         self.assertEqual({name: value for name, value in paddings.items() if value}, dict.fromkeys(sheets, ["12px", "20px", "12px"]))
         # The banner of one patch is centred; the list of patches has the padding of the other heads.
         self.assertEqual(patches, ["24px 0", "12px 0 20px", "12px 20px"])
+
+    def test_phones_show_one_link_and_keep_the_face_in_view(self):
+        """The whole trail ran over the hero's face; the middle of an art in place of the head put faces off the edge."""
+        for name, head in (
+            ("hs-manacost-category-archive/category-archive.css", ".hs-cat .hs-cat-head"),
+            ("hs-manacost-seo-audit/feed-head.css", ".hs-decks-top .hs-decks-head"),
+            ("hs-expansions/expansions.css", ".hs-exp-band"),
+            ("hs-bg-games/games.css", ".hs-bgg-head"),
+        ):
+            css = (WORDPRESS / "mu-plugins" / name).read_text(encoding="utf-8")
+            rule = re.search(re.escape(head) + r"__crumbs > :not\(a:last-of-type\) \{\s*display: none;", css)
+            self.assertIsNotNone(rule, name)
+            self.assertIn("(max-width: 767px)", css[:rule.start()].rpartition("@media")[2].partition("{")[0], name)
+        css = (WORDPRESS / "mu-plugins/hs-manacost-category-archive/category-archive.css").read_text(encoding="utf-8")
+        scenes = re.findall(r"\.hs-cat-head__scene \{([^}]*)\}", css)
+        self.assertEqual([("--middle: var(--x, 0.5);" in body) for body in scenes], [False, True, True], "wide, tablet, phone")
 
     def test_remembered_pictures_are_filtered_on_every_page(self):
         loader = (WORDPRESS / "mu-plugins/hs-manacost-category-archive.php").read_text(encoding="utf-8")

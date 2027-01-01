@@ -84,10 +84,9 @@ abstract class HS_Archetypes_Render_Parts {
 		if ( '' !== (string) $art['src'] ) {
 			$html .= '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
 				. ( '' !== (string) $art['srcset'] ? ' srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '"' : '' )
-				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
-				. ( $art['hero'] ?? '' );
+				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">';
 		}
-		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
+		$html .= ( $art['scene'] ?? '' ) . '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . $lead . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
 			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
 			. ( '' !== $desc ? '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>' : '' );
@@ -144,7 +143,7 @@ abstract class HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Masthead art of an archetype: its signature card in a scene of the class; the class art until the card is stored.
+	 * Masthead art of an archetype: its signature card; the class art until the card is stored.
 	 *
 	 * @param string $format    Public format value.
 	 * @param string $slug      Archetype slug.
@@ -152,9 +151,10 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @return array<string, mixed>
 	 */
 	protected static function archetype_art( string $format, string $slug, string $class_key ): array {
-		$art  = HS_Archetypes_Assets::art( $format, $slug );
-		$head = null === $art ? null : HS_Section_Masthead::hero_art( $art['id'], $class_key, $art['webp'][512], $art['avif'][512] ?? '' );
-		return $head ?? self::class_art( $class_key, $format );
+		$art = HS_Archetypes_Assets::art( $format, $slug );
+		return null === $art
+			? self::class_art( $class_key, $format )
+			: HS_Section_Masthead::hero_art( $art['id'], $art['webp'][512], $art['avif'][512] ?? '', $art['webp'][128] );
 	}
 
 	/**

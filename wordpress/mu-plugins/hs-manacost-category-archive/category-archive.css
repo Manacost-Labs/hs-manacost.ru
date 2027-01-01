@@ -95,39 +95,70 @@
 	object-position: 100% 0;
 }
 
-/* The page of one card: its square art in a scene of the class, drawn like the pictures above. --x and --y are the head
-   of the cut-out figure in parts of the square. Without a cut-out the art keeps its own ground with soft edges. */
-.hs-cat .hs-cat-head__hero {
-	--size: 480px;
+/* The page of one card: its whole art, and to the sides the same art mirrored and blurred, so the band has no seams and
+   nothing of the hero is cut off. From heroes/places.json, in parts of the square: --x and --y are the head, --l, --t,
+   --r and --b the edges of the picture inside its flat margins. The defaults suit any art. */
+.hs-cat .hs-cat-head__scene {
+	--size: 520px;
+	--band: 224px;
 	--right: calc(min(960px, 83%) * 0.27);
-	position: absolute;
-	top: calc(14px - var(--y, 0.17) * var(--size));
-	right: calc(var(--right) - (1 - var(--x, 0.5)) * var(--size));
-	z-index: -2;
-	width: var(--size);
-	height: var(--size);
-	filter: drop-shadow(0 0 18px rgba(3, 14, 26, 0.75));
-}
-
-.hs-cat .hs-cat-head__hero::before {
-	content: "";
+	--middle: calc((var(--l, 0.14) + var(--r, 0.86)) / 2);
+	--top: max(var(--band) - var(--b, 0.86) * var(--size), min(14px - var(--y, 0.15) * var(--size), 0px - var(--t, 0.14) * var(--size)));
+	/* The left end of the left mirror, from the right edge of the band: the picture is gone before it. */
+	--end: calc(var(--right) + (var(--middle) + var(--r, 0.86) - 2 * var(--l, 0.14)) * var(--size));
+	--fade: linear-gradient(270deg, #000 min(38%, var(--end) * 0.5), transparent min(72%, var(--end)));
 	position: absolute;
 	inset: 0;
-	left: calc((var(--x, 0.5) - 0.5) * 100%);
-	width: 100%;
-	background: radial-gradient(closest-side, var(--light, transparent), transparent);
-	opacity: 0.34;
+	z-index: -2;
+	overflow: hidden;
+	-webkit-mask-image: var(--fade);
+	mask-image: var(--fade);
 }
 
-.hs-cat .hs-cat-head__hero img {
-	position: relative;
-	display: block;
+.hs-cat .hs-cat-head__blur {
+	position: absolute;
+	top: var(--top);
+	right: calc(var(--right) - (var(--r, 0.86) - var(--middle)) * var(--size));
+	width: calc((var(--r, 0.86) - var(--l, 0.14)) * var(--size));
+	height: var(--size);
+	filter: blur(22px) brightness(0.88);
+}
+
+.hs-cat .hs-cat-head__blur,
+.hs-cat .hs-cat-head__blur::before,
+.hs-cat .hs-cat-head__blur::after {
+	background: var(--art) calc(0px - var(--l, 0.14) * var(--size)) 0 / var(--size) var(--size) no-repeat;
+}
+
+.hs-cat .hs-cat-head__blur::before,
+.hs-cat .hs-cat-head__blur::after {
+	content: "";
+	position: absolute;
+	top: 0;
 	width: 100%;
-	max-width: none;
 	height: 100%;
+	transform: scaleX(-1);
+}
+
+.hs-cat .hs-cat-head__blur::before {
+	right: 100%;
+}
+
+.hs-cat .hs-cat-head__blur::after {
+	left: 100%;
+}
+
+.hs-cat .hs-cat-head__scene img {
+	--edges: linear-gradient(90deg, transparent calc(var(--l, 0.14) * 100%), #000 calc(var(--l, 0.14) * 100% + 14%) calc(var(--r, 0.86) * 100% - 14%), transparent calc(var(--r, 0.86) * 100%));
+	position: absolute;
+	top: var(--top);
+	right: calc(var(--right) - (1 - var(--middle)) * var(--size));
+	width: var(--size);
+	max-width: none;
+	height: var(--size);
 	margin: 0;
-	-webkit-mask: linear-gradient(90deg, transparent 15%, #000 38% 62%, transparent 85%) 0 0 / 100% 100% no-repeat;
-	mask: linear-gradient(90deg, transparent 15%, #000 38% 62%, transparent 85%) 0 0 / 100% 100% no-repeat;
+	-webkit-mask-image: var(--edges);
+	mask-image: var(--edges);
 }
 
 /* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
@@ -140,8 +171,9 @@
 		right: -96px;
 	}
 
-	.hs-cat .hs-cat-head__hero {
+	.hs-cat .hs-cat-head__scene {
 		--right: calc(83% * 0.27 - 96px);
+		--middle: var(--x, 0.5);
 	}
 }
 
@@ -989,9 +1021,12 @@
 		mask-composite: intersect;
 	}
 
-	.hs-cat .hs-cat-head__hero {
+	.hs-cat .hs-cat-head__scene {
 		--size: 330px;
+		--band: 176px;
 		--right: 100px;
+		--middle: var(--x, 0.5);
+		--fade: linear-gradient(270deg, #000 calc(var(--end) * 0.6), transparent var(--end));
 	}
 
 	.hs-cat .hs-cat-head__in {
@@ -1013,29 +1048,19 @@
 		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 	}
 
-	/* One line, long crumbs shortened, the page's own name first; the padding keeps the focus ring inside the clipped row. */
+	/* One step back, to the page above: a whole trail runs over the hero's face, and the page's own name is the title below. */
 	.hs-cat .hs-cat-head__crumbs {
-		flex-wrap: nowrap;
 		margin: -4px -4px 0;
 		padding: 4px;
-		overflow: hidden;
 		white-space: nowrap;
 	}
 
-	.hs-cat .hs-cat-head__crumbs > * {
-		flex: 0 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	.hs-cat .hs-cat-head__crumbs > :not(a:last-of-type) {
+		display: none;
 	}
 
-	.hs-cat .hs-cat-head__crumbs > :is(:first-child, .hs-cat-head__sep) {
-		flex-shrink: 0;
-	}
-
-	.hs-cat .hs-cat-head__crumbs > :last-child {
-		flex-shrink: 999;
-		min-width: 3.5em;
+	.hs-cat .hs-cat-head__crumbs > a::before {
+		content: "\2039\a0";
 	}
 
 	.hs-cat .hs-cat-head__crumbs a {

@@ -712,21 +712,15 @@ check($options[HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tile'] ==
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $tile_before;
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $page = page('/archetypes/c-thun-druid/');
-check(str_contains($page, 'hs-cat-head--own"><img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/scenes/druid-' . (crc32($signature) % 3) . '.webp?ver='), 'The hero stands in a scene of the class');
-check(1 === substr_count($page, '<picture class="hs-cat-head__hero"'), 'The signature card is the hero of the masthead');
-// The cut-out and its place come from heroes/; a card that is not there keeps its own ground.
-$heroes = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/';
-$places = json_decode((string) file_get_contents($heroes . 'places.json'), true);
-foreach ([true, false] as $masked) {
-    $card = current(array_filter(array_keys($places), static fn($id) => $masked === is_file($heroes . $id . '.webp') && $places[$id][0] !== $places[$id][1]));
-    $hero = HS_Section_Masthead::hero_art($card, 'mage', 'https://fixture.invalid/a-512.webp')['hero'];
-    check(str_starts_with($hero, sprintf('<picture class="hs-cat-head__hero" style="--x:%s;--y:%s;--light:#%s"><img src="https://fixture.invalid/a-512.webp"', ...$places[$card])), 'The place of the head comes from the list');
-    check($masked === str_contains($hero, 'mask'), 'Only a card with a cut-out gets a mask: a missing one would hide the picture');
-    check(!$masked || str_contains($hero, ';mask-image:url(/wp-content/mu-plugins/heroes/' . $card . '.webp?ver='), 'The mask is asked from the host of the page');
-}
-$newer = HS_Section_Masthead::hero_art('NEW_001', 'mage', 'https://fixture.invalid/a-512.webp', 'https://fixture.invalid/a-512.avif')['hero'];
-check('<picture class="hs-cat-head__hero"><source type="image/avif" srcset="https://fixture.invalid/a-512.avif"><img src="https://fixture.invalid/a-512.webp" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>' === $newer, 'A newer card needs no mask');
-check(null === HS_Section_Masthead::hero_art('NEW_001', 'neutral', 'https://fixture.invalid/a-512.webp') && null === HS_Section_Masthead::hero_art('NEW_001', '../mage', 'https://fixture.invalid/a-512.webp'), 'No scene, no head');
+check(1 === substr_count($page, 'hs-cat-head--own"><div class="hs-cat-head__scene" style="--art:url(') && !str_contains($page, 'hs-cat-head__art'), 'The signature card is the whole masthead');
+check(str_contains($page, $signature . '-128.webp?ver=1765700000)'), 'The blurred sides take the small copy');
+// The place of the head and the edges of the picture come from heroes/places.json.
+$places = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/places.json'), true);
+$known = HS_Section_Masthead::hero_art('HERO_06ba', 'https://fixture.invalid/a-512.webp')['scene'];
+check(str_starts_with($known, vsprintf('<div class="hs-cat-head__scene" style="--art:url(https://fixture.invalid/a-512.webp);--x:%s;--y:%s;--l:%s;--t:%s;--r:%s;--b:%s"><span class="hs-cat-head__blur"></span><picture><img src="https://fixture.invalid/a-512.webp"', $places['HERO_06ba'])), 'The place comes from the list');
+$newer = HS_Section_Masthead::hero_art('NEW_001', 'https://fixture.invalid/a-512.webp', 'https://fixture.invalid/a-512.avif', 'https://fixture.invalid/a-128.webp');
+check('<div class="hs-cat-head__scene" style="--art:url(https://fixture.invalid/a-128.webp)"><span class="hs-cat-head__blur"></span><picture><source type="image/avif" srcset="https://fixture.invalid/a-512.avif"><img src="https://fixture.invalid/a-512.webp" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture></div>' === $newer['scene'], 'A newer card shows the middle of its art');
+check('own' === $newer['kind'] && '' === $newer['src'], 'There is no other picture in the head');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
 check(1 === substr_count($page, '<h1') && str_contains($page, 'К&#039;Тун Друид'), 'Archetype page heading');
 foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchups', 'hs-arch-history'] as $id) {
