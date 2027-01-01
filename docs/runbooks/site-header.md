@@ -1,7 +1,7 @@
 # Site header (new top menu)
 
 `wordpress/mu-plugins/hs-manacost-site-header.php` draws the new header from one navigation tree
-(`hs-manacost-site-header/tree.php`): on desktop the home button, five sections with dropdowns, VIP, theme, search and cabinet plus a second row of plain words; on phones and tablets «Меню», logo, VIP, search, three quick links and a panel with
+(`hs-manacost-site-header/tree.php`): on desktop the home button, five sections with dropdowns, VIP, theme, search and cabinet plus a second row of plain words; on phones and tablets «Меню», logo, VIP, search, four quick links and a panel with
 one level per section. The brief is Trello card T0Xc6682; the tracker button is left out until its release.
 
 ## How it is wired

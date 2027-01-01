@@ -73,15 +73,18 @@
 
 .hss .hss-chip {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
-	min-block-size: 32px;
-	padding: 6px 12px;
+	min-block-size: 44px;
+	padding: 6px 8px;
+	overflow-wrap: anywhere;
 	border: 0;
 	border-radius: 999px;
 	background: var(--hss-tint);
 	color: var(--hss-ink);
-	font: 600 13px/1.4 inherit;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
 	font-family: inherit;
 	text-decoration: none;
 	cursor: pointer;
@@ -123,25 +126,27 @@
 
 .hss .hss-tab {
 	flex: 1 1 0;
-	min-block-size: 34px;
+	min-block-size: 44px;
 	margin: 0;
-	padding: 6px 10px;
+	padding: 6px 4px;
 	border: 0;
 	border-radius: 8px;
 	background: transparent;
 	color: var(--hss-muted);
-	font: 600 13px/1.2 inherit;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.2;
 	font-family: inherit;
 	cursor: pointer;
 }
 
-.hss .hss-tab[aria-selected="true"] {
+.hss .hss-tab[aria-pressed="true"] {
 	background: #fff;
 	color: var(--hss-ink);
 	box-shadow: 0 1px 3px rgba(0, 25, 45, 0.14);
 }
 
-.hss--dark .hss-tab[aria-selected="true"] {
+.hss--dark .hss-tab[aria-pressed="true"] {
 	background: rgba(255, 255, 255, 0.14);
 	box-shadow: none;
 }
@@ -268,7 +273,9 @@
 	border-radius: 10px;
 	background: var(--hss-tint);
 	color: var(--hss-accent);
-	font: 600 13px/1.2 inherit;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.2;
 	font-family: inherit;
 	text-decoration: none;
 	cursor: pointer;

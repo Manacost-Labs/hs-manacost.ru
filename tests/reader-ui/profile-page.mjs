@@ -135,7 +135,39 @@ try {
   await page.reload(); await expect(ownHeading).toHaveText('Алиса');
   await expect(publicView).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'comments', 'settings']);
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'history', 'comments', 'settings']);
+  const recent = { postId: 51, title: 'История мага', path: '/mage/' };
+  const bookmark = { ...recent, id: uuid, createdAt: Date.now() };
+  let saved = false;
+  await page.route('**/reader-api/v1/reading-history', route => {
+    assert.equal(route.request().headers()['x-reader-profile'], uuid);
+    return route.fulfill({ headers: { 'X-Reader-Profile': uuid }, json: { items: [{ ...recent, saved }], nextOffset: null } });
+  });
+  await page.route('**/reader-api/v1/favorites/51', route => {
+    assert.equal(route.request().method(), 'PUT');
+    assert.equal(route.request().headers()['x-reader-csrf'], csrf);
+    saved = true;
+    return route.fulfill({ status: 201, json: { saved, favorite: bookmark } });
+  });
+  await page.route('**/reader-api/v1/favorites', route => {
+    const query = decodeURIComponent(route.request().headers()['x-reader-favorites-search'] || '');
+    return route.fulfill({ headers: { 'X-Reader-Profile': uuid }, json: { items: query === 'Паладин' ? [{ ...bookmark, title: 'Паладин' }] : saved && !query ? [bookmark] : [], nextCursor: null } });
+  });
+  await page.getByRole('tab', { name: 'Закладки' }).press('ArrowRight');
+  const historyPanel = page.getByRole('tabpanel', { name: /История/ });
+  await expect(historyPanel.getByRole('link', { name: recent.title })).toHaveAttribute('href', '/mage/');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await historyPanel.getByRole('button', { name: /Сохранить/ }).press('Enter');
+  await expect(historyPanel.getByText('В закладках')).toBeVisible();
+  await page.getByRole('tab', { name: 'Закладки' }).click();
+  await expect(page.getByRole('link', { name: recent.title })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Поиск по закладкам' }).fill('Паладин');
+  await expect(page.getByRole('link', { name: 'Паладин' })).toBeVisible();
+  await page.unroute('**/reader-api/v1/favorites');
 
   await expect(page.locator('[data-reader-site-author]')).toBeVisible(); await expect(page.locator('[data-reader-administrator]')).toBeHidden();
   // Covers and frames show at once, save alone and never lose a click made during another save.
