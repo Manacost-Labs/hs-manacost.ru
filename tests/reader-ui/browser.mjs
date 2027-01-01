@@ -164,7 +164,8 @@ try {
   const releaseFavoriteReads = [];
   let publicationStatus = 200;
   await page.route('**/reader-api/v1/reading-history', route => route.fulfill({
-    headers: { 'X-Reader-Profile': route.request().headers()['x-reader-profile'] }, json: { enabled: false, weights: {} },
+    headers: { 'X-Reader-Profile': route.request().headers()['x-reader-profile'] }, json: route.request().headers()['x-reader-interests']
+      ? { enabled: true, weights: {} } : { items: [], nextOffset: null },
   }));
   const fulfillMe = async route => {
     meCalls += 1;
@@ -727,7 +728,7 @@ try {
   await pause.uncheck();
   let cleared = false;
   await page.route('**/reader-api/v1/reading-history', route => {
-    if (route.request().headers()['x-reader-interests']) return route.fallback();
+    if (route.request().method() !== 'DELETE') return route.fallback();
     cleared = route.request().method() === 'DELETE' && route.request().headers()['x-reader-csrf'] === profile.csrfToken;
     return route.fulfill({ status: 204 });
   });

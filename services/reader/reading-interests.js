@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { fail } from './community-errors.js';
+import { fail, transaction } from './community-errors.js';
 
 const classes = new Set([
   'warrior-hearthstone', 'druid-hearthstone', 'zhrec', 'mage-hearthstone', 'hunter-hearthstone',
@@ -10,15 +10,24 @@ const topics = new Set(['polya-srazhenij', 'volnyj-rezhim', 'arena-hearthstone',
 const day = 86400000;
 export const retentionMs = 45 * day;
 
-// Both foreign keys matter: forgetting history and withdrawing consent independently erase signals.
+// Keep existing opt-in data readable without recording automatic defaults as consent.
+// Both signal stores expire with the same history rows. No history is copied at upgrade.
 export function createInterestTables(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS reader_interest_consent (
       profile_id TEXT PRIMARY KEY REFERENCES reader_profiles(id) ON DELETE CASCADE,
       granted_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS reader_interest_signals (
-      profile_id TEXT NOT NULL REFERENCES reader_interest_consent(profile_id) ON DELETE CASCADE,
+    CREATE TABLE IF NOT EXISTS reader_report_preferences (
+      profile_id TEXT PRIMARY KEY REFERENCES reader_profiles(id) ON DELETE CASCADE,
+      started_at INTEGER
+    );
+  `);
+  for (const [table, parent] of [
+    ['reader_interest_signals', 'reader_interest_consent'],
+    ['reader_report_signals', 'reader_report_preferences'],
+  ]) db.exec(`CREATE TABLE IF NOT EXISTS ${table} (
+      profile_id TEXT NOT NULL REFERENCES ${parent}(profile_id) ON DELETE CASCADE,
       post_id INTEGER NOT NULL, read_key TEXT NOT NULL UNIQUE,
       hero TEXT, topic TEXT, seconds INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(profile_id, post_id),
@@ -27,17 +36,36 @@ export function createInterestTables(db) {
   `);
 }
 
-export function setInterests(db, profileId, enabled, now) {
-  if (enabled) db.prepare('INSERT OR IGNORE INTO reader_interest_consent VALUES (?,?)').run(profileId, now);
-  else db.prepare('DELETE FROM reader_interest_consent WHERE profile_id=?').run(profileId);
+// A missing preference is the default. A stored NULL is a durable account-wide refusal.
+function reportState(db, profileId) {
+  const preference = db.prepare('SELECT started_at FROM reader_report_preferences WHERE profile_id=?').get(profileId);
+  if (preference) return { table: 'reader_report_signals', since: preference.started_at };
+  const legacy = db.prepare('SELECT granted_at FROM reader_interest_consent WHERE profile_id=?').get(profileId);
+  return legacy ? { table: 'reader_interest_signals', since: legacy.granted_at } : { since: undefined };
 }
 
-// Called in the same transaction as the verified history record. No key for earlier or unconsented reads.
-export function startInterest(db, profileId, postId) {
+export function setInterests(db, profileId, enabled, now) {
+  transaction(db, () => {
+    if (enabled) {
+      if (reportState(db, profileId).since != null) return;
+      db.prepare('INSERT OR REPLACE INTO reader_report_preferences VALUES (?,?)').run(profileId, now);
+    } else {
+      db.prepare('DELETE FROM reader_interest_consent WHERE profile_id=?').run(profileId);
+      // REPLACE cascades to all signals and invalidates outstanding keys.
+      db.prepare('INSERT OR REPLACE INTO reader_report_preferences VALUES (?,NULL)').run(profileId);
+    }
+  });
+}
+
+// In the transaction that verified and recorded this read.
+export function startInterest(db, profileId, postId, now) {
+  const state = reportState(db, profileId);
+  if (state.since === null) return undefined;
+  if (!state.table) db.prepare('INSERT INTO reader_report_preferences VALUES (?,?)').run(profileId, now);
   const key = randomBytes(16).toString('hex');
-  const result = db.prepare(`INSERT INTO reader_interest_signals(profile_id,post_id,read_key)
-    SELECT profile_id,?,? FROM reader_interest_consent WHERE profile_id=?`).run(postId, key, profileId);
-  return result.changes ? key : undefined;
+  db.prepare(`INSERT INTO ${state.table ?? 'reader_report_signals'}(profile_id,post_id,read_key) VALUES (?,?,?)`)
+    .run(profileId, postId, key);
+  return key;
 }
 
 export function trackInterest(db, profileId, signal, now) {
@@ -46,22 +74,23 @@ export function trackInterest(db, profileId, signal, now) {
     || (hero !== null && !classes.has(hero)) || (topic !== null && !topics.has(topic))
     || !(hero || topic) || Object.keys(signal).length !== 4) fail(400, 'invalid_input');
   // A delayed tab cannot restore cleared history, transfer a read or change its subjects.
-  const result = db.prepare(`UPDATE reader_interest_signals SET hero=?, topic=?, seconds=max(seconds,?)
+  const { table, since } = reportState(db, profileId);
+  if (since == null) fail(404, 'not_found');
+  const result = db.prepare(`UPDATE ${table} SET hero=?, topic=?, seconds=max(seconds,?)
     WHERE profile_id=? AND read_key=? AND (seconds=0 OR (hero IS ? AND topic IS ?))
-    AND EXISTS (SELECT 1 FROM reader_reading_history h WHERE h.profile_id=reader_interest_signals.profile_id
-      AND h.post_id=reader_interest_signals.post_id AND h.read_at>?)`)
+    AND EXISTS (SELECT 1 FROM reader_reading_history h WHERE h.profile_id=${table}.profile_id
+      AND h.post_id=${table}.post_id AND h.read_at>?)`)
     .run(hero, topic, seconds, profileId, key, hero, topic, now - retentionMs);
   if (!result.changes) fail(404, 'not_found');
 }
 
-function summarize(db, profileId, now) {
+function summarize(db, profileId, now, { table, since }) {
   const rows = db.prepare(`SELECT s.hero, s.topic, s.seconds, h.read_at, f.post_id IS NOT NULL AS saved
-    FROM reader_interest_signals s JOIN reader_reading_history h USING(profile_id,post_id)
-    JOIN reader_interest_consent c ON c.profile_id=s.profile_id
+    FROM ${table} s JOIN reader_reading_history h USING(profile_id,post_id)
     LEFT JOIN reader_article_favorites f ON f.profile_id=s.profile_id AND f.post_id=s.post_id
-      AND f.created_at>=c.granted_at
+      AND f.created_at>=?
     WHERE s.profile_id=? AND s.seconds>0 AND h.read_at>? ORDER BY h.read_at DESC LIMIT 100`)
-    .all(profileId, now - retentionMs);
+    .all(since, profileId, now - retentionMs);
   function rank(field) {
     const groups = new Map();
     for (const row of rows) {
@@ -83,9 +112,10 @@ function summarize(db, profileId, now) {
 }
 
 export function interestSettings(db, profileId, now) {
-  const enabled = !!db.prepare('SELECT 1 FROM reader_interest_consent WHERE profile_id=?').get(profileId);
-  if (!enabled) return { enabled, weights: {} };
-  const report = summarize(db, profileId, now);
+  const state = reportState(db, profileId);
+  const enabled = state.since !== null;
+  if (state.since == null) return { enabled, weights: {} };
+  const report = summarize(db, profileId, now, state);
   const items = [...report.classes, ...report.topics];
   const scale = 10 / Math.max(10, ...items.map(item => item.score));
   return { enabled, weights: Object.fromEntries(items.map(item => [item.tag, Math.round(item.score * scale)]).filter(([, n]) => n)) };
@@ -94,7 +124,9 @@ export function interestSettings(db, profileId, now) {
 // Operator-only entry point. Never expose a profile selector on the web.
 export function teamReport(db, number, now = Date.now()) {
   if (!Number.isSafeInteger(number) || number < 1) return null;
-  const profile = db.prepare(`SELECT id, favorite_class FROM reader_profiles
-    JOIN reader_interest_consent ON profile_id=id WHERE public_number=?`).get(number);
-  return profile ? { favoriteClass: profile.favorite_class, ...summarize(db, profile.id, now) } : null;
+  const profile = db.prepare('SELECT id, favorite_class FROM reader_profiles WHERE public_number=?').get(number);
+  if (!profile) return null;
+  const state = reportState(db, profile.id);
+  if (state.since == null) return null;
+  return { favoriteClass: profile.favorite_class, ...summarize(db, profile.id, now, state) };
 }
