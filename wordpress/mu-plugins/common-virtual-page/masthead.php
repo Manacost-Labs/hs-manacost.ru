@@ -187,9 +187,9 @@ final class HS_Section_Masthead {
 		$folder = dirname( __DIR__ ) . '/' . self::HEROES;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of this module, not a remote address.
 		$places ??= is_readable( $folder . 'places.json' ) ? (array) json_decode( (string) file_get_contents( $folder . 'places.json' ), true ) : array();
-		$place = $places[ $card ] ?? null;
-		$style = '';
-		$cut   = '';
+		$place    = $places[ $card ] ?? null;
+		$style    = '';
+		$cut      = '';
 		if ( is_array( $place ) ) {
 			list( $x, $y, $light ) = $place;
 			$style                 = ' style="' . esc_attr( '--x:' . (float) $x . ';--y:' . (float) $y . ';--light:#' . $light ) . '"';
