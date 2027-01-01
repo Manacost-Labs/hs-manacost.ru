@@ -712,14 +712,16 @@ check($options[HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tile'] ==
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $tile_before;
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $page = page('/archetypes/c-thun-druid/');
-check(1 === substr_count($page, 'hs-cat-head--own"><div class="hs-cat-head__scene" style="--art:url(') && !str_contains($page, 'hs-cat-head__art'), 'The signature card is the whole masthead');
-check(str_contains($page, $signature . '-128.webp?ver=1765700000)'), 'The blurred sides take the small copy');
-// The place of the head and the edges of the picture come from heroes/places.json.
+check(1 === preg_match_all('~hs-cat-head--own"><div class="hs-cat-head__scene" style="--place:url\([^)]+/locations/druid-[0-2]\.webp\?ver=\w+\)~', $page) && !str_contains($page, 'hs-cat-head__art'), 'The signature card stands before a location of its class');
+// The place of the head, the edges of the picture and its colour come from heroes/places.json.
 $places = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/places.json'), true);
-$known = HS_Section_Masthead::hero_art('HERO_06ba', 'https://fixture.invalid/a-512.webp')['scene'];
-check(str_starts_with($known, vsprintf('<div class="hs-cat-head__scene" style="--art:url(https://fixture.invalid/a-512.webp);--x:%s;--y:%s;--l:%s;--t:%s;--r:%s;--b:%s"><span class="hs-cat-head__blur"></span><picture><img src="https://fixture.invalid/a-512.webp"', $places['HERO_06ba'])), 'The place comes from the list');
-$newer = HS_Section_Masthead::hero_art('NEW_001', 'https://fixture.invalid/a-512.webp', 'https://fixture.invalid/a-512.avif', 'https://fixture.invalid/a-128.webp');
-check('<div class="hs-cat-head__scene" style="--art:url(https://fixture.invalid/a-128.webp)"><span class="hs-cat-head__blur"></span><picture><source type="image/avif" srcset="https://fixture.invalid/a-512.avif"><img src="https://fixture.invalid/a-512.webp" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture></div>' === $newer['scene'], 'A newer card shows the middle of its art');
+$known = HS_Section_Masthead::hero_art('HERO_06ba', 'druid', 'https://fixture.invalid/a-512.webp')['scene'];
+check((bool) preg_match('~/locations/druid-' . (crc32('HERO_06ba') % 3) . '\.webp\?ver=\w+\);' . vsprintf('--tint:%7$s;--x:%1$s;--y:%2$s;--l:%3$s;--t:%4$s;--r:%5$s;--b:%6$s', $places['HERO_06ba']) . '"><picture><img src="https://fixture\.invalid/a-512\.webp"~', $known), 'The place and the colour come from the list');
+foreach (array('', 'nobody', '../druid') as $class) {
+    check(str_contains(HS_Section_Masthead::hero_art('HERO_06ba', $class, 'https://fixture.invalid/a-512.webp')['scene'], ' style="--tint:#'), "Without a location the colour stays: '$class'");
+}
+$newer = HS_Section_Masthead::hero_art('NEW_001', '', 'https://fixture.invalid/a-512.webp', 'https://fixture.invalid/a-512.avif');
+check('<div class="hs-cat-head__scene" style=""><picture><source type="image/avif" srcset="https://fixture.invalid/a-512.avif"><img src="https://fixture.invalid/a-512.webp" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture></div>' === $newer['scene'], 'A newer card shows the middle of its art');
 check('own' === $newer['kind'] && '' === $newer['src'], 'There is no other picture in the head');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
 check(1 === substr_count($page, '<h1') && str_contains($page, 'К&#039;Тун Друид'), 'Archetype page heading');

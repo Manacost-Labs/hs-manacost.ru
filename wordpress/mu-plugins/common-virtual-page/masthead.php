@@ -24,7 +24,10 @@ final class HS_Section_Masthead {
 	/** Head pictures, one hero per page: <key>-960.webp and <key>-1680.webp, drawn by ops/page-heads/build.py. */
 	private const HEADS = 'hs-manacost-category-archive/heads/';
 
-	/** Where the hero stands in the art of a card, found by ops/page-heads/places.py. */
+	/** Locations behind the art of a card, three for a class: <class>-<0..2>.webp, drawn by ops/page-heads/build.py. */
+	private const LOCATIONS = 'hs-manacost-category-archive/locations/';
+
+	/** Where the hero stands in the art of a card and its colour, found by ops/page-heads/places.py. */
 	private const PLACES = 'hs-manacost-category-archive/heroes/places.json';
 
 	/** Load only the shared styles. The archive owns its pagination script. */
@@ -142,26 +145,31 @@ final class HS_Section_Masthead {
 	}
 
 	/**
-	 * Art of a page that belongs to one card or hero: its whole 512px picture, and the same picture mirrored and blurred
-	 * to the sides of it. A card without a place in places.json shows the middle of its art.
+	 * Art of a page that belongs to one card or hero: its whole 512px picture at the right, and a location of its class
+	 * behind it in the colour of the picture. A card without a place in places.json shows the middle of its art.
 	 *
-	 * @param string $card  Card id, the name of the art.
-	 * @param string $src   The 512px picture.
-	 * @param string $avif  The same picture as AVIF, or ''.
-	 * @param string $small A smaller copy for the blurred sides; without it they use the picture itself.
+	 * @param string $card      Card id, the name of the art.
+	 * @param string $class_key Class key; a page without one has the colour alone.
+	 * @param string $src       The 512px picture.
+	 * @param string $avif      The same picture as AVIF, or ''.
 	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int, scene: string}
 	 */
-	public static function hero_art( string $card, string $src, string $avif = '', string $small = '' ): array {
+	public static function hero_art( string $card, string $class_key, string $src, string $avif = '' ): array {
 		static $places = null;
 
 		$file = dirname( __DIR__ ) . '/' . self::PLACES;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of this module, not a remote address.
 		$places ??= is_readable( $file ) ? (array) json_decode( (string) file_get_contents( $file ), true ) : array();
-		$style    = '--art:url(' . esc_url( '' === $small ? $src : $small ) . ')';
-		$place    = $places[ $card ] ?? null;
-		if ( is_array( $place ) && 6 === count( $place ) ) {
+		$style    = array();
+		$location = dirname( __DIR__ ) . '/' . self::LOCATIONS . $class_key . '-' . ( crc32( $card ) % 3 ) . '.webp';
+		if ( 1 === preg_match( '/^[a-z]+$/D', $class_key ) && is_file( $location ) ) {
+			$style[] = '--place:url(' . esc_url( plugin_dir_url( $location ) . basename( $location ) . '?ver=' . hs_static_asset_version( $location, self::STYLE_VERSION ) ) . ')';
+		}
+		$place = $places[ $card ] ?? null;
+		if ( is_array( $place ) && 7 === count( $place ) ) {
+			$style[] = '--tint:' . array_pop( $place );
 			foreach ( array_combine( array( 'x', 'y', 'l', 't', 'r', 'b' ), $place ) as $name => $value ) {
-				$style .= ';--' . $name . ':' . (float) $value;
+				$style[] = '--' . $name . ':' . (float) $value;
 			}
 		}
 		return array(
@@ -172,7 +180,7 @@ final class HS_Section_Masthead {
 			'width'  => 0,
 			'height' => 0,
 			'focus'  => 50,
-			'scene'  => '<div class="hs-cat-head__scene" style="' . esc_attr( $style ) . '"><span class="hs-cat-head__blur"></span><picture>'
+			'scene'  => '<div class="hs-cat-head__scene" style="' . esc_attr( implode( ';', $style ) ) . '"><picture>'
 				. ( '' !== $avif ? '<source type="image/avif" srcset="' . esc_url( $avif ) . '">' : '' )
 				. '<img src="' . esc_url( $src ) . '" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture></div>',
 		);

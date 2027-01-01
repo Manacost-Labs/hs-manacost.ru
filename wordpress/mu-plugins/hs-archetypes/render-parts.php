@@ -154,7 +154,7 @@ abstract class HS_Archetypes_Render_Parts {
 		$art = HS_Archetypes_Assets::art( $format, $slug );
 		return null === $art
 			? self::class_art( $class_key, $format )
-			: HS_Section_Masthead::hero_art( $art['id'], $art['webp'][512], $art['avif'][512] ?? '', $art['webp'][128] );
+			: HS_Section_Masthead::hero_art( $art['id'], $class_key, $art['webp'][512], $art['avif'][512] ?? '' );
 	}
 
 	/**
