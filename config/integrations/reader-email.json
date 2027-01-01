@@ -1,0 +1,22 @@
+{
+  "name": "reader-email",
+  "owner": "hs-manacost-reader",
+  "purpose": "Guest registration and sign-in on the Reader account page",
+  "direction": "outbound",
+  "endpoints": {
+    "register": "https://hearthpulse.net/api/auth/register",
+    "login": "https://hearthpulse.net/api/auth/login",
+    "prepare": "/reader-auth/email",
+    "confirm": "https://hearthpulse.net/api/auth/reader/verify"
+  },
+  "authentication": "The browser submits the password directly to HearthPulse without cookies. Confirmation uses an emailed code, Reader intent, PKCE and explicit consent. When issued at signup, the form must also return its registrationId by POST.",
+  "data_classes": ["address and password", "signup name, country, no newsletter", "one-time code and opaque registration reference"],
+  "timeout_seconds": 15,
+  "retry": {"max_attempts": 1, "backoff": "Manual only. Preparation times out after 10 seconds. Final confirmation is a browser navigation."},
+  "idempotency": "Disable repeated submissions. The issuer consumes the registration proof once and binds it to the submitted profile. Older issuers omit registrationId.",
+  "rate_limit": "HearthPulse enforces limits. On 429 show a wait message and stop.",
+  "observability": "Use aggregate status counts only. Never log request bodies, responses or redirect parameters.",
+  "privacy": "No password, email or numeric code in web storage. Tab storage associates the signup reference with the Reader intent and local return path for five minutes. Matching returns consume the entry. A subsequent submission overwrites it.",
+  "degradation": "Invalid signup reference or unavailable service keeps the user on the form. A failed code can be retried in the original tab.",
+  "disable_switch": "HS_MANACOST_READER_ENABLED controls the Reader UI. Revert the plugin change through the release queue in coordination with the issuer."
+}

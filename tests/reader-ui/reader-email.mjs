@@ -23,7 +23,8 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   const problem = guest.getByRole('alert');
   const account = 'reader@example.test';
   const secret = 'fixture value';
-  const posts = [];
+  const posts = [], confirmations = [];
+  let registrationId;
   let hiddenWhileSending = false;
   const starts = [];
   let outcome = 'invalid', status = 200, lastReturn = '', prepareStatus = 200;
@@ -59,6 +60,10 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     }
     if (req.url() === provider + 'reader/verify') {
       const fields = new URLSearchParams(req.postData());
+      confirmations.push(fields.get('registrationId'));
+      assert.ok(!req.url().includes('registrationId'));
+      assert.ok(fields.getAll('registrationId').length <= 1);
+      fields.delete('registrationId');
       assert.deepEqual([...fields.keys()].sort(), ['code', 'codeChallenge', 'consent', 'email', 'intent', 'nonce', 'state']);
       for (const [key, value] of Object.entries(handshake)) assert.equal(fields.get(key), value);
       assert.equal(fields.get('consent'), 'reader-30d');
@@ -74,7 +79,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     hiddenWhileSending = await guest.locator('[data-reveal]').isDisabled() && await password.isVisible();
     posts.push({ url: req.url(), body: req.postDataJSON() });
     if (status === 0) return route.abort();
-    return route.fulfill({ status, headers, json: status === 200 ? {success: true, email: account}
+    return route.fulfill({ status, headers, json: status === 200 ? {success: true, email: account, registrationId}
       : { error: '<script>never echo an upstream error</script>' } });
   });
   await page.route('**/reader-auth/start?**', route => {
@@ -198,6 +203,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   assert.equal(await guest.locator('input').count(), 0, 'leaving the form discards all fields');
   status = 200;
   await ready();
+  registrationId = 'R'.repeat(42) + 'A';
   await open('Регистрация по почте');
   await guest.getByLabel('Имя').fill('Читатель');
   await guest.getByLabel('Страна').fill('Казахстан');
@@ -226,6 +232,14 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await Promise.all([page.waitForEvent('domcontentloaded'), open('Подтвердить и войти')]);
   await problem.waitFor();
   assert.match(await problem.innerText(), /код/i);
+  assert.deepEqual(confirmations, [registrationId]);
+  assert.ok(!page.url().includes(registrationId));
+  await email.fill(account);
+  await code.fill('012345');
+  await Promise.all([page.waitForEvent('domcontentloaded'), open('Подтвердить и войти')]);
+  await problem.waitFor();
+  assert.deepEqual(confirmations, [registrationId, registrationId], 'retry in the same tab keeps the same registration');
+  registrationId = undefined;
   assert.equal(new URL(page.url()).hash, '');
   assert.equal(starts.length, 0);
   assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), account), false);
@@ -241,12 +255,32 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await open('Подтвердить и войти');
   await page.waitForURL(origin + article);
   await page.getByRole('heading', { name: 'Комментарии', exact: true }).waitFor({ state: 'visible' });
-  assert.deepEqual(attempts, ['/account/', '/account/', article]);
+  assert.deepEqual(attempts, ['/account/', '/account/', '/account/', article]);
+  assert.equal(confirmations.at(-1), null, 'login after leaving signup cannot carry a registration ID');
   assert.deepEqual(starts, []);
   await page.goto(origin + '/account/#reader-email=ok.' + handshake.intent);
   await guest.waitFor();
   assert.equal(new URL(page.url()).hash, '');
   assert.deepEqual(starts, [], 'a matching intent for direct login cannot trigger a second sign-in');
+  // A legacy registration has no ID. A malformed ID must not downgrade to this flow.
+  await ready();
+  await open('Регистрация по почте');
+  await guest.getByLabel('Имя').fill('Читатель');
+  await guest.getByLabel('Страна').fill('Казахстан');
+  await email.fill(account);
+  for (registrationId of ['A'.repeat(42) + 'B', ['A'.repeat(43)], undefined]) {
+    await password.fill(secret);
+    await open('Получить код');
+    if (registrationId !== undefined) {
+      await problem.waitFor();
+      assert.equal(await code.isVisible(), false);
+    }
+  }
+  await code.fill('012345');
+  outcome = 'invalid';
+  await Promise.all([page.waitForEvent('domcontentloaded'), open('Подтвердить и войти')]);
+  await problem.waitFor();
+  assert.equal(confirmations.at(-1), null);
   // Unavailable Reader versions must never reopen the identity provider's login page.
   prepareStatus = 404;
   await ready();
