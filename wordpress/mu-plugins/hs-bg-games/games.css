@@ -2162,16 +2162,17 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 
 /* The feed's own picture, as .hs-cat-head--own of the category pages: the face at the top, so a low band keeps it. */
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--own {
-	--bgg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .14) 10%, rgba(0, 0, 0, .46) 20%, rgba(0, 0, 0, .8) 30%, #000 42%);
+	--bgg-fade: linear-gradient(90deg, transparent, #000 24%);
 	width: min(960px, 83%);
 	object-position: 100% 0;
 }
 
-/* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
+/* Tablets: a long title reaches the hero, so the hero steps right and the dark goes further. */
 @media (min-width: 768px) and (max-width: 1023px) {
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--own {
-		--bgg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .1) 20%, rgba(0, 0, 0, .3) 38%, rgba(0, 0, 0, .7) 54%, #000 66%);
+		--bgg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .45) 25%, rgba(0, 0, 0, .6) 49%, rgba(0, 0, 0, .85) 63%, #000 72%);
 		right: -96px;
+		width: 100%;
 	}
 }
 
