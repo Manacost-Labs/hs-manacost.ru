@@ -14,6 +14,7 @@
 	var opened = signed ? [] : read( 'hs-home-opened' ).map( Number );
 	var readingVersion = 0;
 	var favoriteClass = '';
+	var interestWeights = {};
 	var missed = all( '[data-hsh-missed] [data-id]' );
 	var relatedHidden = false;
 	// Account marks live only for this page. False also overrides an in-flight list response.
@@ -293,7 +294,7 @@
 			}
 		} );
 		try {
-			var signals = w.hsReadingInterests ? w.hsReadingInterests() : {};
+			var signals = signed ? interestWeights : ( w.hsReadingInterests ? w.hsReadingInterests() : {} );
 			Object.keys( signals ).forEach( function ( tag ) {
 				var weight = signals[ tag ];
 				if ( Number.isFinite( weight ) && weight >= 1 && weight <= 10 ) {
@@ -318,7 +319,7 @@
 			return {
 				card: card,
 				score: ( preferred ? 21 : 0 ) + reads + bookmarksScore,
-				reasons: [ preferred && 'любимый класс', bookmarksScore && 'закладки', reads && 'недавнее чтение' ].filter( Boolean ),
+				reasons: [ preferred && 'любимый класс', bookmarksScore && 'закладки', reads && ( signed && tags.some( function ( tag ) { return interestWeights[ tag ] > 0; } ) ? 'интересы профиля' : 'недавнее чтение' ) ].filter( Boolean ),
 			};
 		};
 	}
@@ -380,6 +381,7 @@
 	function refreshReading() {
 		var version = ++readingVersion;
 		favoriteClass = '';
+		interestWeights = {};
 		opened = signed ? [] : read( 'hs-home-opened' ).map( Number );
 		account = {};
 		recommend();
@@ -398,6 +400,7 @@
 		var timer = w.setTimeout( function () { controller.abort(); }, 5000 );
 		w.fetch( '/reader-api/v1/reading-history', {
 			credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+			headers: { 'X-Reader-Interests': 'home' },
 		} ).then( function ( response ) {
 			if ( response.status === 401 && version === readingVersion ) {
 				signedOut();
@@ -407,6 +410,7 @@
 			if ( version !== readingVersion || ! data || ! Array.isArray( data.postIds ) ) {
 				return;
 			}
+			interestWeights = data.weights || {};
 			if ( typeof data.favoriteClass === 'string' ) {
 				// Most class rubrics use the Reader key followed by -hearthstone.
 				var aliases = {

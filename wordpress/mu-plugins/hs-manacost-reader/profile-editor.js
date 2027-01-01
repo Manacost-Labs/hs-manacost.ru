@@ -76,6 +76,11 @@
 		const pause = form.querySelector( '[data-reading-paused]' );
 		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
 		const notice = form.querySelector( '[data-reading-status]' );
+		const interests = form.querySelector( '[data-reading-interests]' );
+		const interestStatus = form.querySelector( '[data-interests-status]' );
+		const checkInterest = form.querySelector( '[data-interests-retry]' );
+		const settings = form.closest( '[data-reader-panel]' );
+		let interestRequest;
 		const picker = window.hsManacostProfilePicker.create( lookPanel, { choose: chooseLook, hero } );
 		const subscriberNicks = new Set( [ ...root.querySelectorAll( '[data-reader-subscriber-nicks] [data-reader-nick]' ) ].map( node => node.dataset.readerNick ) );
 		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
@@ -277,7 +282,9 @@
 		function applySession( rawProfile, nextCsrfToken, sessionOptions = {} ) {
 			const profile = validProfile( rawProfile, options.avatarEndpoint );
 			if ( typeof nextCsrfToken !== 'string' || ! nextCsrfToken ) throw new Error( 'invalid_profile' );
+			if ( profile.id !== serverProfile?.id || csrfToken !== nextCsrfToken ) resetInterests();
 			csrfToken = nextCsrfToken;
+			if ( interests && ! settings.hidden && ! interestRequest ) syncInterests( profile.id );
 			if ( pause ) pause.checked = paused();
 			form.hidden = false;
 			overview.hidden = false;
@@ -327,6 +334,7 @@
 			serverProfile = null;
 			socialFieldsAvailable = false;
 			csrfToken = '';
+			resetInterests();
 			if ( notice ) notice.textContent = '';
 			knownVersion = 0;
 			setDirty( false );
@@ -578,6 +586,63 @@
 			} );
 		}
 
+		function resetInterests() {
+			if ( ! interests ) return;
+			interestRequest?.abort();
+			interestRequest = null;
+			interests.checked = interests.indeterminate = false;
+			interests.disabled = checkInterest.hidden = true;
+			interestStatus.textContent = '';
+		}
+
+		async function syncInterests( owner, enabled ) {
+			if ( ! owner || ! csrfToken || interestRequest ) return;
+			const writing = enabled !== undefined;
+			const request = new AbortController();
+			interestRequest = request;
+			const restoreFocus = [ interests, checkInterest ].includes( document.activeElement );
+			const headers = { 'X-Reader-Interests': 'v1', 'X-Reader-Profile': owner };
+			interests.disabled = checkInterest.hidden = true;
+			interests.indeterminate = true;
+			if ( writing ) {
+				interests.checked = ! enabled;
+				headers[ 'Content-Type' ] = 'application/json';
+				headers[ 'X-Reader-CSRF' ] = csrfToken;
+			}
+			interestStatus.textContent = writing ? 'Сохраняем настройку…' : 'Проверяем настройку…';
+			const timeout = setTimeout( () => request.abort(), 5000 );
+			try {
+				const response = await fetch( '/reader-api/v1/reading-history', {
+					method: writing ? 'PUT' : 'GET', headers, cache: 'no-store', signal: request.signal,
+					body: writing ? JSON.stringify( { enabled } ) : undefined,
+				} );
+				if ( ! response.ok || ( ! writing && response.headers.get( 'X-Reader-Profile' ) !== owner ) ) throw new Error();
+				const data = await response.json();
+				if ( typeof data?.enabled !== 'boolean' || ( writing && data.enabled !== enabled ) ) throw new Error();
+				if ( request !== interestRequest ) return;
+				interests.checked = data.enabled;
+				interests.disabled = interests.indeterminate = false;
+				interestStatus.textContent = writing ? 'Настройка сохранена.' : '';
+			} catch {
+				if ( request !== interestRequest ) return;
+				interestStatus.textContent = 'Не удалось подтвердить настройку интересов. Проверьте её ещё раз.';
+				checkInterest.hidden = false;
+			} finally {
+				clearTimeout( timeout );
+				if ( request === interestRequest ) {
+					interestRequest = null;
+					if ( restoreFocus && document.activeElement === document.body ) ( checkInterest.hidden ? interests : checkInterest ).focus();
+				}
+			}
+		}
+
+		if ( interests ) {
+			const load = () => { if ( ! settings.hidden ) syncInterests( serverProfile?.id ); };
+			new MutationObserver( load ).observe( settings, { attributeFilter: [ 'hidden' ] } );
+			checkInterest.addEventListener( 'click', load );
+			interests.addEventListener( 'change', () => syncInterests( serverProfile?.id, interests.checked ) );
+		}
+
 		pause?.addEventListener( 'change', () => {
 			document.cookie = 'hs_reading_paused=1; Path=/; Secure; SameSite=Lax; Max-Age=' + ( pause.checked ? 31536000 : 0 );
 			notice.textContent = paused() === pause.checked ? '' : 'Не удалось сохранить настройку.';
@@ -600,7 +665,7 @@
 			if ( event.target === bio ) bio.setCustomValidity( '' );
 			if ( event.target === twitch ) twitch.setCustomValidity( '' );
 			if ( event.target === youtube ) youtube.setCustomValidity( '' );
-			if ( event.target !== avatarInput ) updateDirtyState();
+			if ( event.target !== avatarInput && event.target !== interests ) updateDirtyState();
 		} );
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );

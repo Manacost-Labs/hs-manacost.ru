@@ -192,8 +192,15 @@ try {
 		await page.evaluate(() => localStorage.clear());
 		await page.context().addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
 		await page.route('**/reader-api/v1/favorites**', route => route.fulfill({ json: { items: [{ postId: fixture.ids[3], createdAt: 1 }] } }));
-		let history = [];
-		await page.route('**/reader-api/v1/reading-history', route => route.fulfill({ json: { postIds: history } }));
+		let history = [], weights = { 'mage-hearthstone': 10 };
+		await page.route('**/reader-api/v1/reading-history', route => {
+			assert.equal(route.request().headers()['x-reader-interests'], 'home');
+			return route.fulfill({ json: { postIds: history, weights } });
+		});
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.match(await first.getAttribute('data-tags'), /mage-hearthstone/, 'Account interests work without recent IDs in the page pool');
+		assert.match(await note.innerText(), /интерес/i);
+		weights = {};
 		await page.reload({ waitUntil: 'networkidle' });
 		assert.match(await first.getAttribute('data-tags'), /volnyj-rezhim/, 'Account bookmarks alone suggest similar articles');
 		history = wild.slice(1);
