@@ -1,3 +1,4 @@
+import { createInterestReportRoute } from './interest-http.js';
 import { ReaderReadingHistory } from './reading-history.js';
 import { ReaderComments } from './comments-store.js';
 import { ReaderCommentAttachments } from './comment-attachments.js';
@@ -26,6 +27,7 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
   const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer, cursorKey });
   const history = new ReaderReadingHistory({ db });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
-  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors,
+  return { interestReport: createInterestReportRoute(db, options.issuer, signed.key),
+    comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors,
     paidMarks: createRoleMarks(entitlements.shown), administratorMarks: createRoleMarks(permissions.get), boundary };
 }

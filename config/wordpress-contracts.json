@@ -8864,7 +8864,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-reader.php",
-        "line": 123
+        "line": 128
       },
       {
         "name": "hs_patch",
@@ -9280,6 +9280,13 @@
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-media-favorites.php",
         "line": 36
+      },
+      {
+        "name": "wp_ajax_hs_reader_report",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-manacost-reader.php",
+        "line": 125
       },
       {
         "name": "wp_ajax_hs_tooltip_search",
@@ -12107,6 +12114,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/admin.php",
         "line": 58
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/admin/analytics.php",
+        "line": 16
       },
       {
         "name": "manage_options",

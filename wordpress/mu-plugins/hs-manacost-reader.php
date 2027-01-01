@@ -119,6 +119,11 @@ function hs_manacost_reader_bootstrap(): void {
 	hs_reader_comments_bootstrap();
 	if ( hs_reader_comments_enabled() ) {
 		hs_reader_user_route_register();
+		if ( 'hs-manacost.ru' === hs_manacost_reader_request_host() && is_admin() ) {
+			require_once __DIR__ . '/hs-manacost-reader/admin/analytics.php';
+			add_action( 'admin_menu', array( HS_Reader_Analytics::class, 'menu' ) );
+			add_action( 'wp_ajax_hs_reader_report', array( HS_Reader_Analytics::class, 'lookup' ) );
+		}
 	}
 	add_shortcode( 'hs_manacost_reader_account', 'hs_manacost_reader_account_shell' );
 	add_filter( 'wp_nav_menu_items', 'hs_manacost_reader_menu', 20, 2 );
