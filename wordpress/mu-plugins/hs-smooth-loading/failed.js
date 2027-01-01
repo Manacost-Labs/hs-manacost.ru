@@ -49,10 +49,16 @@
 				return;
 			}
 			block.is_ajax_running = false;
-			/* The arrows counted the page before asking for it. */
-			block.td_current_page += { next: -1, load_more: -1, back: 1, prev: 1 }[steps[id]] || 0;
+			/* The page was counted before asking for it. */
+			block.td_current_page += { next: -1, load_more: -1, infinite_load: -1, back: 1, prev: 1 }[steps[id]] || 0;
 			/* Only the «load more» step has something to undo: it hides its button. */
 			blocks.tdBlockAjaxLoadingEnd({}, block, 'load_more' === steps[id] ? steps[id] : '');
+			/* On the last page that button is switched off at the click. */
+			$('.' + id + ' .td_ajax_load_more_js').removeClass('ajax-page-disabled');
+			if ('infinite_load' === steps[id] && w.tdInfiniteLoader) {
+				/* The next scroll asks again, but not at once: a silent server must not get a request per scroll. */
+				setTimeout(w.tdInfiniteLoader.enable_is_visible_callback, 5000, id);
+			}
 			w.hsLoadFailed(list);
 		});
 	}

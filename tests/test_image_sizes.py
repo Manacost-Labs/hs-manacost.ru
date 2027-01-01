@@ -16,11 +16,17 @@ PLUGIN = Path(__file__).resolve().parents[1] / "wordpress/mu-plugins/hs-image-si
 OLD = "https://old.kolodahearthstone.ru/design/"
 
 # The servers answer from $GLOBALS['files']: address => [status, body]. An address that is not there does not answer.
-WORDPRESS = STUBS.replace("class WP_Post {", "class WP_Post { public $ID = 7; public $post_status = 'publish';") + r"""
+WORDPRESS = STUBS.replace("class WP_Post {", "class WP_Post { public $ID = 7; public $post_status = 'publish'; public $post_type = 'post';").replace(
+    "function is_singular() { return $GLOBALS['singular']; }", "function is_singular($type = '') { return $GLOBALS['singular'] && ('page' !== $GLOBALS['place'] || 'post' !== $type); }"
+) + r"""
 define('DAY_IN_SECONDS', 86400);
 define('MONTH_IN_SECONDS', 30 * 86400);
 $GLOBALS['files'] = $GLOBALS['asked'] = $GLOBALS['queued'] = $GLOBALS['cleaned'] = [];
 $GLOBALS['place'] = '';
+$GLOBALS['line'] = false;
+$GLOBALS['times'] = [];
+function get_transient($name) { return $GLOBALS['line']; }
+function set_transient($name, $value, $seconds) { $GLOBALS['line'] = $value; }
 function is_admin() { return 'admin' === $GLOBALS['place']; }
 function is_feed() { return 'feed' === $GLOBALS['place']; }
 function is_preview() { return 'preview' === $GLOBALS['place']; }
@@ -29,11 +35,10 @@ function get_queried_object_id() { return 'list' === $GLOBALS['place'] ? 3 : 7; 
 function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
 function get_post_status($id) { return $GLOBALS['posts'][$id]->post_status ?? 'publish'; }
 function get_permalink($post) { return 'https://hs-manacost.ru/guide/'; }
-function trailingslashit($url) { return rtrim($url, '/') . '/'; }
 function home_url($path) { return 'https://hs-manacost.ru' . $path; }
 function rocket_clean_files($urls) { $GLOBALS['cleaned'] = array_merge($GLOBALS['cleaned'], $urls); }
 function wp_next_scheduled($hook, $args) { return in_array([$hook, $args], $GLOBALS['queued'], true) ? 1 : false; }
-function wp_schedule_single_event($time, $hook, $args) { $GLOBALS['queued'][] = [$hook, $args]; }
+function wp_schedule_single_event($time, $hook, $args) { $GLOBALS['queued'][] = [$hook, $args]; $GLOBALS['times'][] = $time - time(); }
 function wp_safe_remote_get($url, $args) { $GLOBALS['asked'][] = $url; return $GLOBALS['files'][$url] ?? [0, '']; }
 function wp_remote_retrieve_response_code($response) { return $response[0] ?: ''; }
 function wp_remote_retrieve_body($response) { return $response[1]; }
@@ -60,12 +65,13 @@ class ImageSizesTest(unittest.TestCase):
             """
         )
 
-    def measure(self, content: str, files: str, *, after: str = "", status: str = "publish") -> dict[str, object]:
+    def measure(self, content: str, files: str, *, after: str = "", status: str = "publish", kind: str = "post") -> dict[str, object]:
         """The job for one article, then a view of it."""
         return self.run_php(
             f"""
             $post = new WP_Post(json_decode({json.dumps(json.dumps(content))}));
             $post->post_status = {json.dumps(status)};
+            $post->post_type = {json.dumps(kind)};
             $GLOBALS['posts'] = [7 => $post];
             $GLOBALS['files'] = {files};
             HS_Image_Sizes::measure(7);
@@ -100,7 +106,7 @@ class ImageSizesTest(unittest.TestCase):
         sizes = [(re.search(r'width="(\d+)"', tag)[1], re.search(r'height="(\d+)"', tag)[1]) for tag in re.findall(r"<img[^>]*>", page["html"])]
         self.assertEqual(sizes, [("700", "64"), ("30", "31"), ("1200", "800"), ("700", "64")])
         self.assertEqual(page["queued"], [])
-        self.assertEqual(page["cleaned"], ["https://hs-manacost.ru/guide/"] * 2, "only the page of this article is refreshed")
+        self.assertEqual(page["cleaned"], ["https://hs-manacost.ru/guide/", "https://hs-manacost.com/guide/"], "only the page of this article is refreshed, at both addresses")
         self.assertEqual(page["stored"], text)
 
     def test_other_pictures_and_other_servers_are_left_alone(self) -> None:
@@ -112,15 +118,38 @@ class ImageSizesTest(unittest.TestCase):
         page = self.measure(text, "[]")
         self.assertEqual((page["asked"], page["meta"], page["html"], page["queued"]), ([], [], text, []))
 
+    def test_a_height_in_the_style_keeps_the_picture_as_the_author_made_it(self) -> None:
+        styles = ("height:64px", "width:auto; Height : 64px", "max-height: 300px", "width: 50%; height: 10em")
+        text = "".join(f'<img style="{style}" src="{OLD}a.png" />' for style in styles)
+        page = self.measure(text, f"['{OLD}a.png' => [200, png(700, 900)]]")
+        self.assertEqual((page["asked"], page["html"]), ([], text), "a printed width would stretch it")
+        for style in ("width: 624px;", "width:33.33%;height:auto;margin:0;", "max-width:100%;height: auto"):
+            page = self.measure(f'<img style="{style}" src="{OLD}a.png" />', f"['{OLD}a.png' => [200, png(700, 900)]]")
+            self.assertIn('width="700"', page["html"], style)
+
     def test_a_picture_inside_shortcode_attributes_keeps_the_whole_text(self) -> None:
         text = f"<img src=\"{OLD}a.png\" /> [hs_card art='<img src=\"{OLD}b.png\">']"
         self.assertEqual(self.view(text), {"html": text, "queued": [], "asked": []})
         self.assertEqual(self.measure(text, "[]")["asked"], [])
 
     def test_only_the_public_page_of_the_article_queues_the_job(self) -> None:
-        for place in ("admin", "feed", "preview", "list"):
+        for place in ("admin", "feed", "preview", "list", "page"):
             self.assertEqual(self.view(f'<img src="{OLD}a.png" />', place=place)["queued"], [], place)
         self.assertEqual(self.measure(f'<img src="{OLD}a.png" />', "[]", status="draft")["asked"], [])
+        page = self.measure(f'<img src="{OLD}a.png" />', f"['{OLD}a.png' => [200, png(20, 20)]]", kind="page")
+        self.assertEqual((page["asked"], page["cleaned"]), ([], []), "the copies under the front page or a parent page stay")
+
+    def test_a_wave_of_first_views_stands_in_a_short_line(self) -> None:
+        line = self.run_php(
+            f"""
+            foreach (range(100, 199) as $id) {{ (new ReflectionMethod('HS_Image_Sizes', 'queue'))->invoke(null, $id); }}
+            echo json_encode($GLOBALS['times']);
+            """
+        )
+        steps = [later - earlier for earlier, later in zip(line, line[1:])]
+        self.assertTrue(all(14 <= step <= 16 for step in steps), steps)
+        self.assertLessEqual(max(line), 600, "the other jobs of the site are not held up")
+        self.assertEqual(len(line), 40)
 
     def test_a_lost_file_waits_a_month_and_a_silent_server_a_day(self) -> None:
         text = f'<img src="{OLD}lost.png" /><img src="{OLD}silent.png" /><img src="{OLD}page.png" /><img src="{OLD}busy.png" />'

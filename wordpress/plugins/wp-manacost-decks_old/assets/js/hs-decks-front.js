@@ -1129,6 +1129,12 @@ jQuery(document).ready(function($) {
             $('#hs-page').val(filters.hs_page);
             updateServerUrl(filters, !!pushHistory);
 
+            // The line of hs-smooth-loading: under the pages after a click there, else under the filters.
+            const say = window.hsLoadFailed;
+            [form[0], loadMore[0]].forEach(function(place) {
+                say?.clear(place);
+            });
+
             const filterKey = getServerFilterKey(filters);
             if (filterKey === appliedFilterKey && (!serverRequest || serverRequest.readyState === 4)) {
                 return;
@@ -1143,11 +1149,6 @@ jQuery(document).ready(function($) {
 
             pendingFilterKey = filterKey;
             grid.addClass('hs-decks-grid-loading');
-            // The line of hs-smooth-loading: under the pages after a click there, else under the filters.
-            const say = window.hsLoadFailed;
-            [form[0], loadMore[0]].forEach(function(place) {
-                say?.clear(place);
-            });
             const failed = function() {
                 const place = (pushHistory ? loadMore : form)[0];
                 if (place) {

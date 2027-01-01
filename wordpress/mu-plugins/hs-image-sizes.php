@@ -11,8 +11,9 @@
  * browser learns it only from the file: about 850 articles, up to 211 pictures in one.
  *
  * The sizes live in the post meta self::META. The first uncached view of an article with unknown pictures queues a
- * background job; the job reads the first bytes of each file and refreshes the cached page. Nothing is measured while a
- * page is being printed, and the text of the article in the database is never changed.
+ * background job; the job reads the first bytes of each file and refreshes the cached page. The jobs stand in line one
+ * after another, so a wave of first views does not hold up the other jobs of the site. Nothing is measured while a page
+ * is being printed, and the text of the article in the database is never changed.
  *
  * @package Manacost
  */
@@ -29,11 +30,18 @@ final class HS_Image_Sizes {
 	public const HOOK = 'hs_image_sizes_measure';
 
 	/** The only servers the job asks: ours and the news CDN of Blizzard. Together 99.9 % of such pictures (2027-01-01). */
-	private const HOSTS = array( 'hs-manacost.ru', 'www.hs-manacost.ru', 'api.hs-manacost.ru', 'old.kolodahearthstone.ru', 'bnetcmsus-a.akamaihd.net' );
+	private const HOSTS = array( 'hs-manacost.ru', 'api.hs-manacost.ru', 'old.kolodahearthstone.ru', 'bnetcmsus-a.akamaihd.net' );
+
+	/** Both addresses of the site keep their own copy of a page. */
+	private const PAGES = array( 'hs-manacost.ru', 'hs-manacost.com' );
 
 	/** Pictures and seconds of one run; the rest waits for the next one. */
 	private const PER_RUN     = 40;
-	private const RUN_SECONDS = 25;
+	private const RUN_SECONDS = 10;
+
+	/** Seconds between two jobs, and how far ahead the line may reach. A page that finds no place asks at its next view. */
+	private const STEP = 15;
+	private const LINE = 600;
 
 	/** The size is written at the start of a file; a JPEG may keep a colour profile and a preview before it. */
 	private const HEAD_BYTES = 131072;
@@ -77,7 +85,7 @@ final class HS_Image_Sizes {
 				$changed = true;
 			}
 		}
-		if ( $unknown && is_singular() && ! is_preview() && get_queried_object_id() === $post_id && 'publish' === get_post_status( $post_id ) ) {
+		if ( $unknown && is_singular( 'post' ) && ! is_preview() && get_queried_object_id() === $post_id && 'publish' === get_post_status( $post_id ) ) {
 			self::queue( $post_id );
 		}
 
@@ -91,7 +99,8 @@ final class HS_Image_Sizes {
 	 */
 	public static function measure( $post_id ): void {
 		$post = is_numeric( $post_id ) ? get_post( (int) $post_id ) : null;
-		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || ! self::is_readable( $post->post_content ) ) {
+		// Articles only: refreshing the front page or a parent page would drop the copies of every page below it.
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || 'publish' !== $post->post_status || ! self::is_readable( $post->post_content ) ) {
 			return;
 		}
 		$known    = self::sizes( $post->ID );
@@ -126,10 +135,10 @@ final class HS_Image_Sizes {
 		if ( $rest ) {
 			self::queue( $post->ID );
 		}
-		$page = $found ? get_permalink( $post ) : false;
-		if ( is_string( $page ) && function_exists( 'rocket_clean_files' ) ) {
+		$page = $found ? wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH ) : null;
+		if ( is_string( $page ) && '/' !== $page && function_exists( 'rocket_clean_files' ) ) {
 			// This page only: the lists do not change.
-			rocket_clean_files( array( $page, trailingslashit( $page ) ) );
+			rocket_clean_files( array_map( static fn( string $host ): string => 'https://' . $host . $page, self::PAGES ) );
 		}
 	}
 
@@ -156,6 +165,10 @@ final class HS_Image_Sizes {
 			return '';
 		}
 		if ( 1 === preg_match( '/\bwp-image-\d+\b/', (string) $tag->get_attribute( 'class' ) ) ) {
+			return '';
+		}
+		// With a height of its own in the style, a printed width would stretch the picture.
+		if ( 1 === preg_match( '/height\s*:\s*(?!auto)\S/i', (string) $tag->get_attribute( 'style' ) ) ) {
 			return '';
 		}
 		$url = trim( (string) $tag->get_attribute( 'src' ) );
@@ -205,13 +218,15 @@ final class HS_Image_Sizes {
 	}
 
 	/**
-	 * Queue the job once per article.
+	 * Queue the job once per article, behind the jobs already in the line.
 	 *
 	 * @param int $post_id Post ID.
 	 */
 	private static function queue( int $post_id ): void {
-		if ( false === wp_next_scheduled( self::HOOK, array( $post_id ) ) ) {
-			wp_schedule_single_event( time() + 5, self::HOOK, array( $post_id ) );
+		$turn = max( time() + 5, (int) get_transient( self::HOOK ) + self::STEP );
+		if ( $turn <= time() + self::LINE && false === wp_next_scheduled( self::HOOK, array( $post_id ) ) ) {
+			set_transient( self::HOOK, $turn, 2 * self::LINE );
+			wp_schedule_single_event( $turn, self::HOOK, array( $post_id ) );
 		}
 	}
 

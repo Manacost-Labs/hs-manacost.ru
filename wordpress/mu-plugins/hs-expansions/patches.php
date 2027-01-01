@@ -260,12 +260,12 @@ final class HS_Patch_Archive {
 		$back   = home_url( '/patches/' ) . '#year-' . substr( $entry['date'], 0, 4 );
 		$cards  = self::cards( $version );
 		// The same choice as cardMode() in patches.js: the row stands in its place before the script starts.
-		$modes  = array_unique( array_map( static fn( array $card ): string => 'hs' !== $card['mode'] ? $card['mode'] : ( empty( $card['standard'] ) ? 'wild' : 'standard' ), $cards ) );
-		$html  .= '<div class="hp-controls"><a class="hp-back" href="' . esc_url( $back ) . '">← Все патчи</a><div data-hs-modes' . ( count( $modes ) < 2 ? ' hidden' : '' ) . ' role="group" aria-label="Режим">';
-		$html  .= HS_Tool_Controls::mode_buttons( array_intersect_key( $labels, array_flip( $modes ) ) );
-		$html  .= '</div><button type="button" class="hp-find" aria-expanded="false">Поиск</button>';
-		$html  .= '<a id="hp-source" target="_blank" rel="noopener" href="' . esc_url( $entry['url'] ) . '">' . esc_html( $source ) . ' ↗</a></div>';
-		$html  .= '<template class="hp-options">';
+		$modes = array_unique( array_map( static fn( array $card ): string => 'hs' !== $card['mode'] ? $card['mode'] : ( empty( $card['standard'] ) ? 'wild' : 'standard' ), $cards ) );
+		$html .= '<div class="hp-controls"><a class="hp-back" href="' . esc_url( $back ) . '">← Все патчи</a><div data-hs-modes' . ( count( $modes ) < 2 ? ' hidden' : '' ) . ' role="group" aria-label="Режим">';
+		$html .= HS_Tool_Controls::mode_buttons( array_intersect_key( $labels, array_flip( $modes ) ) );
+		$html .= '</div><button type="button" class="hp-find" aria-expanded="false">Поиск</button>';
+		$html .= '<a id="hp-source" target="_blank" rel="noopener" href="' . esc_url( $entry['url'] ) . '">' . esc_html( $source ) . ' ↗</a></div>';
+		$html .= '<template class="hp-options">';
 		foreach ( HS_Card_Taxonomy::CLASSES as $slug => $info ) {
 			$file  = 'neutral' === $slug ? 'hs-arena-card-tiers/neutral.webp' : 'hs-arena-legendaries/classes/' . $slug . '.webp';
 			$html .= self::option( 'classes', $slug, $info[1], $file );

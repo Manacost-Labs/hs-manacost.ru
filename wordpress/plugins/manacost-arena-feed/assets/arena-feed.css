@@ -1027,6 +1027,7 @@ body.maf-lightbox-open {
     /* Page numbers take one row, «Назад» and «Вперёд» share the next one. */
     .maf-pagination {
         gap: 6px 4px;
+        reading-flow: flex-visual; /* The keyboard follows the rows as they look. */
     }
 
     .maf-page-btn {

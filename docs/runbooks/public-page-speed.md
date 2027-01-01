@@ -85,9 +85,16 @@ to 211 in one. Without `width` and `height` the text jumped as each one came.
 in the database stays as it is. The first uncached view of such an article queues
 the cron event `hs_image_sizes_measure`. The job reads the first 128 KB of each
 file, keeps the sizes in the post meta `_hs_image_sizes` and refreshes the cached
-page of this article only. One run takes at most 40 pictures or 25 seconds, the
-rest goes to the next run. Only the hosts in `HOSTS` are asked. A lost file is
-asked for again after a month, a server that did not answer after a day.
+page of this article only, at both addresses of the site. One run takes at most
+40 pictures or 10 seconds, the rest goes to the next run. The jobs stand 15
+seconds apart and at most ten minutes ahead, so a wave of first views, after a
+release for example, does not hold up the other cron jobs; an article that finds
+no place asks at its next uncached view. Only the hosts in `HOSTS` are asked. A
+lost file is asked for again after a month, a server that did not answer after a
+day.
+
+Left alone: pages (refreshing a parent page drops the copies of its children) and
+pictures with a height of their own in `style`.
 
 To measure one article at once:
 

@@ -48,6 +48,8 @@
 
 	function observeCovers(list) {
 		observer?.disconnect();
+		// A file that came while its button was off the page told nobody, so the placeholder would stay.
+		for (const image of list.querySelectorAll('img[data-hs-skeleton]')) if (image.complete) image.removeAttribute('data-hs-skeleton');
 		for (const cover of list.querySelectorAll('.hsa-cover')) {
 			if (observer) observer.observe(cover);
 			else loadCover(cover);
