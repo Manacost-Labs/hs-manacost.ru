@@ -12,7 +12,8 @@ import { teamReport, trackInterest, setInterests } from '../reading-interests.js
 const options = { origin: 'https://test.hs-manacost.ru', issuer: 'https://hearthpulse.net/identity',
   deployment: 'staging', clientId: 'manacost-reader-staging', clientSecret: randomBytes(32).toString('hex') };
 const secret = randomBytes(32).toString('hex');
-const directory = { page: 1, hero: '', days: 45, sort: 'recent' };
+const directory = { page: 1, hero: '', days: 45, sort: 'recent', search: '' };
+const nobody = { readers: [], total: 0, sums: { articles: 0, saved: 0, activeSeconds: 0 } };
 const path = '/reader-internal/interest-report';
 
 function sign(body, time = Math.floor(Date.now() / 1000)) {
@@ -65,7 +66,7 @@ for (const legacy of [true, false]) test('private UTC report respects expiry and
   read(1, now - 46 * 86400000, 60);
   read(2, now - 3000, 0);
   assert.deepEqual(await query({ number }), { report: null });
-  assert.deepEqual(await query({ directory }), { readers: [], more: false });
+  assert.deepEqual(await query({ directory }), nobody);
   read(3, now, 60);
   community.favorites.save('reader', id, { postId: 3, title: 'Private', path: '/private/' });
   const counts = { reads: 1, longReads: 1, saved: 1 };
@@ -74,27 +75,35 @@ for (const legacy of [true, false]) test('private UTC report respects expiry and
   assert.deepEqual(teamReport(db, number), summary);
   const date = new Date(now).toISOString().slice(0, 10);
   assert.deepEqual(await query({ directory }), { readers: [
-    { number, nickname: 'Ёжик', favoriteClass: null, articles: 1, saved: 1, days: 1, lastDate: date, activeSeconds: 0 },
-  ], more: false });
-  assert.deepEqual(await query({ number }), { report: { ...summary, number, nickname: 'Ёжик', readIds: [3, 2],
+    { number, nickname: 'Ёжик', avatarVersion: null, favoriteClass: null, articles: 1, saved: 1, days: 1, lastDate: date, activeSeconds: 0 },
+  ], total: 1, sums: { articles: 1, saved: 1, activeSeconds: 0 } });
+  assert.deepEqual(await query({ number }), { report: { ...summary, number, nickname: 'Ёжик', avatarVersion: null, readIds: [3, 2],
     reading: [{ postId: 3, date, seconds: 60, saved: true }],
     activeSeconds: 0, activeDays: [], activity: [{ date, ...counts }] } });
-  assert.deepEqual(await query({ nickname: 'ёЖИК' }), { matches: [number] });
+  assert.equal((await query({ directory: { ...directory, search: 'ёЖИ' } })).total, 1);
   setInterests(db, id, false, now);
-  assert.deepEqual(await query({ directory }), { readers: [], more: false });
+  assert.deepEqual(await query({ directory }), nobody);
   assert.deepEqual(await query({ number }), { report: null });
-  assert.deepEqual(await query({ nickname: 'Ёжик' }), { matches: [] });
+  assert.deepEqual(await query({ directory: { ...directory, search: 'Ёжик' } }), nobody);
 });
 
-test('exact nickname lookup has a deterministic limit and no private fields', async t => {
-  const { community, profiles, query, db } = await fixture(t);
-  for (let i = 0; i < 12; i++) {
-    const { id } = profiles.getOrCreate('reader' + i, 'Ёжик');
-    const key = community.history.record(id, 1);
-    trackInterest(db, id, { key, hero: 'zhrec', topic: null, seconds: 15 }, Date.now());
-  }
-  assert.deepEqual(await query({ nickname: 'ёЖик' }), { matches: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] });
-  for (const nickname of ['ежик', 'ёж', '%жик']) assert.deepEqual(await query({ nickname }), { matches: [] });
+test('search matches part of a nickname literally or a whole profile number', async t => {
+  const { community, profiles, query } = await fixture(t);
+  const add = (name, read = true) => {
+    const { id, number } = profiles.getOrCreate('reader-' + name, name);
+    if (read) trackInterest(community.history.db, id, { key: community.history.record(id, 1), hero: 'zhrec', topic: null, seconds: 15 }, Date.now());
+    return number;
+  };
+  const [hedgehog, percent, digits] = [add('Ёжик'), add('100%_Маг'), add('id1')];
+  add('Ёжик без отчёта', false);
+  const find = async search => (await query({ directory: { ...directory, search } })).readers.map(row => row.number).sort((a, b) => a - b);
+  assert.deepEqual(await find('ёЖ'), [hedgehog]);
+  for (const text of ['%_', '100%', 'маг']) assert.deepEqual(await find(text), [percent]);
+  // A nickname can look like a number, so both readers stay in the list.
+  assert.deepEqual(await find('id' + hedgehog), [hedgehog, digits]);
+  for (const text of ['№' + percent, '№ ' + percent, '#' + percent, String(percent), ' ' + percent, `https://hs-manacost.ru/account/id${percent}/`,
+    `/account/id${percent}?from=mail`, `https://hs-manacost.ru/user/${percent}/#top`]) assert.deepEqual(await find(text), [percent]);
+  for (const text of ['ежик', '%ж', '_', '№' + 10 ** 15, '999', percent + '?', `/post/${percent}/`]) assert.deepEqual(await find(text), text === '_' ? [percent] : []);
 });
 
 test('private report requires fresh single-use signatures over exact bytes and direct requests', async t => {
@@ -113,7 +122,7 @@ test('private report requires fresh single-use signatures over exact bytes and d
     assert.equal(result.headers['cache-control'], 'private, no-store');
     assert.ok(!result.body.includes('report'));
   }
-  for (const invalid of ['null', '{', '{"number":"1"}', '{"number":0}', '{"number":1,"nickname":"test"}', '{"nickname":""}']) {
+  for (const invalid of ['null', '{', '{"number":"1"}', '{"number":0}', '{"number":1,"directory":{}}', '{"nickname":"test"}']) {
     assert.equal((await call(invalid)).status, 400);
   }
   assert.equal((await call(body, sign(body), '/reader-api/v1/interest-report')).status, 404);
@@ -151,9 +160,17 @@ test('directory filters by latest qualifying read and profile class, retaining f
   assert.deepEqual(await numbers({ sort: 'articles' }), [c.number, b.number, a.number]);
   assert.deepEqual(await numbers({ sort: 'saved' }), [b.number, a.number, c.number]);
   assert.deepEqual(await numbers({ sort: 'days' }), [b.number, a.number, c.number]);
+  const spend = db.prepare('INSERT INTO reader_active_days VALUES (?,?,?,?)');
+  spend.run(c.id, Math.floor(now / day), 90, now);
+  spend.run(a.id, Math.floor(now / day), 30, now);
+  assert.deepEqual(await numbers({ sort: 'time' }), [c.number, a.number, b.number]);
+  const { total, sums } = await query({ directory: { ...directory, page: 2 } });
+  assert.deepEqual([total, sums.articles], [0, 0]);
+  assert.deepEqual((await query({ directory })).sums, { articles: 6, saved: 1, activeSeconds: 120 });
+  assert.deepEqual((await query({ directory: { ...directory, days: 30 } })).sums, { articles: 3, saved: 1, activeSeconds: 30 });
   const date = age => new Date(now - age * day).toISOString().slice(0, 10);
   assert.deepEqual(await list({ hero: 'mage', days: 7 }), [
-    { number: b.number, nickname: 'Second', favoriteClass: 'mage', articles: 2, saved: 1, days: 2, lastDate: date(5), activeSeconds: 0 },
+    { number: b.number, nickname: 'Second', avatarVersion: null, favoriteClass: 'mage', articles: 2, saved: 1, days: 2, lastDate: date(5), activeSeconds: 0 },
   ]);
   assert.deepEqual((await query({ number: b.number })).report.reading, [
     { postId: 2, date: date(5), seconds: 60, saved: false },
@@ -175,13 +192,14 @@ test('directory pages break ties by public number and reject invalid selectors',
     trackInterest(db, id, { key, hero: null, topic: 'novosti', seconds: 15 }, now);
   }
   const first = await query({ directory });
-  assert.equal(first.more, true);
+  assert.equal(first.total, 21);
   assert.deepEqual(first.readers.map(row => row.number), numbers.slice(0, 20));
   const second = await query({ directory: { ...directory, page: 2 } });
-  assert.equal(second.more, false);
+  assert.equal(second.total, 21);
   assert.deepEqual(second.readers.map(row => row.number), numbers.slice(20));
   for (const bad of [{ page: 0 }, { page: 1.5 }, { page: '1' }, { days: 2 }, { days: '7' },
-    { hero: 'zhrec' }, { hero: null }, { sort: 'number' }, { extra: true }, { sort: undefined }]) {
+    { hero: 'zhrec' }, { hero: null }, { sort: 'number' }, { extra: true }, { sort: undefined },
+    { search: undefined }, { search: 1 }, { search: 'a\nb' }, { search: 'я'.repeat(81) }]) {
     assert.equal((await call(JSON.stringify({ directory: { ...directory, ...bad } }))).status, 400);
   }
 });

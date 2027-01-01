@@ -16,6 +16,8 @@ const firstDay = now => utcDay(now) - retainedDays + 1;
 // Keep existing opt-in data readable without recording automatic defaults as consent.
 // Both signal stores expire with the same history rows. No history is copied at upgrade.
 export function createInterestTables(db) {
+  // SQLite folds ASCII letters only. Nicknames are mostly Cyrillic.
+  db.function('reader_lower', { deterministic: true }, value => value.toLowerCase());
   db.exec(`
     CREATE TABLE IF NOT EXISTS reader_active_days (
       profile_id TEXT NOT NULL REFERENCES reader_profiles(id) ON DELETE CASCADE,
@@ -195,7 +197,7 @@ function dailyActivity(rows) {
 
 // Only for the signed local endpoint. Never include IDs in CLI or account responses.
 export function adminReport(db, issuer, number, now) {
-  const profile = db.prepare('SELECT id, display_name, favorite_class FROM reader_profiles WHERE issuer=? AND public_number=?').get(issuer, number);
+  const profile = db.prepare('SELECT id, display_name, avatar_version, favorite_class FROM reader_profiles WHERE issuer=? AND public_number=?').get(issuer, number);
   if (!profile) return null;
   const state = reportState(db, profile.id);
   if (state.since == null) return null;
@@ -211,16 +213,25 @@ export function adminReport(db, issuer, number, now) {
     FROM reader_active_days WHERE profile_id=? AND utc_day BETWEEN ? AND ? ORDER BY utc_day`)
     .all(profile.id, firstDay(now), utcDay(now)).map(({ date, seconds }) => ({ date, seconds }));
   const activeSeconds = activeDays.reduce((sum, item) => sum + item.seconds, 0);
-  return { activeSeconds, activeDays, number, nickname: profile.display_name, favoriteClass: profile.favorite_class,
+  return { activeSeconds, activeDays, number, nickname: profile.display_name, avatarVersion: profile.avatar_version,
+    favoriteClass: profile.favorite_class,
     ...summarize(rows, now), activity: dailyActivity(rows), readIds, reading };
 }
 
+// Accepts 42, №42, #42, id42 and the address of a public profile: /account/id42/ or /user/42/.
+function numberIn(search) {
+  const match = /^(?:[№#] ?|id)?(\d{1,15})$|\/(?:account\/id|user\/)(\d{1,15})\/?(?:[?#].*)?$/i.exec(search);
+  return Number(match?.[1] ?? match?.[2] ?? 0);
+}
+
 // Apply recency after aggregation so shorter filters never shrink the 45-day totals.
-export function adminDirectory(db, issuer, { page, hero, days, sort }, now) {
+export function adminDirectory(db, issuer, { page, hero, days, sort, search }, now) {
   const size = 20;
-  const rows = db.prepare(`SELECT p.public_number AS number, p.display_name AS nickname,
+  const text = search.trim();
+  const rows = db.prepare(`WITH readers AS (
+    SELECT p.public_number AS number, p.display_name AS nickname, p.avatar_version AS avatarVersion,
       p.favorite_class AS favoriteClass, count(*) AS articles, count(f.post_id) AS saved,
-      count(DISTINCT h.read_at / 86400000) AS days, date(max(h.read_at) / 1000, 'unixepoch') AS lastDate,
+      count(DISTINCT h.read_at / 86400000) AS days, max(h.read_at) AS lastRead,
       coalesce((SELECT sum(a.seconds) FROM reader_active_days a
         WHERE a.profile_id=p.id AND a.utc_day BETWEEN ? AND ?), 0) AS activeSeconds
     FROM reader_reading_history h JOIN reader_profiles p ON p.id=h.profile_id
@@ -230,12 +241,23 @@ export function adminDirectory(db, issuer, { page, hero, days, sort }, now) {
     LEFT JOIN reader_interest_signals l ON l.profile_id=p.id AND l.post_id=h.post_id AND c.granted_at IS NOT NULL
     LEFT JOIN reader_article_favorites f ON f.issuer=p.issuer AND f.subject=p.subject
       AND f.profile_id=p.id AND f.post_id=h.post_id AND f.created_at>=coalesce(r.started_at,c.granted_at)
-    WHERE p.issuer=? AND (?='' OR p.favorite_class=?) AND h.read_at>?
+    WHERE p.issuer=? AND (?='' OR p.favorite_class=?)
+      AND (?='' OR instr(reader_lower(p.display_name), ?) OR p.public_number=?) AND h.read_at>?
       AND h.read_at>=coalesce(r.started_at,c.granted_at) AND coalesce(s.seconds,l.seconds) IN (15,60)
-    GROUP BY p.id HAVING max(h.read_at)>?
-    ORDER BY CASE ? WHEN 'articles' THEN count(*) WHEN 'saved' THEN count(f.post_id)
-      WHEN 'days' THEN count(DISTINCT h.read_at / 86400000) ELSE max(h.read_at) END DESC,
-      p.public_number LIMIT ? OFFSET ?`)
-    .all(firstDay(now), utcDay(now), issuer, hero, hero, now - retentionMs, now - days * day, sort, size + 1, (page - 1) * size);
-  return { readers: rows.slice(0, size), more: rows.length > size };
+    GROUP BY p.id HAVING max(h.read_at)>?)
+    SELECT *, count(*) OVER () AS total, sum(articles) OVER () AS allArticles,
+      sum(saved) OVER () AS allSaved, sum(activeSeconds) OVER () AS allSeconds
+    FROM readers ORDER BY CASE ? WHEN 'articles' THEN articles WHEN 'saved' THEN saved
+      WHEN 'days' THEN days WHEN 'time' THEN activeSeconds ELSE lastRead END DESC,
+      number LIMIT ? OFFSET ?`)
+    .all(firstDay(now), utcDay(now), issuer, hero, hero, text, text.toLowerCase(), numberIn(text),
+      now - retentionMs, now - days * day, sort, size, (page - 1) * size);
+  const [{ total, allArticles, allSaved, allSeconds } = { total: 0, allArticles: 0, allSaved: 0, allSeconds: 0 }] = rows;
+  return {
+    readers: rows.map(({ number, nickname, avatarVersion, favoriteClass, articles, saved, days: readDays, lastRead, activeSeconds }) => ({
+      number, nickname, avatarVersion, favoriteClass, articles, saved, days: readDays, activeSeconds,
+      lastDate: new Date(lastRead).toISOString().slice(0, 10),
+    })),
+    total, sums: { articles: allArticles, saved: allSaved, activeSeconds: allSeconds },
+  };
 }

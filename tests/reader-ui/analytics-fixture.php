@@ -10,7 +10,11 @@ function check_ajax_referer($action, $key) { if ($GLOBALS['mode'] === 'csrf') ex
 function hs_manacost_reader_send_private_headers() {}
 function sanitize_key($s) { return $s; }
 function wp_unslash($s) { return $s; }
-function sanitize_text_field($s) { return trim(strip_tags($s)); }
+function esc_attr($s) { return htmlspecialchars($s, ENT_QUOTES); }
+function esc_html($s) { return htmlspecialchars($s, ENT_QUOTES); }
+function esc_url($s) { return $s; }
+function plugins_url($path, $file) { return '/reader/' . $path; }
+function hs_manacost_reader_default_avatar_url() { return '/reader/default-avatar.webp'; }
 function wp_json_encode($v) { return json_encode($v); }
 function wp_send_json_error($v, $status) { exit("error:$status"); }
 function wp_send_json_success($v) { exit(json_encode($v)); }
@@ -23,16 +27,15 @@ function wp_remote_post($url, $args) {
     if ($url !== 'http://127.0.0.1:18183/reader-internal/interest-report' || $args['redirection'] !== 0 ||
         $headers['Host'] !== 'hs-manacost.ru' || $headers['X-Reader-Signature'] !== hash_hmac('sha256', $payload, HS_MANACOST_READER_EDITORIAL_KEY)) exit('wrong transport');
     $in = json_decode($args['body'], true);
-    if ($in === ['directory'=>['page'=>1,'hero'=>'mage','days'=>7,'sort'=>'saved']]) {
-        return json_encode(['readers'=>[['number'=>42,'nickname'=>'Игрок','favoriteClass'=>'mage','articles'=>2,'activeSeconds'=>3725,
-            'days'=>1,'saved'=>1,'lastDate'=>'2027-01-01','private'=>'hidden']],'more'=>false]);
+    if ($in === ['directory'=>['page'=>1,'hero'=>'mage','days'=>7,'sort'=>'time','search'=>$GLOBALS['argv'][2] ?? '']]) {
+        return json_encode(['readers'=>[['number'=>42,'nickname'=>'Игрок','avatarVersion'=>null,'favoriteClass'=>'mage','articles'=>2,'activeSeconds'=>3725,
+            'days'=>1,'saved'=>1,'lastDate'=>'2027-01-01','private'=>'hidden']],
+            'total'=>21,'sums'=>['articles'=>2,'saved'=>1,'activeSeconds'=>3725,'private'=>'hidden'],'private'=>'hidden']);
     }
-    if ($in === ['nickname'=>$GLOBALS['argv'][2] ?? '<Clan>42']) return '{"matches":[51]}';
-    if ($in === ['nickname'=>'Тест']) return '{"matches":[42,43]}';
     if ($in !== ['number'=>42]) exit('wrong query');
     if ($GLOBALS['mode'] === 'invalid') return 'broken';
     if ($GLOBALS['mode'] === 'empty') return '{"report":null}';
-    return json_encode(['report'=>['number'=>42,'articles'=>2,'activeSeconds'=>3725,'nickname'=>'Игрок',
+    return json_encode(['report'=>['number'=>42,'articles'=>2,'activeSeconds'=>3725,'nickname'=>'Игрок','avatarVersion'=>null,
         'activeDays'=>[['date'=>'2027-01-02','seconds'=>125],['date'=>'2027-01-01','seconds'=>3600]],
         'reading'=>[['postId'=>10,'date'=>'2027-01-01','seconds'=>60,'saved'=>true],
                     ['postId'=>11,'date'=>'2027-01-01','seconds'=>15,'saved'=>false]],'favoriteClass'=>'mage','readIds'=>[10,11],
@@ -46,10 +49,9 @@ function wp_list_pluck($rows,$col) { return array_column($rows,$col); }
 function hs_reader_favorite_article($id) { return ['allowed'=>$id!==11,'title'=>"Статья $id",'path'=>"/guide-$id/"]; }
 function home_url($path='') { return 'https://hs-manacost.ru'.$path; }
 $_SERVER['REQUEST_METHOD'] = $mode==='get'?'GET':'POST';
-$_POST = ['query'=>$mode==='nickname'?'Тест':($mode==='bad'?'0':'42')];
-if ($mode === "literal") $_POST["query"] = $argv[2] ?? "<Clan>42";
-$_POST["mode"] = in_array($mode, ["literal","nickname"]) ? "nickname" : "number";
-if ($mode === 'directory') $_POST = ['mode'=>'directory','query'=>$argv[2] ?? '1:mage:7:saved'];
+$_POST = ['number'=>$mode==='bad'?'0':'42'];
+if ($mode === 'directory') $_POST = ['page'=>'1','hero'=>'mage','days'=>'7','sort'=>'time','search'=>$argv[2] ?? ''];
+if ($mode === 'directory' && isset($argv[3])) $_POST = array_replace($_POST, json_decode($argv[3], true));
 require __DIR__.'/../../wordpress/mu-plugins/hs-manacost-reader/admin/analytics.php';
 function wp_nonce_field($action,$key,$ref) { echo "<input type=hidden name=hs_report_nonce value=fixture>"; }
 if ($mode === "screen") { HS_Reader_Analytics::screen(); exit; }

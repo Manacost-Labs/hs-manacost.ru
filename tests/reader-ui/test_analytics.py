@@ -17,9 +17,6 @@ class ReaderAnalytics(unittest.TestCase):
                 self.assertEqual(lookup(case), expected)
 
     def test_lookup_and_recommendations(self):
-        for name in ['<Clan>42', 'id42', '#42', '@Wolf', '42', '😀' * 40]:
-            self.assertEqual(json.loads(lookup('literal', name)), {'matches': [51]})
-        self.assertEqual(json.loads(lookup('nickname')), {'matches': [42, 43]})
         data = json.loads(lookup('report'))['report']
         self.assertEqual(data['number'], 42)
         self.assertNotIn('readIds', data)
@@ -33,12 +30,17 @@ class ReaderAnalytics(unittest.TestCase):
             {'title': '', 'path': '', 'date': '2027-01-01', 'seconds': 15, 'saved': False}])
 
     def test_directory_filters_and_private_fields(self):
-        directory = json.loads(lookup('directory'))
-        self.assertFalse(directory['more'])
-        self.assertEqual(directory['readers'], [{'number': 42, 'nickname': 'Игрок', 'favoriteClass': 'mage',
-                                                'articles': 2, 'activeSeconds': 3725, 'days': 1, 'saved': 1, 'lastDate': '2027-01-01'}])
-        for bad in ['0::45:recent', '1:unknown:45:days', '1::90:saved', '1::7:unknown']:
-            self.assertEqual(lookup('directory', bad), 'error:400')
+        # The search reaches the service exactly as typed.
+        for name in ['', '<Clan>42', 'id42', '#42', '@Wolf', '42', '😀' * 40]:
+            with self.subTest(search=name):
+                self.assertEqual(json.loads(lookup('directory', name)), {
+                    'readers': [{'number': 42, 'nickname': 'Игрок', 'avatarVersion': None, 'favoriteClass': 'mage',
+                                 'articles': 2, 'activeSeconds': 3725, 'days': 1, 'saved': 1, 'lastDate': '2027-01-01'}],
+                    'total': 21, 'sums': {'articles': 2, 'saved': 1, 'activeSeconds': 3725}})
+        for bad in [{'page': '0'}, {'page': ''}, {'page': ['1']}, {'hero': 'unknown'}, {'days': '90'}, {'days': '07'},
+                    {'sort': 'unknown'}, {'search': 'a\nb'}, {'search': 'я' * 81}, {'number': '-1'}, {'number': '1.5'}]:
+            with self.subTest(bad=bad):
+                self.assertEqual(lookup('directory', '', json.dumps(bad)), 'error:400')
 
     def test_no_report_and_service_error_are_distinct(self):
         self.assertEqual(json.loads(lookup('empty')), {'report': None})
