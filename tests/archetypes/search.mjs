@@ -33,7 +33,7 @@ for (const [path, decks] of [['/archetypes/', ''], [detail, 'deckview'], [detail
 			});
 			check(hero.loaded && hero.inside && hero.filled && hero.head >= 0 && hero.head <= 60 && hero.height === (width < 768 ? 176 : 224), `The hero stands in the masthead at ${width}px: ${JSON.stringify(hero)}`);
 			const crumbs = await page.locator('.hs-cat-head__crumbs > :visible').allInnerTexts();
-			check(crumbs.length === (width < 768 ? 1 : 5), `Phones show only the way back to the list: ${crumbs.join(' ')}`);
+			check(width < 768 ? crumbs.join() === 'Архетипы' : crumbs.length === 7, `Phones show only the way back to the list: ${crumbs.join(' ')}`);
 		}
 		await page.screenshot({ path: `${shots}/${name}${decks && `-${decks}`}-${width}.png` });
 	}
