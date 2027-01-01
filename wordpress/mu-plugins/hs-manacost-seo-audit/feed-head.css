@@ -82,16 +82,17 @@ html[data-hs-theme="dark"] .hs-decks-class-header a {
 	margin: 0;
 	object-fit: cover;
 	object-position: 100% 0;
-	-webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 10%, rgba(0, 0, 0, 0.46) 20%, rgba(0, 0, 0, 0.8) 30%, #000 42%);
-	mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 10%, rgba(0, 0, 0, 0.46) 20%, rgba(0, 0, 0, 0.8) 30%, #000 42%);
+	-webkit-mask-image: linear-gradient(90deg, transparent, #000 24%);
+	mask-image: linear-gradient(90deg, transparent, #000 24%);
 }
 
-/* Tablets: the title reaches the hero, so the picture steps right and the navy goes further. */
+/* Tablets: the title reaches the hero, so the hero steps right and the dark goes further. */
 @media (min-width: 768px) and (max-width: 1023px) {
 	.hs-decks-top .hs-decks-head__art {
 		right: -96px;
-		-webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.3) 38%, rgba(0, 0, 0, 0.7) 54%, #000 66%);
-		mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.3) 38%, rgba(0, 0, 0, 0.7) 54%, #000 66%);
+		width: 100%;
+		-webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 25%, rgba(0, 0, 0, 0.6) 49%, rgba(0, 0, 0, 0.85) 63%, #000 72%);
+		mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 25%, rgba(0, 0, 0, 0.6) 49%, rgba(0, 0, 0, 0.85) 63%, #000 72%);
 	}
 }
 
