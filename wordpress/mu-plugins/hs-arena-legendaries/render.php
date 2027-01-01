@@ -145,7 +145,7 @@ final class HS_Arena_Legendaries_Render {
 		if ( $fetched > 0 ) {
 			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
-		return HS_Section_Masthead::tier_list_head( 'Легендарные группы на Арене', self::trail(), HS_Section_Masthead::arena_art(), $facts, 233 );
+		return HS_Section_Masthead::tier_list_head( 'Легендарные группы на Арене', self::trail(), HS_Section_Masthead::head_images( 'arena-legendaries' ), $facts, 233 );
 	}
 
 	/**

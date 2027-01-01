@@ -28,33 +28,39 @@ final class HS_Category_Archive_Data {
 	);
 
 	/**
-	 * Header art per rubric (classic Hearthstone card art); sub-rubrics inherit their parent's art.
+	 * Header picture per rubric: a page key of heads/ or a shared art of HS_Category_Archive::ARTS; sub-rubrics
+	 * inherit their parent's picture.
 	 * Class rubrics use their hero, anything unlisted the hero line-up.
 	 */
 	public const ART_BY_SLUG = array(
-		'novosti'                => 'heroes',
-		'polya-srazhenij'        => 'battlegrounds',
-		'top-decks-article'      => 'ragnaros',
-		'arena-hearthstone'      => 'gurubashi',
-		'volnyj-rezhim'          => 'reno',
-		'pot'                    => 'brawl',
-		'vip'                    => 'deathwing',
-		'meta-game'              => 'ysera',
-		'gajdy-hearthstone'      => 'brann',
-		'bluepost'               => 'cho',
-		'new-dopolnenie'         => 'elise',
-		'video-hearthstone'      => 'leeroy',
-		'analitika-hearthstone'  => 'arcane-intellect',
-		'fun-kolodi'             => 'millhouse',
-		'new-player-hearthstone' => 'novice-engineer',
-		'istoriya'               => 'sylvanas',
-		'delaem-kolodu-deshevle' => 'harrison',
-		'priklyuchenie'          => 'finley',
-		'klassicheskij-rezhim'   => 'onyxia',
-		'class_in_meta'          => 'malygos',
-		'duels'                  => 'tirion',
-		'tvist'                  => 'kelthuzad',
-		'naemniki'               => 'alexstrasza',
+		'novosti'                              => 'news',
+		'polya-srazhenij'                      => 'bg-section',
+		'top-decks-article'                    => 'deck-articles',
+		'arena-hearthstone'                    => 'arena-articles',
+		'volnyj-rezhim'                        => 'wild-articles',
+		'pot'                                  => 'tavern-brawl',
+		'vip'                                  => 'vip',
+		'meta-game'                            => 'meta-game',
+		'gajdy-hearthstone'                    => 'guides',
+		'bluepost'                             => 'bluepost',
+		'new-dopolnenie'                       => 'new-set',
+		'video-hearthstone'                    => 'video',
+		'analitika-hearthstone'                => 'analytics',
+		'fun-kolodi'                           => 'fun-articles',
+		'new-player-hearthstone'               => 'newbies',
+		'istoriya'                             => 'history',
+		'delaem-kolodu-deshevle'               => 'cheap',
+		'priklyuchenie'                        => 'adventure',
+		'klassicheskij-rezhim'                 => 'classic',
+		'class_in_meta'                        => 'class-meta',
+		'duels'                                => 'duels',
+		'tvist'                                => 'twist',
+		'naemniki'                             => 'mercenaries',
+		'blog'                                 => 'blog',
+		'anti-guides'                          => 'anti-guides',
+		'gajdy-geroi-polej-srazhenij'          => 'bg-guides-heroes',
+		'gajdy-po-strategijam-polej-srazhenij' => 'bg-guides-strategies',
+		'gajdy-polja-srazhenij'                => 'bg-guides',
 	);
 
 	/** Shared listing filter. Older workers without it must omit unfiltered excerpts. */
@@ -110,7 +116,7 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Header art key: a class hero, a mode art inherited from an ancestor, or the hero line-up.
+	 * Header art key: a class hero, a picture inherited from an ancestor, or the common one of the rubrics.
 	 *
 	 * A tag shows the art of the rubric most of its posts are filed under; the hs_category_archive_art
 	 * filter then receives that rubric.
@@ -120,13 +126,13 @@ final class HS_Category_Archive_Data {
 	public static function art_key( WP_Term $term ): string {
 		if ( self::is_tag( $term ) ) {
 			$rubric = self::tag_rubrics( $term )[0] ?? null;
-			return $rubric instanceof WP_Term ? self::art_key( $rubric ) : 'heroes';
+			return $rubric instanceof WP_Term ? self::art_key( $rubric ) : 'rubric';
 		}
 		$class = self::class_key( $term );
 		if ( '' !== $class ) {
 			return 'class-' . $class;
 		}
-		$key = 'heroes';
+		$key = 'rubric';
 		foreach ( array_merge( array( $term ), self::ancestors( $term ) ) as $node ) {
 			if ( isset( self::ART_BY_SLUG[ $node->slug ] ) ) {
 				$key = self::ART_BY_SLUG[ $node->slug ];
@@ -136,7 +142,7 @@ final class HS_Category_Archive_Data {
 		/**
 		 * Filters the header art of a category page.
 		 *
-		 * @param string  $key  Art key: heroes, battlegrounds, class-{class} or a key of HS_Category_Archive::ARTS.
+		 * @param string  $key  Art key: a page key of heads/, class-{class} or a key of HS_Category_Archive::ARTS.
 		 * @param WP_Term $term Category.
 		 */
 		$filtered = apply_filters( 'hs_category_archive_art', $key, $term );

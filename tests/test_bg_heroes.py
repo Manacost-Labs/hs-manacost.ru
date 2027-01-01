@@ -47,11 +47,9 @@ class BattlegroundsHeroesTest(unittest.TestCase):
         render = (PLUGIN / "render.php").read_text(encoding="utf-8")
         self.assertIn("HS_BG_Heroes_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' )", render)
         referenced |= {f"tier-{tier}.webp" for tier in "sabcdf"}
-        self.assertIn("HS_BG_Heroes_Page::asset( 'banner-820.webp' )", render)
-        referenced |= {"banner-820.webp", "banner-1240.webp", "banner-1640.webp"}
+        referenced.add("banner-1640.webp")  # og:image; the heading picture is one of the page heads
         self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
-        # The banner is the LCP image: 47 KB on phones, 75 KB on ordinary screens, 103 KB only on retina.
-        limits = {"banner-820.webp": 50, "banner-1240.webp": 80, "banner-1640.webp": 110}
+        limits = {"banner-1640.webp": 110}
         for name in referenced:
             self.assertLess((PLUGIN / "assets" / name).stat().st_size, limits.get(name, 8) * 1024, name)
         self.assertIn("motion: reduce", css)

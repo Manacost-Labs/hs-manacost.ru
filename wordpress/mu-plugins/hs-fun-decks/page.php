@@ -209,7 +209,7 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	private static function metadata( string $mode, bool $filtered ): void {
 		$canonical = 'https://hs-manacost.ru' . self::PATH;
 		$title     = 'Фан-колоды Hearthstone — необычные сборки | Манакост';
-		self::list_meta( $title, 'Необычные колоды Hearthstone для Стандарта и Вольного формата. Выберите класс, сравните винрейт и число игр, посмотрите состав и скопируйте код колоды.', $canonical, HS_Archetypes_Render::category_base() . 'art/' . ( self::LIST_ART[ $mode ] ) . '-1400.webp', $filtered );
+		self::list_meta( $title, 'Необычные колоды Hearthstone для Стандарта и Вольного формата. Выберите класс, сравните винрейт и число игр, посмотрите состав и скопируйте код колоды.', $canonical, HS_Archetypes_Render::category_base() . 'heads/fun-decks-1680.webp', $filtered );
 		$trail = self::TRAIL;
 		foreach ( $trail as $i => $step ) {
 			$trail[ $i ][1] = 'https://hs-manacost.ru' . $step[1];

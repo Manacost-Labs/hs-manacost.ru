@@ -134,7 +134,7 @@ function wp_script_is($handle) { return isset(wp_scripts()->registered[$handle])
 function wp_dequeue_style($handle) { unset($GLOBALS['queued_styles'][$handle]); }
 function wp_dequeue_script($handle) { unset($GLOBALS['queued_scripts'][$handle]); }
 function add_query_arg($key, $value, $url) { return $url . '?' . $key . '=' . rawurlencode($value); }
-function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-card-library/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text, $breaks = false) { return trim(strip_tags((string) $text)); }
 function wp_unslash($value) { return $value; }

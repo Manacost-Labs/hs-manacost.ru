@@ -68,8 +68,7 @@ class BattlegroundsGamesTest(unittest.TestCase):
         render = (PLUGIN / "render.php").read_text(encoding="utf-8")
         self.assertIn("HS_BG_Games_Page::asset( 'tier' . $tier . '.webp' )", render)
         referenced |= {f"tier{tier}.webp" for tier in range(1, 8)}
-        self.assertIn("HS_BG_Games_Page::asset( 'masthead-820.webp' )", render)
-        referenced |= {"masthead-820.webp", "masthead-1640.webp"}
+        referenced.add("masthead-1640.webp")  # og:image and the ground of the share card
         share = (PLUGIN / "share-image.php").read_text(encoding="utf-8")
         for sprite in re.findall(r"'([a-z0-9-]+\.webp)'", share):
             self.assertIn(sprite, referenced | {"masthead-1640.webp"}, sprite)

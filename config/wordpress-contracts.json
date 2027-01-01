@@ -2791,7 +2791,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
-        "line": 436
+        "line": 442
       },
       {
         "name": "_indexpilot_description",
@@ -3288,7 +3288,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
-        "line": 401
+        "line": 407
       },
       {
         "name": "post_views_count",
@@ -3388,7 +3388,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/template.php",
-        "line": 54
+        "line": 57
       },
       {
         "name": "@constant:Destinations::OPTION",
@@ -4396,7 +4396,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/common-virtual-page/list-seo.php",
-        "line": 42
+        "line": 43
       },
       {
         "name": "blog_public",
@@ -5131,7 +5131,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 113
+        "line": 114
       },
       {
         "name": "hs_bg_games_feed",
@@ -5488,7 +5488,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
-        "line": 86
+        "line": 87
       },
       {
         "name": "hs_cosmetics_@dynamic:$kind",
@@ -7714,7 +7714,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
-        "line": 417
+        "line": 421
       },
       {
         "name": "posts_per_page",
@@ -8428,7 +8428,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 457
+        "line": 468
       },
       {
         "name": "td_011",

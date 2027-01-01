@@ -19,4 +19,7 @@ require_once __DIR__ . '/hs-manacost-category-archive/archive.php';
 require_once __DIR__ . '/hs-manacost-category-archive/seo.php';
 
 HS_Category_Archive::register();
+// The tools draw their heads from heads/ too. Right after WP Rocket adds its remembered pictures (17).
+add_filter( 'rocket_buffer', array( 'HS_Section_Masthead', 'drop_stale_hints' ), 18 );
+add_filter( 'rocket_performance_hints_buffer', array( 'HS_Section_Masthead', 'drop_stale_hints' ), 18 );
 HS_Category_Archive_Seo::register();

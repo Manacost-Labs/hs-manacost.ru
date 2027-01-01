@@ -67,10 +67,10 @@ final class HS_Leaderboards_Seo {
 			'title'            => self::TITLE_TAG,
 			'description'      => self::DESCRIPTION,
 			'url'              => self::URL,
-			'image'            => HS_Archetypes_Render::category_base() . 'art/brawl-1400.webp',
-			'image:secure_url' => HS_Archetypes_Render::category_base() . 'art/brawl-1400.webp',
-			'image:width'      => '1400',
-			'image:height'     => '466',
+			'image'            => HS_Archetypes_Render::category_base() . 'heads/leaderboards-1680.webp',
+			'image:secure_url' => HS_Archetypes_Render::category_base() . 'heads/leaderboards-1680.webp',
+			'image:width'      => '1680',
+			'image:height'     => '455',
 			'image:alt'        => self::TITLE,
 		);
 		$html = (string) preg_replace_callback(

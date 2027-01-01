@@ -27,9 +27,8 @@ final class HS_BG_Strategies {
 	public const PATH      = '/battleground/strategies/';
 	private const VAR_NAME = 'hs_bg_strategies';
 	// Blizzard Entertainment, https://hearthstone.blizzard.com/en-us/news/24302091/.
-	// Social cards and schema take the JPEG, the page its lighter WebP.
-	public const BANNER       = 'banner/aberrations.jpg';
-	public const BANNER_LIGHT = 'banner/aberrations.webp';
+	// Only for social cards and the schema: the page has its own head picture.
+	public const BANNER = 'banner/aberrations.jpg';
 
 	/**
 	 * Empty on the listing.

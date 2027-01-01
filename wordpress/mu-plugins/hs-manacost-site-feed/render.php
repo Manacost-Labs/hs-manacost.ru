@@ -22,7 +22,7 @@ final class HS_Site_Feed_Render {
 		}
 		return HS_Archetypes_Render_Parts::section_head(
 			self::PAGE_TITLE,
-			'novice-engineer',
+			'feed',
 			array( array( 'Главная', home_url( '/' ) ), array( self::PAGE_TITLE, '' ) )
 		);
 	}

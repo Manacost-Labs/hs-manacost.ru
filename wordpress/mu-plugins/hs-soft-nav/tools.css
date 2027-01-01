@@ -17,30 +17,8 @@ html[data-hs-theme="dark"] {
 	--hs-tool-good: #69d7a4;
 }
 
-/* Keep the artwork and breadcrumb, leave room for the first results. One head for every tool. */
-body .hs-cat:is(.hs-tool-head, .hs-arch-head) .hs-cat-head,
-#hs-expansions .hs-exp-band,
-#hs-bg-games .hs-bgg-head:not(.hs-bgg-head--game) {
-	min-height: 132px;
-}
-
-body .hs-cat:is(.hs-tool-head, .hs-arch-head) .hs-cat-head__in,
-#hs-expansions .hs-exp-band__in,
-#hs-bg-games .hs-bgg-head__in {
-	padding-block: 14px;
-}
-
-body .hs-cat.hs-tool-head .hs-cat-head__stats { margin-top: 8px; }
 .hs-tool-head .hs-cat-head__stats a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .hs-tool-head .hs-cat-head__stats a:hover { color: #fff; }
-
-@media (max-width: 767px) {
-	body .hs-cat.hs-tool-head .hs-cat-head { min-height: 96px; }
-	body .hs-cat.hs-tool-head .hs-cat-head__in { padding-block: 10px; }
-	body .hs-cat.hs-tool-head .hs-cat-head__title { font-size: 22px; line-height: 1.15; text-wrap: balance; }
-	body .hs-cat.hs-tool-head .hs-cat-head__crest { width: 30px; height: 30px; }
-	body .hs-cat.hs-tool-head .hs-cat-head__stats { margin-top: 6px; }
-}
 
 #hs-archetypes {
 	--arch-ink: var(--hs-tool-text);

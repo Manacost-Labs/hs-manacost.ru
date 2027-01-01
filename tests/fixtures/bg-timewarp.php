@@ -76,7 +76,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return ($GLOBALS['test_home'] ?? 'https://hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -383,7 +383,7 @@ HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
 check(200 === $status, 'The page answers 200');
 check(str_contains($html, '<h1 class="hs-cat-head__title">Хрономальные карты</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
-check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--own">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgt-card__name">Злой &quot;карта&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-caption="Злой &quot;карта&quot; &amp; &#039;знак&#039; · тир S'), 'Names are escaped in captions');
 check(!str_contains($html, 'onerror'), 'Markup in names is dropped');
@@ -429,7 +429,7 @@ check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
-check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the Battlegrounds art with category image sizes');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/heads/bg-timewarp-960.webp?ver=') && str_contains($html, ' 1680w" sizes="' . HS_Section_Masthead::HEAD_SIZES . '"'), 'Banner shows its own picture in two sizes');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
 check(str_contains($html, '<nav class="hs-links"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');

@@ -85,7 +85,7 @@ class SearchPagesTest(unittest.TestCase):
                 self.assertTrue(html.startswith("<header>") and html.endswith("</footer>"))
                 self.assertEqual(html.count("<h1"), 1)
                 self.assertIn('aria-current="page"', html)
-                self.assertIn("/hs-manacost-category-archive/art/", html)
+                self.assertIn("/heads/%s-960.webp" % {"404": "not-found"}.get(kind, kind), html)
 
     def test_unrelated_pages_feeds_and_missing_authors_keep_their_template(self):
         self.assertEqual(render("other"), "Newspaper/single.php")

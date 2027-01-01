@@ -64,7 +64,7 @@ if (canonical) {
 }
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
-check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).match(/gurubashi-1400\.webp\?ver=[0-9a-f]+ 1319w/) && await preload.getAttribute('imagesrcset') === await page.locator('.hs-cat-head__art').getAttribute('srcset'), 'The heading art is preloaded');
+check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).match(/arena-legendaries-1680\.webp\?ver=[0-9a-f]+ 1680w/) && await preload.getAttribute('imagesrcset') === await page.locator('.hs-cat-head__art').getAttribute('srcset'), 'The heading art is preloaded');
 const ogImage = await headValue(page, 'meta[property="og:image"]');
 if (ogImage) {
 	check(ogImage.endsWith('/hs-arena-legendaries/share.jpg'), 'Page picture for social networks is the heading art as JPEG: ' + ogImage);
@@ -77,7 +77,7 @@ if (ogImage) {
 // Heading band like the category pages: Arena art, crumbs, white title, counters, across the content width.
 const band = page.locator('.hs-cat-head');
 check(await band.locator('.hs-cat-head__crumbs a').first().textContent() === 'Главная' && await band.locator('[aria-current="page"]').textContent() === 'Легендарные группы', 'Crumbs in the band');
-check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.startsWith('/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-')), 'The Arena art of the category pages loads');
+check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.startsWith('/wp-content/mu-plugins/hs-manacost-category-archive/heads/arena-legendaries-')), 'The page shows its own picture');
 check(await band.locator('h1').evaluate(h1 => getComputedStyle(h1).color) === 'rgb(255, 255, 255)', 'White title on the dark band');
 check((await band.locator('.hs-cat-head__stats').textContent()).includes('7 групп'), 'Group count in the band');
 const bandBox = await band.boundingBox();

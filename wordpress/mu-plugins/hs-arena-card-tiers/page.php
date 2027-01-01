@@ -306,7 +306,7 @@ final class HS_Arena_Card_Tiers_Page {
 	/** Heading art preload (the largest image of the first screen); without JavaScript, the plain form button. */
 	public static function head(): void {
 		if ( self::current() ) {
-			echo HS_Section_Masthead::preload( HS_Section_Masthead::arena_art() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+			echo HS_Section_Masthead::preload( HS_Section_Masthead::head_images( HS_Arena_Card_Tiers_Render::head_key( self::key() ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 			echo '<noscript><style>#hs-arena-card-tiers [data-js]{display:none!important}#hs-arena-card-tiers [data-nojs]{display:inline-flex!important}</style></noscript>' . "\n";
 		}
 	}

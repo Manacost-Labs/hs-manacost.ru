@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Builds both galleries: the sets of HS_Expansions_Data and the seasons of HS_Expansions_Seasons,
  * drawn the same way. Every value is escaped here; the result is printed as is by template.php.
@@ -188,9 +190,9 @@ final class HS_Expansions_Render {
 			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . HS_Patch_Archive::picture( $entry['cover'][0] ) ) . '" alt="" width="' . (int) $entry['cover'][1] . '" height="' . (int) $entry['cover'][2] . '" fetchpriority="high"' . self::NOW . '>';
 			$head .= '<div><h1>Патч <strong>' . esc_html( $entry['name'] ) . '</strong></h1><time datetime="' . esc_attr( $entry['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $entry['date'] ) ) . '</time></div>';
 		} else {
-			$art = self::band_art( 'patches' );
-			if ( $art ) {
-				$head .= '<img src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+			$art = HS_Section_Masthead::head_art( 'patches' );
+			if ( null !== $art ) {
+				$head .= '<img class="hp-banner__own" src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '" alt="" width="960" height="260" fetchpriority="high"' . self::NOW . '>';
 			}
 			$head .= '<h1>Патчи Hearthstone</h1>';
 		}

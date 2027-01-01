@@ -40,7 +40,7 @@ class WP_Query {
 	public function set( $k, $v ) { $this->vars[ $k ] = $v; }
 }
 function term_description( $id ) { return $GLOBALS['term_desc'][ $id ] ?? ''; }
-function plugin_dir_url( $file ) { return 'https://example.test/p/'; }
+function plugin_dir_url( $file ) { return 'heads' === basename( dirname( $file ) ) ? 'https://example.test/p/heads/' : 'https://example.test/p/'; }
 function is_page( $slugs = '' ) { return in_array( $GLOBALS['hub']->post_name ?? '', (array) $slugs, true ); }
 function get_queried_object() { return $GLOBALS['hub'] ?? null; }
 function get_query_var( $key ) { return 'paged' === $key ? ( $GLOBALS['hub_number'] ?? 1 ) : ''; }
@@ -216,44 +216,47 @@ check(!method_exists(HS_Category_Archive_Seo::class, 'battlegrounds_links'), 'BG
 $template_src = (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/template.php');
 check(!str_contains($template_src, 'battlegrounds_links') && !str_contains($template_src, 'hs-cat-beginner'), 'Category template has no bottom SEO help or beginner link blocks');
 
-// Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
+// Art: class hero, the picture of a mode inherited by sub-rubrics; a bad filter value is ignored.
 check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );
-check( 'battlegrounds' === HS_Category_Archive_Data::art_key( $T[2267] ), 'BG art is inherited' );
-check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'news uses the hero line-up' );
-check( 'ragnaros' === HS_Category_Archive_Data::art_key( $T[2105] ) && 'gurubashi' === HS_Category_Archive_Data::art_key( $T[14] ) && 'deathwing' === HS_Category_Archive_Data::art_key( $T[2006] ), 'each main rubric has its own art' );
-check( 'brann' === HS_Category_Archive_Data::art_key( $T[7] ) && 'brann' === HS_Category_Archive_Data::art_key( $T[2103] ), 'unlisted sub-rubrics inherit the parent art' );
+check( 'bg-section' === HS_Category_Archive_Data::art_key( $T[2238] ) && 'bg-guides-heroes' === HS_Category_Archive_Data::art_key( $T[2267] ), 'Battlegrounds and its hero guides have their own pictures' );
+check( 'news' === HS_Category_Archive_Data::art_key( $T[26] ), 'news has its own picture' );
+check( 'deck-articles' === HS_Category_Archive_Data::art_key( $T[2105] ) && 'arena-articles' === HS_Category_Archive_Data::art_key( $T[14] ) && 'vip' === HS_Category_Archive_Data::art_key( $T[2006] ), 'each main rubric has its own art' );
+$GLOBALS['T'][2999] = new WP_Term( 2999, 'Прочее', 'prochee', 7, 3 );
+check( 'guides' === HS_Category_Archive_Data::art_key( $T[7] ) && 'guides' === HS_Category_Archive_Data::art_key( $GLOBALS['T'][2999] ), 'unlisted sub-rubrics inherit the parent art' );
+unset( $GLOBALS['T'][2999] );
 $keys = array_values( HS_Category_Archive_Data::ART_BY_SLUG );
 check( count( array_unique( $keys ) ) === count( $keys ), 'no two rubrics share an art' );
 foreach ( $keys as $key ) {
-	check( in_array( $key, array( 'heroes', 'battlegrounds' ), true ) || isset( HS_Category_Archive::ARTS[ $key ] ), 'art is bundled: ' . $key );
+	check( 'own' === HS_Category_Archive::art( $key, 'https://example.test/p/' )['kind'], 'the rubric has its own picture: ' . $key );
 }
 $wide = HS_Category_Archive::art( 'ragnaros', 'https://example.test/p/' );
 check( 'wide' === $wide['kind'] && 60 === $wide['focus'] && str_contains( $wide['srcset'], 'ragnaros-700.webp 700w' ) && str_contains( $wide['srcset'], 'ragnaros-1400.webp 1400w' ), 'card art srcset' );
 check( str_contains( HS_Category_Archive::art( 'deathwing', 'https://example.test/p/' )['srcset'], 'deathwing-1400.webp 862w' ), 'srcset uses the real width of small originals' );
 $GLOBALS['filters']['hs_category_archive_art'] = fn( $key ) => '../evil';
-check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'unsafe filter value ignored' );
+check( 'news' === HS_Category_Archive_Data::art_key( $T[26] ), 'unsafe filter value ignored' );
 unset( $GLOBALS['filters'] );
 $art = HS_Category_Archive::art( 'class-nope', 'https://example.test/p/' );
 check( 'heroes' === $art['kind'] && str_contains( $art['srcset'], 'heroes-1676.webp 1676w' ), 'unknown class art falls back' );
-check( 'class' === HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' )['kind'], 'bundled class art exists' );
+$mage = HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' );
+check( 'own' === $mage['kind'] && str_starts_with( $mage['src'], 'https://example.test/p/heads/class-mage-960.webp?ver=' ) && str_contains( $mage['srcset'], 'class-mage-1680.webp?ver=' ) && array( 960, 260 ) === array( $mage['width'], $mage['height'] ), 'a class has its own picture' );
 // A plugin may give one term its own wide art; anything incomplete or unsafe falls back.
 $own = array( 'src' => 'https://example.test/x/band-700.webp', 'srcset' => 'https://example.test/x/band-700.webp 700w, https://example.test/x/band-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50 );
 $GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 26 === $term->term_id ? $own : $art;
 $given = HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' );
 check( 'wide' === $given['kind'] && $own['src'] === $given['src'] && 1400 === $given['width'] && $own['srcset'] === $given['srcset'], 'a term gets its own art from the filter' );
-check( 'ragnaros' === basename( HS_Category_Archive::term_art( $T[2105], 'https://example.test/p/' )['src'], '-700.webp' ), 'other terms keep their bundled art' );
+check( str_contains( HS_Category_Archive::term_art( $T[2105], 'https://example.test/p/' )['src'], '/heads/deck-articles-960.webp' ), 'other terms keep their bundled picture' );
 $GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => 'http://127.0.0.1:8888/x/band-700.webp' ) );
 check( 'http://127.0.0.1:8888/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a plugin address on a plain-http site is accepted' );
 $GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => '/wp-content/x/band-700.webp' ) );
 check( '/wp-content/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a root-relative address is accepted' );
 foreach ( array( array( 'src' => '//evil.test/x.webp' ), array( 'src' => 'javascript:alert(1)' ), array( 'src' => 'https://e.test/a b.webp' ), array( 'width' => 0 ), array( 'focus' => 101 ), array( 'height' => '467' ), array( 'srcset' => null ) ) as $bad ) {
 	$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, $bad );
-	check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'an incomplete or unsafe own art falls back: ' . json_encode( $bad ) );
+	check( 'own' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'an incomplete or unsafe own art falls back: ' . json_encode( $bad ) );
 }
 $GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 'https://example.test/x.webp';
-check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'a non-array filter value falls back' );
+check( 'own' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'a non-array filter value falls back' );
 unset( $GLOBALS['filters'] );
-check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'without a filter the bundled art is used' );
+check( 'own' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'without a filter the bundled art is used' );
 
 // Breadcrumbs.
 $crumbs = HS_Category_Archive_Data::crumbs( $T[13] );
@@ -494,10 +497,10 @@ foreach ( HS_Category_Archive_Hub_Decks::CLASSES as $class ) {
 // the art follows the top rubric, a tag never takes a class crest from a matching slug.
 $tag = new WP_Term( 4310, 'truebench <b>', 'truebench', 0, 3 );
 $tag->taxonomy = 'post_tag';
-check( 'brann' === HS_Category_Archive_Data::art_key( $tag ), 'tag art follows its top rubric: ' . HS_Category_Archive_Data::art_key( $tag ) );
+check( 'guides' === HS_Category_Archive_Data::art_key( $tag ), 'tag art follows its top rubric: ' . HS_Category_Archive_Data::art_key( $tag ) );
 $lonely = new WP_Term( 4311, 'пусто', 'pusto', 0, 0 );
 $lonely->taxonomy = 'post_tag';
-check( 'heroes' === HS_Category_Archive_Data::art_key( $lonely ) && array() === HS_Category_Archive_Data::tabs( $lonely, 0 ), 'tag without rubrics: hero line-up, no tabs' );
+check( 'rubric' === HS_Category_Archive_Data::art_key( $lonely ) && array() === HS_Category_Archive_Data::tabs( $lonely, 0 ), 'tag without rubrics: the common picture, no tabs' );
 $queries = $GLOBALS['wpdb']->tag_queries;
 $tabs    = HS_Category_Archive_Data::tabs( $tag, 3 );
 check( array( 'Все', 'Гайды и статьи по Hearthstone', 'VIP-раздел', 'Интересные и Фан-колоды', 'Рыцарь смерти', 'Маг', 'Воин' ) === array_column( $tabs, 'label' ), 'tag tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
@@ -749,5 +752,17 @@ check( ! $meta_filters && ! HS_Category_Archive_Hubs::is_variant(), 'VIP landing
 $hub->post_name = 'volnyj';
 $hub_number = 2;
 check( HS_Category_Archive_Hubs::is_variant(), 'Volnyj deeper pages stay noindex' );
+
+// WP Rocket's remembered pictures: only the ones the page body still shows stay preloaded.
+$head = HS_Section_Masthead::head_art( 'meta' );
+$hint = static fn( $url, $rest = '' ) => '<link rel="preload" data-rocket-preload as="image" href="' . $url . '"' . $rest . ' fetchpriority="high">';
+$stale = $hint( 'https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/brann-700.webp' ) . $hint( 'https://example.test/wp-content/mu-plugins/hs-bg-strategies/banner/aberrations.jpg' );
+$kept = '<meta property="og:image" content="https://example.test/wp-content/mu-plugins/hs-bg-strategies/banner/aberrations.jpg"><link data-rocket-preload as="style" href="/wp-content/mu-plugins/a.css">' . $hint( 'https://example.test/wp-content/uploads/cover.jpg' ) . $hint( 'https://example.test/wp-content/mu-plugins/x/shown.webp', ' imagesrcset="/wp-content/mu-plugins/x/shown.webp 700w"' );
+$body = '</head><body><img src="' . $head['src'] . '"><img src="/x.webp" srcset="/wp-content/mu-plugins/x/shown.webp 700w">';
+check( str_contains( $head['src'], '/heads/meta-960.webp' ), 'the meta page has its own picture' );
+$own_page = str_replace( 'https://example.test/p/heads/', 'https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/heads/', $body );
+check( $kept . $own_page === HS_Section_Masthead::drop_stale_hints( $stale . $kept . $own_page ), 'a page with its own head loses only hints for pictures it does not show' );
+check( $stale . '</head><body>' === HS_Section_Masthead::drop_stale_hints( $stale . '</head><body>' ), 'other pages keep their hints' );
+check( null === HS_Section_Masthead::drop_stale_hints( null ), 'a foreign buffer value passes through' );
 
 echo "PASS\n";

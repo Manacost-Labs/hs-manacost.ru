@@ -40,12 +40,12 @@ $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/';
 require $root . 'hs-text-pages.php';
 check( HS_Text_Pages::class === $GLOBALS['hooks']['template_include'][100][0], 'The page template is replaced after tagDiv' );
 
-// The list: every artwork is in the category mastheads, every section link is a path of the site.
+// The list: every artwork is a head picture or a category masthead, every section link is a path of the site.
 preg_match( '~const ARTS\b.*?\n\t\);~s', file_get_contents( $root . 'hs-manacost-category-archive/archive.php' ), $art );
 $pages = HS_Text_Pages_List::service() + HS_Text_Pages_List::archive();
 check( count( $pages ) === count( HS_Text_Pages_List::service() ) + count( HS_Text_Pages_List::archive() ), 'A page is listed once' );
 foreach ( $pages as $path => $page ) {
-	check( isset( $art[0] ) && str_contains( $art[0], "'" . $page['art'] . "'" ), "Known artwork: $path" );
+	check( isset( $art[0] ) && ( str_contains( $art[0], "'" . $page['art'] . "'" ) || is_file( $root . 'hs-manacost-category-archive/heads/' . $page['art'] . '-960.webp' ) ), "Known artwork: $path" );
 	check( in_array( $page['body'], array( 'stored', 'clean', 'rating', 'none' ), true ), "Known body: $path" );
 	check( 'none' !== $page['body'] || array() !== ( $page['links'] ?? array() ), "A page without text offers links: $path" );
 	foreach ( array_keys( $page['edit'] ?? array() ) as $pattern ) {

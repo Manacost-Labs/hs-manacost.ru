@@ -179,14 +179,14 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 	 * @return array{url: string, width: int, height: int}|null
 	 */
 	private static function image(): ?array {
-		$key = 'wild' === HS_Archetypes_Page::format() ? 'elise' : 'brann';
+		$key = HS_Archetypes_Render::LIST_ART[ 'wild' === HS_Archetypes_Page::format() ? 'wild' : 'standard' ];
 		if ( ! class_exists( 'HS_Category_Archive' ) ) {
 			return null;
 		}
 		return array(
-			'url'    => HS_Archetypes_Render::category_base() . 'art/' . $key . '-1400.webp',
-			'width'  => (int) HS_Category_Archive::ARTS[ $key ][0],
-			'height' => (int) HS_Category_Archive::ARTS[ $key ][1],
+			'url'    => HS_Archetypes_Render::category_base() . 'heads/' . $key . '-1680.webp',
+			'width'  => 1680,
+			'height' => 455,
 		);
 	}
 

@@ -112,14 +112,14 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-manacost-category-archive.php", "wordpress/mu-plugins/hs-manacost-category-archive/**", "tests/test_category_archive.py", "tests/visual/category-archive.spec.ts", "tests/fixtures/category-archive.php"],
+      "patterns": ["wordpress/mu-plugins/hs-manacost-category-archive.php", "wordpress/mu-plugins/hs-manacost-category-archive/**", "ops/page-heads/**", "docs/runbooks/page-heads.md", "tests/test_page_heads.py", "tests/test_category_archive.py", "tests/visual/category-archive.spec.ts", "tests/fixtures/category-archive.php"],
       "owner": "category-pages",
       "classified": true,
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wordpress-seo-editorial", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive", "make visual", "./ops/smoke-check.sh ci"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive tests.test_page_heads", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-jobs.php", "wordpress/mu-plugins/hs-manacost-jobs/**", "tests/test_jobs.py", "tests/fixtures/jobs.php", "tests/jobs/**", "ops/integration/jobs.sh", "docs/runbooks/jobs.md"],

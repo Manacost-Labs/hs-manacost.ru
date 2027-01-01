@@ -57,27 +57,6 @@ final class HS_Card_Library_Render_BG {
 		return $html . '</ul></nav>';
 	}
 
-	/**
-	 * Battlegrounds banner images.
-	 *
-	 * @return non-empty-array<int, string>
-	 */
-	private static function images(): array {
-		if ( class_exists( 'HS_BG_Heroes_Page' ) ) {
-			return array(
-				820  => HS_BG_Heroes_Page::asset( 'banner-820.webp' ),
-				1240 => HS_BG_Heroes_Page::asset( 'banner-1240.webp' ),
-				1640 => HS_BG_Heroes_Page::asset( 'banner-1640.webp' ),
-			);
-		}
-		return HS_Card_Library_Render::band( '' );
-	}
-
-	/** Banner height of the smallest Battlegrounds image. */
-	private static function height(): int {
-		return class_exists( 'HS_BG_Heroes_Page' ) ? 315 : 233;
-	}
-
 	/** Overview of the Battlegrounds library. */
 	public static function landing(): string {
 		$counts = self::counts();
@@ -90,7 +69,7 @@ final class HS_Card_Library_Render_BG {
 		if ( $fetched > 0 ) {
 			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
-		$header = HS_Card_Library_Render::banner( 'Библиотека Полей сражений', HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$header = HS_Card_Library_Render::banner( 'Библиотека Полей сражений', HS_Card_Library_Meta::trail(), HS_Section_Masthead::head_images( 'library-battlegrounds' ), $facts );
 		$html   = HS_Card_Library_Render::modes( 'bg' );
 		if ( array() === $counts ) {
 			$html .= '<p class="hscl-empty">Библиотека Полей сражений обновляется. Загляните через несколько минут.</p>';
@@ -175,7 +154,7 @@ final class HS_Card_Library_Render_BG {
 		if ( null !== $stats ) {
 			$facts[] = HS_Section_Masthead::updated( (int) $stats['fetched'] );
 		}
-		$header = HS_Card_Library_Render::banner( $info[3], HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$header = HS_Card_Library_Render::banner( $info[3], HS_Card_Library_Meta::trail(), HS_Section_Masthead::head_images( 'library-battlegrounds' ), $facts );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug );
 		if ( array() === $cards ) {
 			$html .= '<p class="hscl-empty">Раздел обновляется. Загляните через несколько минут.</p>';
@@ -456,7 +435,7 @@ final class HS_Card_Library_Render_BG {
 			return '';
 		}
 		$facts  = 'timewarped' === $card['kind'] ? array( $info[2] ) : array( $info[2], $card['pool'] ? 'в пуле' : 'в архиве' );
-		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), HS_Section_Masthead::head_images( 'library-battlegrounds' ), $facts );
 		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true );
 		$hq     = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'], 512 ) : '';
