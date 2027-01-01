@@ -18,6 +18,14 @@ await pick(handset, 'class', 'mage').tap();
 await handset.waitForURL(/class=mage/);
 await handset.locator('.hscl-filter-toggle').tap();
 check(await handset.locator('.hscl-clear').first().isVisible() && await handset.locator('.hscl-filter-toggle').textContent() === 'Фильтры (1)', 'Selected filter stays visible');
+// The pinned row opens the filters, which stand above the list: the reader is taken to them.
+await handset.goto(`${base}/library/`);
+// The row is pinned within the list, which is short here.
+await handset.evaluate(() => { document.querySelector('.hscl-results').style.minHeight = '4000px'; scrollTo(0, 1500); });
+check((await handset.locator('.hscl-filter-toggle').boundingBox()).y >= 0, 'The closed filter row stays pinned in the middle of the list');
+await handset.locator('.hscl-filter-toggle[aria-expanded="false"]').tap();
+const opened = await handset.locator('.hscl-filter-toggle[aria-expanded="true"]').boundingBox();
+check(opened.y >= 0 && opened.y < 120 && await handset.locator('.hscl-filter-toggle ~ .hscl-field select').first().isVisible(), `Filters opened from the middle of the list are on the screen: ${opened.y}`);
 await openWhole(handset, `${base}/library/`);
 check(await handset.locator('script[src*="/hs-card-library/library.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 const columns = await handset.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);

@@ -25,9 +25,11 @@ rm -rf "$site/wp-content/mu-plugins/"{hs-article-image-frame,hs-lost-images,hs-s
 cp -a wordpress/mu-plugins/{hs-article-image-frame,hs-lost-images,hs-smooth-loading} "$site/wp-content/mu-plugins/"
 cp tests/image-frame/setup.php "$site/.integration/image-frame-setup.php"
 cp tests/image-frame/render.php "$site/.integration/image-frame-render.php"
+cp tests/smooth-loading/first-screen.php "$site/.integration/first-screen.php"
 find "$site/.integration" "$site/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
 find "$site/.integration" "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
+"${compose[@]}" run --rm cli eval-file /var/www/html/.integration/first-screen.php
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/image-frame-setup.php > .artifacts/image-frame/fixture.json
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/image-frame-render.php > .artifacts/image-frame/before.json
 # The backfill for pictures uploaded before the frame: count, apply, then a no-op second run.
@@ -43,4 +45,4 @@ integration_browsers 1 1
 "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    sh -c 'node tests/image-frame/browser.mjs && node tests/lost-images/browser.mjs && node tests/smooth-loading/browser.mjs && node tests/smooth-loading/failed.mjs && node tests/image-frame/integration.mjs'
+    sh -c 'node tests/image-frame/browser.mjs && node tests/lost-images/browser.mjs && node tests/smooth-loading/browser.mjs && node tests/smooth-loading/failed.mjs && node tests/smooth-loading/motion.mjs && node tests/image-frame/integration.mjs'

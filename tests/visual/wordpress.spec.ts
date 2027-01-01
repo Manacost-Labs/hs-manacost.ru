@@ -227,14 +227,20 @@ test('SQL profiling is opt-in and leaves normal admin counters available', async
   // Every view gets a tab of its own: see login.ts about leaving an admin page that still loads.
   const readMetrics = async (headers: Record<string, string> = {}) => {
     const view = await page.context().newPage();
-    await view.setExtraHTTPHeaders(headers);
-    await view.goto('/wp-admin/index.php', { waitUntil: 'domcontentloaded' });
-    return view.evaluate(() => (window as unknown as {
-      __hsAdminPerformance: { sql_queries: number; sql_profile?: {
-        queries_before: number; profiled_queries: number; total_ms: number; coverage_consistent: boolean;
-        callers: Record<string, { caller: string; count: number; total_ms: number }>;
-      } };
-    }).__hsAdminPerformance);
+    try {
+      await view.setExtraHTTPHeaders(headers);
+      await view.goto('/wp-admin/index.php', { waitUntil: 'load' });
+      await view.evaluate(() => document.fonts.ready.then(() => undefined));
+      return await view.evaluate(() => (window as unknown as {
+        __hsAdminPerformance: { sql_queries: number; sql_profile?: {
+          queries_before: number; profiled_queries: number; total_ms: number; coverage_consistent: boolean;
+          callers: Record<string, { caller: string; count: number; total_ms: number }>;
+        } };
+      }).__hsAdminPerformance);
+    } finally {
+      // Keep at most one dashboard process alive in the bounded WebKit container.
+      await view.close();
+    }
   };
   const normal = await readMetrics();
   expect(normal.sql_queries).toBeGreaterThan(0);
