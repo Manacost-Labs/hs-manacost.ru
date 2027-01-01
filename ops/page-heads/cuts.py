@@ -3,7 +3,7 @@
 
 An archetype page shows its signature card, a streamer page a hero skin. There are hundreds of them, and new ones
 come every month, so these heads are put together in the browser: the 512px art the page already has, the mask
-heroes/<card>.webp over it, and behind them an empty scene of the class, scenes/<class>-<0..2>.webp. places.php says
+heroes/<card>.webp over it, and behind them an empty scene of the class, scenes/<class>-<0..2>.webp. places.json says
 where the head of the figure is in the square art (x, y) and the colour of its light. The page draws them with
 HS_Section_Masthead::hero_art() and .hs-cat-head__hero.
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import re
 import sys
 import urllib.request
@@ -31,7 +32,7 @@ from build import FOLDER, HEADS, Figure, Image, Studio, accent, dimensions, enco
 
 HEROES = FOLDER.parent / "heroes"
 SCENES = FOLDER.parent / "scenes"
-PLACES = HEROES / "places.php"
+PLACES = HEROES / "places.json"
 SITE = "https://hs-manacost.ru"
 LISTS = ("/archetypes/", "/archetypes/wild/")  # they name the signature card of every archetype
 SIGNATURE = r"/hs-archetypes/art/([A-Za-z0-9_]+)-128\.webp"
@@ -62,11 +63,15 @@ OWN = {
 
 # The head is not where the top of the figure is (a staff, wings, a raised hand). Card => x, y.
 HEAD = {
+    "BE_094": (0.35, 0.43),
+    "BE_564": (0.57, 0.12),
     "CFM_315": (0.54, 0.2),
     "CORE_EX1_414": (0.41, 0.12),
     "CORE_GIL_623": (0.5, 0.22),
     "HERO_09bw": (0.48, 0.14),
     "JAIL_379": (0.55, 0.2),
+    "SC_001": (0.68, 0.19),
+    "VAC_933": (0.47, 0.17),
 }
 
 
@@ -148,22 +153,12 @@ def scene(studio: Studio, key: str) -> bytes:
 
 
 def read_places() -> dict[str, tuple[float, float, str]]:
-    text = PLACES.read_text(encoding="utf-8") if PLACES.is_file() else ""
-    rows = re.findall(r"^\t'(\w+)'\s*=> array\( ([\d.]+), ([\d.]+), '([0-9a-f]{6})' \),$", text, re.M)
-    if len(rows) != text.count(" => array("):
-        raise SystemExit("places.php: a row of another shape")
-    return {card: (float(x), float(y), light) for card, x, y, light in rows}
+    return {card: tuple(place) for card, place in json.loads(PLACES.read_text(encoding="utf-8")).items()} if PLACES.is_file() else {}
 
 
 def write_places(places: dict[str, tuple[float, float, str]]) -> None:
-    width = max(map(len, places)) + 2
-    rows = "".join(f"\t{chr(39) + card + chr(39):{width}} => array( {x:g}, {y:g}, '{light}' ),\n" for card, (x, y, light) in sorted(places.items()))
-    PLACES.write_text(
-        "<?php\n/**\n * Heroes of one-card pages: card => x and y of the head in the square art, colour of its light.\n"
-        " * Written by ops/page-heads/cuts.py. A card without <card>.webp keeps its own ground.\n *\n * @package HSManacost\n */\n\n"
-        "defined( 'ABSPATH' ) || exit;\n\nreturn array(\n" + rows + ");\n",
-        encoding="utf-8",
-    )
+    rows = ",\n".join(f"{json.dumps(card)}: {json.dumps(place)}" for card, place in sorted(places.items()))
+    PLACES.write_text("{\n" + rows + "\n}\n", encoding="utf-8")
 
 
 def size_with_alpha(data: bytes) -> tuple[int, int]:
@@ -175,15 +170,15 @@ def size_with_alpha(data: bytes) -> tuple[int, int]:
 
 def check() -> list[str]:
     errors, places = [], read_places()
-    for card, (x, y, _light) in places.items():
-        if not (0 < x < 1 and 0 <= y < 0.6):
-            errors.append(f"{card}: the head is outside the art")
+    for card, (x, y, light) in places.items():
+        if not (0 < x < 1 and 0 <= y < 0.6) or not re.fullmatch(r"[0-9a-f]{6}", light) or not re.fullmatch(r"\w+", card):
+            errors.append(f"{card}: {x}, {y}, {light}")
     for file in sorted(HEROES.glob("*")):
         if file == PLACES:
             continue
         data = file.read_bytes()
         if file.stem not in places or file.suffix != ".webp":
-            errors.append(f"{file.name}: not in places.php")
+            errors.append(f"{file.name}: not in places.json")
         if size_with_alpha(data) != (SIDE, SIDE) or len(data) > MASK_BYTES:
             errors.append(f"{file.name}: {size_with_alpha(data)}, {len(data)} bytes")
     errors += [f"{card}: in OWN, but has a mask" for card in OWN if (HEROES / f"{card}.webp").exists()]

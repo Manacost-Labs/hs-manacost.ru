@@ -715,10 +715,15 @@ $page = page('/archetypes/c-thun-druid/');
 check(str_contains($page, 'hs-cat-head--own"><img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/scenes/druid-' . (crc32($signature) % 3) . '.webp?ver='), 'The hero stands in a scene of the class');
 check(1 === substr_count($page, '<picture class="hs-cat-head__hero"'), 'The signature card is the hero of the masthead');
 // The cut-out and its place come from heroes/; a card that is not there keeps its own ground.
-$placed = (array) require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/places.php';
-$with_mask = array_values(array_filter(array_keys($placed), static fn($id) => is_file(dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/' . $id . '.webp')));
-$cut = HS_Section_Masthead::hero_art($with_mask[0], 'mage', 'https://fixture.invalid/a-512.webp')['hero'];
-check(str_contains($cut, '<picture class="hs-cat-head__hero" style="--x:') && str_contains($cut, ';mask-image:url(/wp-content/mu-plugins/heroes/' . $with_mask[0] . '.webp?ver='), 'The mask is asked from the host of the page');
+$heroes = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-manacost-category-archive/heroes/';
+$places = json_decode((string) file_get_contents($heroes . 'places.json'), true);
+foreach ([true, false] as $masked) {
+    $card = current(array_filter(array_keys($places), static fn($id) => $masked === is_file($heroes . $id . '.webp') && $places[$id][0] !== $places[$id][1]));
+    $hero = HS_Section_Masthead::hero_art($card, 'mage', 'https://fixture.invalid/a-512.webp')['hero'];
+    check(str_starts_with($hero, sprintf('<picture class="hs-cat-head__hero" style="--x:%s;--y:%s;--light:#%s"><img src="https://fixture.invalid/a-512.webp"', ...$places[$card])), 'The place of the head comes from the list');
+    check($masked === str_contains($hero, 'mask'), 'Only a card with a cut-out gets a mask: a missing one would hide the picture');
+    check(!$masked || str_contains($hero, ';mask-image:url(/wp-content/mu-plugins/heroes/' . $card . '.webp?ver='), 'The mask is asked from the host of the page');
+}
 $newer = HS_Section_Masthead::hero_art('NEW_001', 'mage', 'https://fixture.invalid/a-512.webp', 'https://fixture.invalid/a-512.avif')['hero'];
 check('<picture class="hs-cat-head__hero"><source type="image/avif" srcset="https://fixture.invalid/a-512.avif"><img src="https://fixture.invalid/a-512.webp" width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>' === $newer, 'A newer card needs no mask');
 check(null === HS_Section_Masthead::hero_art('NEW_001', 'neutral', 'https://fixture.invalid/a-512.webp') && null === HS_Section_Masthead::hero_art('NEW_001', '../mage', 'https://fixture.invalid/a-512.webp'), 'No scene, no head');

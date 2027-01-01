@@ -1,6 +1,7 @@
 """Head pictures: every page has its own hero, drawn by ops/page-heads/build.py and cuts.py."""
 
 import importlib.util
+import json
 import re
 import subprocess
 import unittest
@@ -26,11 +27,8 @@ class PageHeadsTest(unittest.TestCase):
     def test_heroes_of_cards_have_a_place_and_a_scene(self):
         result = subprocess.run(["python3", "-B", str(BUILDER.with_name("cuts.py")), "--check"], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        listed = subprocess.run(
-            ["php", "-r", "define('ABSPATH', 1); echo count(require $argv[1]);", str(WORDPRESS / "mu-plugins/hs-manacost-category-archive/heroes/places.php")],
-            capture_output=True, text=True, timeout=30,
-        )
-        self.assertGreater(int(listed.stdout), 500, listed.stderr)
+        places = json.loads((WORDPRESS / "mu-plugins/hs-manacost-category-archive/heroes/places.json").read_text(encoding="utf-8"))
+        self.assertGreater(len(places), 500)
 
     def test_every_picture_is_shown_by_a_page(self):
         sources = [*WORDPRESS.glob("mu-plugins/**/*.php"), WORDPRESS / "plugins/hs-parses-graphs-wp/radar-page.php"]

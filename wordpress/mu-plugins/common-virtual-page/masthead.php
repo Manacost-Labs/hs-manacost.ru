@@ -183,11 +183,13 @@ final class HS_Section_Masthead {
 	 */
 	private static function hero( string $card, string $src, string $avif ): string {
 		static $places = null;
-		$folder        = dirname( __DIR__ ) . '/' . self::HEROES;
-		$places      ??= (array) require $folder . 'places.php';
-		$place         = $places[ $card ] ?? null;
-		$style         = '';
-		$cut           = '';
+
+		$folder = dirname( __DIR__ ) . '/' . self::HEROES;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of this module, not a remote address.
+		$places ??= is_readable( $folder . 'places.json' ) ? (array) json_decode( (string) file_get_contents( $folder . 'places.json' ), true ) : array();
+		$place = $places[ $card ] ?? null;
+		$style = '';
+		$cut   = '';
 		if ( is_array( $place ) ) {
 			list( $x, $y, $light ) = $place;
 			$style                 = ' style="' . esc_attr( '--x:' . (float) $x . ';--y:' . (float) $y . ';--light:#' . $light ) . '"';
@@ -211,7 +213,7 @@ final class HS_Section_Masthead {
 	 */
 	public static function drop_stale_hints( $html ) {
 		$body = is_string( $html ) ? (string) stristr( $html, '<body' ) : '';
-		if ( ! str_contains( $body, '/' . self::HEADS ) ) {
+		if ( ! str_contains( $body, '/' . self::HEADS ) && ! str_contains( $body, '/' . self::SCENES ) ) {
 			return $html;
 		}
 		return preg_replace_callback(
