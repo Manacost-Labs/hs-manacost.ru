@@ -82,7 +82,7 @@ HEADS = {
     "leaderboards": Head([Figure("HERO_11b", 0.4, 0.28, 600, x=800, y=186), Figure("HERO_01aa", 0.52, 0.3, 860, x=1270)], "WON_015", hue=192),
     "streamers": Head([Figure("ETC_395", 0.38, 0.42, 820, y=164)], "BE_251"),
     "authors": Head([Figure("DAL_566", 0.33, 0.29, 700, x=800, y=186), Figure("BGDUO31_208", 0.38, 0.31, 800)], "REV_797"),
-    "assets": Head([Figure("TOY_703", 0.38, 0.4, 760, y=200)], "TOY_507"),
+    "assets": Head([Figure("TOY_703", 0.38, 0.4, 760, y=200, inset=(0, 0.01))], "TOY_507"),
     "cosmetics": Head([Figure("ETC_420", 0.2, 0.31, 1000)], "VAC_334", hue=300),
     "patches": Head([Figure("EX1_083", 0.42, 0.34, 900, inset=(0, 0.07))], "REV_362"),
     "arena": Head([Figure("AT_128", 0.415, 0.37, 900)], "WON_015", 0.3),
@@ -129,7 +129,7 @@ HEADS = {
     "anti-guides": Head([Figure("NEW1_040", 0.5, 0.4, 820, inset=(0.09, 0))], "TTN_465"),
     "newbies": Head([Figure("KAR_114", 0.37, 0.24, 1050)], "CATA_301"),
     "adventure": Head([Figure("LOE_076", 0.49, 0.34, 820)], "TLC_100t3"),
-    "cheap": Head([Figure("JAIL_852", 0.41, 0.28, 900)], "DEEP_019"),
+    "cheap": Head([Figure("JAIL_852", 0.41, 0.28, 900, inset=(0, 0.01))], "DEEP_019"),
     "analytics": Head([Figure("CS2_023", 0.5, 0.42, 860)], "VAC_425"),
     "mercenaries": Head([Figure("HERO_05d", 0.43, 0.34, 820)], "WON_053t7"),
     "arena-articles": Head([Figure("BAR_078", 0.56, 0.3, 1000)], "WON_053t4"),
@@ -396,7 +396,10 @@ def main() -> int:
                 data = encode(picture if width == WIDTH else picture.resize((width, height), Image.LANCZOS), budget)
                 (FOLDER / f"{key}-{width}.webp").write_bytes(data)
                 print(f"{key}-{width}.webp {len(data)}", flush=True)
-        for name, head in ({} if options.keys else class_locations()).items():
+        drawn = [HEADS[key] for key in options.keys or HEADS]
+        for name, head in class_locations().items():
+            if head not in drawn:
+                continue
             light = location(studio, head.scene, head.top, BAND[:2])
             data = encode(Image.fromarray((light * 255 + 0.5).astype("uint8")), BAND[2])
             (LOCATIONS / f"{name}.webp").write_bytes(data)

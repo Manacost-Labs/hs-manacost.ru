@@ -603,7 +603,7 @@ for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
 	check(title === (width < 768 ? '22px' : '34px'), 'Category title size at ' + width);
 	const art = await page.locator('.hs-cat-head__art').evaluate(el => [el.offsetWidth, el.parentElement.offsetWidth, el.parentElement.offsetHeight]);
-	check(Math.abs(art[0] - (width < 768 ? 650 : Math.min(960, art[1] * 0.83))) <= 1, 'Responsive category art at ' + width);
+	check(Math.abs(art[0] - (width < 768 ? 650 : width < 1024 ? art[1] : Math.min(960, art[1] * 0.83))) <= 1, 'Responsive category art at ' + width);
 	check(width < 360 || art[2] === (width < 768 ? 176 : 224), 'One height of the head at ' + width + ': ' + art[2]);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
 	await page.locator('.hs-bgh-card__link').first().click();
