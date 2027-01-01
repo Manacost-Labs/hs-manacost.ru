@@ -58,7 +58,7 @@ final class HS_Authors_Render {
 	 * @phpstan-param Guest $guest
 	 */
 	private static function guest( array $guest, bool $eager ): string {
-		$art   = HS_Category_Archive::art( $guest['art'], HS_Archetypes_Render::category_base() );
+		$art   = HS_Category_Archive::shared_art( $guest['art'], HS_Archetypes_Render::category_base() );
 		$text  = HS_Card_Image::avatar( $guest['photo'], $guest['name'], 76 )
 			. '<div class="hs-au-name"><h2>' . esc_html( $guest['name'] ) . '</h2>' . ( '' === $guest['title'] ? '' : '<small>' . esc_html( $guest['title'] ) . '</small>' ) . '</div>';
 		$links = '';

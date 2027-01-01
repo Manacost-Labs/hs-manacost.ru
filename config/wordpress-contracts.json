@@ -8428,7 +8428,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 461
+        "line": 468
       },
       {
         "name": "td_011",

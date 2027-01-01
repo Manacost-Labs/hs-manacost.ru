@@ -12,6 +12,12 @@ require_once __DIR__ . '/parts.php';
 /** Server-rendered controls and results. */
 final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 
+	/** Head picture of the directory and of a profile without decks. */
+	public const LIST_ART = array(
+		'standard' => 'streamers',
+		'wild'     => 'streamers',
+	);
+
 	/** Broadcasts shown before the «ещё» list. */
 	private const LIVE_SHOWN = 3;
 
@@ -27,7 +33,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			$head = self::profile_head( $view );
 			$html = self::profile( $view, $args );
 		} else {
-			$head = self::section_head( 'Стримеры Hearthstone', 'streamers', HS_Streamers_Seo::trail(), self::directory_desc( $view ) );
+			$head = self::section_head( 'Стримеры Hearthstone', self::LIST_ART['standard'], HS_Streamers_Seo::trail(), self::directory_desc( $view ) );
 			$html = self::directory( $view, $args );
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
@@ -95,10 +101,14 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		}
 		$hero  = HS_Streamers_Parts::favourite( $view['favourites'] );
 		$desc  = null !== ( $player['followers'] ?? null ) ? HS_Streamers_Parts::followers( (int) $player['followers'] ) . ' на Twitch' : 'Twitch';
-		$image = array(
-			'kind' => 'class',
-			'src'  => HS_Streamers_Parts::hero_art( $hero, $player['slug'] ),
-		) + self::class_art( $hero, 'standard' );
+		$image = '' === $hero ? self::list_art( 'standard' ) : array(
+			'kind'   => 'class',
+			'src'    => HS_Streamers_Parts::hero_art( $hero, $player['slug'] ),
+			'srcset' => '',
+			'sizes'  => '',
+			'width'  => 512,
+			'height' => 512,
+		);
 		return self::masthead( $player['name'], HS_Streamers_Seo::trail(), $image, '', $desc, array(), HS_Streamers_Parts::avatar( $player, 88 ), '<dl class="hs-stream-facts">' . $list . '</dl>' );
 	}
 
