@@ -218,7 +218,7 @@ try {
 	await slow.locator('#hsa-search').fill('несуществующее');
 	assert.equal(await button.evaluate(node => node.isConnected), false);
 	arrive();
-	await slow.waitForFunction(node => node.querySelector('img').naturalWidth > 0, button);
+	await slow.waitForFunction(node => node.querySelector('img').complete && node.querySelector('img').naturalWidth > 0, button);
 	await slow.locator('#hsa-search').fill('');
 	assert.deepEqual(await button.evaluate(node => [node.isConnected, node.querySelector('img').hasAttribute('data-hs-skeleton')]), [true, false]);
 	await slow.close();

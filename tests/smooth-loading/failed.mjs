@@ -151,6 +151,7 @@ try {
   asked.splice(0);
   await tab.locator('[name="hs_class"][value=""]').check();
   await line('#hs-decks-filter-form').waitFor({ state: 'detached' });
+  await tab.waitForTimeout(600); // Longer than the pause before a filter asks.
   assert.deepEqual(asked, []);
   assert.deepEqual(errors, []);
   console.log('Failed answers: theme blocks, Arena feed, deck feed, line, retry: PASS');

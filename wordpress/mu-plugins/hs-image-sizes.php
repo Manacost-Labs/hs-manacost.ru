@@ -71,7 +71,7 @@ final class HS_Image_Sizes {
 		$unknown = false;
 		$changed = false;
 		$tag     = new WP_HTML_Tag_Processor( $content );
-		while ( $tag->next_tag( 'img' ) ) {
+		while ( $tag->next_tag( array( 'tag_name' => 'img' ) ) ) {
 			$url = self::address( $tag );
 			if ( '' === $url ) {
 				continue;
@@ -110,7 +110,7 @@ final class HS_Image_Sizes {
 		$rest     = false;
 		$deadline = time() + self::RUN_SECONDS;
 		$tag      = new WP_HTML_Tag_Processor( $post->post_content );
-		while ( $tag->next_tag( 'img' ) ) {
+		while ( $tag->next_tag( array( 'tag_name' => 'img' ) ) ) {
 			$url = self::address( $tag );
 			$key = self::key( $url );
 			if ( '' === $url || isset( $sizes[ $key ] ) ) {
@@ -149,9 +149,7 @@ final class HS_Image_Sizes {
 	 * @param string $content Article text.
 	 */
 	private static function is_readable( string $content ): bool {
-		$check = array( 'HS_Article_Image_Frame', 'has_tag_in_shortcode_attributes' );
-
-		return false !== stripos( $content, '<img' ) && is_callable( $check ) && ! $check( $content );
+		return false !== stripos( $content, '<img' ) && class_exists( 'HS_Article_Image_Frame', false ) && ! HS_Article_Image_Frame::has_tag_in_shortcode_attributes( $content );
 	}
 
 	/**
@@ -173,7 +171,8 @@ final class HS_Image_Sizes {
 		}
 		$url = trim( (string) $tag->get_attribute( 'src' ) );
 		if ( str_starts_with( $url, '/' ) && ! str_starts_with( $url, '//' ) ) {
-			$url = home_url( $url );
+			// The .ru address on the mirror too: the sizes are kept under it.
+			$url = 'https://' . self::PAGES[0] . $url;
 		}
 		$url  = (string) preg_replace( '#^(?:http:)?//#i', 'https://', $url );
 		$host = wp_parse_url( $url, PHP_URL_HOST );

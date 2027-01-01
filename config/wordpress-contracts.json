@@ -2420,7 +2420,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-image-sizes.php",
-        "line": 200
+        "line": 199
       },
       {
         "name": "_hs_link_only",
@@ -10109,7 +10109,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-image-sizes.php",
-        "line": 229
+        "line": 228
       },
       {
         "name": "hs_jobs_hourly",

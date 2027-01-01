@@ -35,7 +35,7 @@ function get_queried_object_id() { return 'list' === $GLOBALS['place'] ? 3 : 7; 
 function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
 function get_post_status($id) { return $GLOBALS['posts'][$id]->post_status ?? 'publish'; }
 function get_permalink($post) { return 'https://hs-manacost.ru/guide/'; }
-function home_url($path) { return 'https://hs-manacost.ru' . $path; }
+function home_url($path) { return 'https://hs-manacost.com' . $path; }
 function rocket_clean_files($urls) { $GLOBALS['cleaned'] = array_merge($GLOBALS['cleaned'], $urls); }
 function wp_next_scheduled($hook, $args) { return in_array([$hook, $args], $GLOBALS['queued'], true) ? 1 : false; }
 function wp_schedule_single_event($time, $hook, $args) { $GLOBALS['queued'][] = [$hook, $args]; $GLOBALS['times'][] = $time - time(); }
