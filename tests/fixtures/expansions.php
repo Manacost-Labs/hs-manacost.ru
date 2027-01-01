@@ -342,7 +342,11 @@ check(str_contains($shortcode(['version'=>'37.2.2','card'=>'BG32_235']), 'data-c
 check($shortcode(['version'=>'../page','card'=>'BG32_235']) === '' && $shortcode(['version'=>'37.2.2','card'=>'missing']) === '', 'Reject unknown versions and cards');
 check(substr_count($archive, '<h1') === 1 && str_contains($archive, 'Патчи Hearthstone'), 'Single archive heading');
 check(substr_count($archive, '<li class="hs-exp-card') === 326 && substr_count($archive, 'class="hs-exp-card__shade"') === 326, 'Native season tiles with hover shade');
-check(str_contains($archive, 'href="https://hs-manacost.ru/patches/37.2.2/"') && str_contains($archive, 'patches/tiles/37.2.2.jpg'), 'Actual release artwork');
+check(str_contains($archive, 'href="https://hs-manacost.ru/patches/37.2.2/"') && str_contains($archive, 'patches/tiles/37.2.2.webp'), 'Actual release artwork');
+foreach (glob($base . 'patches/tiles/*.webp') as $light) {
+    $original = current(glob(substr($light, 0, -4) . '{jpg,png}', GLOB_BRACE));
+    check($original && array_slice(getimagesize($light), 0, 2) === array_slice(getimagesize($original), 0, 2) && filesize($light) * 1.5 < filesize($original), 'The light banner is the same picture: ' . basename($light));
+}
 check(str_contains($shortcode(['version'=>'1.2.0.6485','card'=>'CS2_237']), 'data-change='), 'Historic article embeds');
 check(substr_count($archive, 'href="https://hs-manacost.ru/patches/') === 190, 'All releases with source links');
 check(HS_Expansions_Seo::canonical('') === 'https://hs-manacost.ru/patches/', 'Archive canonical');
@@ -360,10 +364,11 @@ check(str_contains($detail, 'data-field="classes" value="mage" aria-label="Ма�
 ob_start();
 HS_Expansions_Page::head();
 $detailHead = ob_get_clean();
-check(substr_count($detailHead, 'rel="preload"') === 1 && str_contains($detailHead, 'patches/tiles/37.2.2.jpg'), 'Only the actual patch header gets image priority');
+check(substr_count($detailHead, 'rel="preload"') === 1 && str_contains($detailHead, 'patches/tiles/37.2.2.webp'), 'Only the actual patch header gets image priority');
 [$file, $width, $height] = HS_Patch_Archive::catalog()['37.2.2']['cover'];
-check(str_contains($detail, $file . '" alt="" width="' . $width . '" height="' . $height . '"'), 'The header art tells its real size');
+check(str_contains($detail, HS_Patch_Archive::picture($file) . '" alt="" width="' . $width . '" height="' . $height . '"'), 'The header art tells its real size');
 check(str_contains($detail, 'Сильвар-серфер') && str_contains($detail, '24323167') && !str_contains($detail, 'hp-gallery'), 'Server renders selected cards only');
+check(1 === preg_match('~<div data-hs-modes role="group"[^>]*>(.*?)</div>~s', $detail, $row) && substr_count($row[1], 'data-hs-mode=') > 1 && str_contains($detail, 'class="hp-find" aria-expanded'), 'The controls stand in their place before the script');
 check(HS_Expansions_Seo::canonical('') === 'https://hs-manacost.ru/patches/37.2.2/' && str_contains(HS_Expansions_Seo::title(''), '37.2.2'), 'Patch canonical and title');
 check(HS_Expansions_Seo::item_list('patch', 'patches')['numberOfItems'] === HS_Patch_Archive::catalog()['37.2.2']['count'], 'Card schema');
 $_SERVER['REQUEST_URI'] = '/expansions/';

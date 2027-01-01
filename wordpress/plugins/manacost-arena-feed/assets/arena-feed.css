@@ -1023,6 +1023,28 @@ body.maf-lightbox-open {
     .maf-image-link {
         margin: 0 -14px;
     }
+
+    /* Page numbers take one row, «Назад» and «Вперёд» share the next one. */
+    .maf-pagination {
+        gap: 6px 4px;
+        reading-flow: flex-visual; /* The keyboard follows the rows as they look. */
+    }
+
+    .maf-page-btn {
+        min-width: 34px;
+        padding: 0 6px;
+    }
+
+    .maf-pagination::after {
+        content: "";
+        flex: 0 0 100%;
+        order: 1;
+    }
+
+    .maf-pagination > :is(:first-child, :last-child) {
+        flex: 1 1 40%;
+        order: 2;
+    }
 }
 
 @media (max-width: 720px) {

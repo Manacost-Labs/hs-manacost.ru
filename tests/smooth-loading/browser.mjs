@@ -18,6 +18,8 @@ const loader = `window.start = id => { const img = document.getElementById(id); 
   img.addEventListener('load', done('lazyloaded')); img.addEventListener('error', done('error')); img.src = img.dataset.lazySrc; };`;
 // The cover of an article: marked by the server as lazy, then made eager by manacost-article-cover.
 const cover = '<img id="cover" data-hs-skeleton data-no-lazy="1" fetchpriority="high" loading="eager" src="/cover.svg" width="300" height="200" alt="">';
+// A card of a tool: its markup brings the mark, so it is there before any script and in lists that come later.
+const card = (id, loading = 'lazy') => `<img id="${id}" data-hs-skeleton="card" src="/${id}.svg" loading="${loading}" width="256" height="388" alt="">`;
 const eager = id => native(id).replace(' loading="lazy"', '');
 const spy = `window.faded = []; const animate = Element.prototype.animate;
   Element.prototype.animate = function (...call) { faded.push(this.id); return animate.apply(this, call); };
@@ -29,7 +31,7 @@ const page = script => `<!doctype html><html lang="ru"><head><meta charset="utf-
 ${cover}<div class="td-post-content">${native('first')}${rocket('top')}${eager('soon')}${gap}
 ${rocket('rocket', 'style="object-position:50% 20%"')}${rocket('rocket-lost')}
 ${native('native')}${native('dim', 300, 200, 'style="opacity:.5"')}${native('native-lost')}${native('icon', 32, 32)}<img id="inline" width="300" height="200" alt=""></div>
-${native('foreign')}${script}</body></html>`;
+${native('foreign')}${card('card')}${card('card-lost')}${script}</body></html>`;
 
 let gates = new Map();
 /** Pictures wait for release(), so the skeleton can be looked at. */
@@ -45,7 +47,7 @@ const server = createServer(async (request, response) => {
   const id = request.url.slice(1).replace('.svg', '');
   await gate(id).ready;
   if (id.endsWith('lost')) return response.writeHead(404).end();
-  return response.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="100%" height="100%" fill="#7a5"/></svg>');
+  return response.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }).end(`<svg xmlns="http://www.w3.org/2000/svg" ${id === 'card' ? 'width="512" height="776"' : 'width="600" height="400"'}><rect width="100%" height="100%" fill="#7a5"/></svg>`);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -54,7 +56,7 @@ const look = (tab, id) => tab.evaluate(name => {
   const image = document.getElementById(name);
   const style = getComputedStyle(image);
   const box = image.getBoundingClientRect();
-  return { marked: image.hasAttribute('data-hs-skeleton'), tone: style.backgroundColor, position: style.objectPosition, pulse: style.animationName, opacity: style.opacity, box: [box.width, box.height] };
+  return { marked: image.hasAttribute('data-hs-skeleton'), tone: style.backgroundColor, position: style.objectPosition, pulse: style.animationName, clip: style.clipPath, opacity: style.opacity, box: [box.width, box.height] };
 }, id);
 const settled = (tab, id) => tab.waitForFunction(name => {
   const image = document.getElementById(name);
@@ -69,10 +71,12 @@ try {
     for (const reducedMotion of ['no-preference', 'reduce']) {
       gates = new Map();
       const where = `${engine}, ${reducedMotion}`;
-      const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion });
+      // The reader changes the setting after the page has opened.
+      const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: reducedMotion === 'reduce' ? 'no-preference' : 'reduce' });
       const errors = [];
       tab.on('pageerror', error => errors.push(error.message));
       await tab.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      await tab.emulateMedia({ reducedMotion });
 
       // The first screen shows native pictures at once; only what WP Rocket holds back has a skeleton.
       assert.equal((await look(tab, 'first')).marked, false, `a picture of the first screen is never held back, ${where}`);
@@ -98,17 +102,25 @@ try {
         [TONE, '780px 0px', reducedMotion === 'reduce' ? 'none' : 'hs-skeleton-tone', [300, 200]],
         `a picture on its way is a calm box, ${where}`);
 
-      release('rocket', 'rocket-lost', 'native', 'native-lost', 'dim', 'icon', 'foreign');
+      const shape = await look(tab, 'card');
+      assert.deepEqual([shape.tone, shape.position, shape.box], [TONE, '780px 0px', [256, 388]], `a card waits in its place, ${where}`);
+      assert.match(shape.clip, /^inset\(13% 8% 7% 6% round 7% \/ 5%\)$/, `the ground has the shape of a card, ${where}`);
+
+      release('card', 'card-lost', 'rocket', 'rocket-lost', 'native', 'native-lost', 'dim', 'icon', 'foreign');
       for (const id of ['rocket', 'rocket-lost', 'native', 'native-lost', 'dim']) await settled(tab, id);
+      await tab.evaluate(() => document.getElementById('card-lost').scrollIntoView());
+      for (const id of ['card', 'card-lost']) await settled(tab, id);
       const ready = await look(tab, 'rocket');
       assert.deepEqual([ready.tone, ready.position, ready.pulse, ready.opacity, ready.box], [CLEAR, '50% 20%', 'none', '1', [300, 200]],
         `nothing of the skeleton is left on a ready picture, ${where}`);
       assert.equal((await look(tab, 'dim')).opacity, '0.5', `a component keeps its own opacity, ${where}`);
-      for (const id of ['rocket-lost', 'native-lost']) {
+      const seenCard = await look(tab, 'card');
+      assert.deepEqual([seenCard.tone, seenCard.position, seenCard.clip], [CLEAR, '50% 50%', 'none'], `a ready card is not cut, ${where}`);
+      for (const id of ['rocket-lost', 'native-lost', 'card-lost']) {
         const lost = await look(tab, id);
         assert.deepEqual([lost.tone, lost.pulse], [CLEAR, 'none'], `${id} does not pretend to load for ever, ${where}`);
       }
-      assert.deepEqual((await tab.evaluate(() => faded)).sort(), reducedMotion === 'reduce' ? [] : ['dim', 'native', 'rocket'],
+      assert.deepEqual((await tab.evaluate(() => faded)).sort(), reducedMotion === 'reduce' ? [] : ['card', 'dim', 'native', 'rocket'],
         `each late picture fades in once, ${where}`);
       if (engine === 'chromium') assert.equal(await tab.evaluate(() => shifts), 0, `nothing moves, ${where}`);
       assert.deepEqual(errors, [], where);
@@ -118,7 +130,7 @@ try {
     // A file that fails in the middle of the pulse. Chromium counted a shift here while the pulse was an opacity animation.
     if (engine === 'chromium') {
       gates = new Map();
-      release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign');
+      release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign', 'card', 'card-lost');
       const pulse = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
       await pulse.goto(`${origin}/`, { waitUntil: 'load' });
       await pulse.evaluate(() => { document.getElementById('rocket').scrollIntoView(); start('rocket-lost'); });
@@ -144,10 +156,12 @@ try {
 
     // Without scripts nobody could take the mark off, so native pictures never get it.
     gates = new Map();
-    release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign');
+    release('cover', 'first', 'soon', 'native', 'dim', 'native-lost', 'icon', 'foreign', 'card', 'card-lost');
     const plain = await browser.newPage({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
     await plain.goto(`${origin}/`, { waitUntil: 'load' });
     assert.equal(await plain.locator('#native[data-hs-skeleton]').count(), 0, `${engine}: no skeleton without scripts`);
+    const still = await look(plain, 'card');
+    assert.deepEqual([still.tone, still.position, still.clip], [CLEAR, '50% 50%', 'none'], `${engine}: a card is not hidden without scripts`);
     await plain.locator('#cover').scrollIntoViewIfNeeded();
     const seen = (await plain.locator('#cover').screenshot()).toString('base64');
     assert.equal(seen, (await plain.locator('#first').screenshot()).toString('base64'), `${engine}: the cover is on the screen without scripts`);

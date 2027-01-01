@@ -150,6 +150,44 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
             ["thumbnail", "td_218x150", "td_741x486"],
         )
 
+    def test_command_line_import_without_sizes_gets_them_in_the_background(self) -> None:
+        cases = {
+            'import': {'width': 1400, 'height': 2600, 'sizes': {}},
+            'no key': {'width': 1400, 'height': 2600},
+            'complete': {'width': 1400, 'height': 2600, 'sizes': {'medium': {}}},
+            'icon': {'width': 64, 'height': 64, 'sizes': {}},
+        }
+        result = self.run_php(f"""
+        define('ABSPATH', '/');
+        {REQUEST_HELPERS}
+        function add_filter(...$args) {{}}
+        function add_action(...$args) {{}}
+        function wp_doing_ajax() {{ return false; }}
+        function wp_attachment_is_image($id) {{ return true; }}
+        function wp_get_registered_image_subsizes() {{ return ['medium' => [], 'td_696x0' => []]; }}
+        function as_enqueue_async_action($hook, $args, ...$rest) {{ $GLOBALS['queued'][] = $args; }}
+        require {json.dumps(str(PLUGIN))};
+        $_SERVER['SCRIPT_FILENAME'] = '/usr/local/bin/wp';
+        $out = [];
+        foreach (json_decode({json.dumps(json.dumps(cases))}, true) as $name => $metadata) {{
+            $GLOBALS['queued'] = [];
+            $same = HS_Media_Upload_Accelerator::queue_after_metadata($metadata, 42) === $metadata;
+            HS_Media_Upload_Accelerator::flush_pending_queue();
+            $out[$name] = [$same, $GLOBALS['queued']];
+        }}
+        HS_Media_Upload_Accelerator::queue_after_metadata(['width' => 1400, 'height' => 2600], 43, 'update');
+        HS_Media_Upload_Accelerator::flush_pending_queue();
+        $out['update'] = [true, $GLOBALS['queued']];
+        echo json_encode($out);
+        """)
+        self.assertEqual(result, {
+            'import': [True, [[42, 0]]],
+            'no key': [True, [[42, 0]]],
+            'complete': [True, []],
+            'icon': [True, []],
+            'update': [True, []],
+        })
+
     def test_burst_upload_queues_each_deferred_attachment_without_global_uniqueness(self) -> None:
         script = f"""
         define('ABSPATH', '/');

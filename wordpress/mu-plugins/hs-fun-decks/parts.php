@@ -34,10 +34,10 @@ final class HS_Fun_Decks_Parts extends HS_Archetypes_Render_Parts {
 		}
 		$fields = '';
 		if ( $filled && class_exists( 'HS_Card_Library_Render' ) ) {
-			// The search works on the printed decks, so it waits for the script and never reaches the address.
+			// The search works on the printed decks: without scripts page.css hides it, and it never reaches the address.
 			$fields = str_replace(
 				array( '<label ', ' name="q"' ),
-				array( '<label hidden data-hs-fun-search="' . esc_attr( $mode . '-' . $hero ) . '" ', '' ),
+				array( '<label data-hs-fun-search="' . esc_attr( $mode . '-' . $hero ) . '" ', '' ),
 				HS_Card_Library_Render::search_field( '', 'Колода или карта' )
 			)
 				. HS_Card_Library_Render::select( 'sort', 'Сортировка', HS_Fun_Decks_Page::SORTS, $sort, 'score' )

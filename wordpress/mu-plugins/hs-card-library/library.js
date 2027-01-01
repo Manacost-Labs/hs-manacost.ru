@@ -603,6 +603,14 @@
 		batch.queue.push({ part: node, tail: tail });
 	}
 
+	// A file that came while its card waited off the page told nobody, so the placeholder would stay.
+	function arrived(item) {
+		item.querySelectorAll('img[data-hs-skeleton]').forEach(function (image) {
+			if (image.complete && image.naturalWidth) image.removeAttribute('data-hs-skeleton');
+		});
+		return item;
+	}
+
 	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
 	// cancelled and leave this list on screen); a list a newer swap has replaced is skipped.
 	function appendRest(queue, done) {
@@ -615,7 +623,7 @@
 					});
 				} else if (entry.list.isConnected) {
 					entry.list.append.apply(entry.list, entry.items.splice(0).map(function (item) {
-						return document.adoptNode(item);
+						return document.adoptNode(arrived(item));
 					}));
 				}
 			});
@@ -637,7 +645,7 @@
 		} else {
 			var fragment = document.createDocumentFragment();
 			next.items.splice(0, BATCH).forEach(function (item) {
-				fragment.appendChild(item);
+				fragment.appendChild(arrived(item));
 			});
 			next.list.appendChild(fragment);
 			if (!next.items.length) {
@@ -875,8 +883,16 @@
 	/* ---------- Navigation ---------- */
 
 	function parse(part) {
-		var doc = new DOMParser().parseFromString(part.html, 'text/html');
-		return { next: doc.getElementById('hscl-root') };
+		var next = new DOMParser().parseFromString(part.html, 'text/html').getElementById('hscl-root');
+		var waiting = next ? next.querySelectorAll('img[data-hs-skeleton]') : [];
+		if (waiting.length) {
+			// A picture already shown has lost its loading mark; with it the same part would count as changed.
+			var shown = new Set(Array.from(root.querySelectorAll('img:not([data-hs-skeleton])'), function (image) { return image.getAttribute('src'); }));
+			waiting.forEach(function (image) {
+				if (shown.has(image.getAttribute('src'))) image.removeAttribute('data-hs-skeleton');
+			});
+		}
+		return { next: next };
 	}
 
 	// A tab can replace the whole library. Measure its anchor and restore focus after the

@@ -239,7 +239,7 @@ final class HS_Arena_Legendaries_Render {
 			. '<img class="hs-alg-group__art" src="' . esc_url( self::ART . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="256" decoding="async" fetchpriority="low"' . $loading . '>'
 			. '<h2 class="hs-alg-group__name" id="hs-alg-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</h2>'
 			. '<a class="hs-alg-group__card" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
-			. '<img src="' . esc_url( self::render( $id, 256 ) ) . '" alt="' . esc_attr( $label . ( 'neutral' === $class ? '' : ', ' . HS_Arena_Legendaries_Data::CLASSES[ $class ] ) ) . '" width="256" height="388" decoding="async"' . $loading . '></a>'
+			. '<img src="' . esc_url( self::render( $id, 256 ) ) . '" alt="' . esc_attr( $label . ( 'neutral' === $class ? '' : ', ' . HS_Arena_Legendaries_Data::CLASSES[ $class ] ) ) . '" width="256" height="388" data-hs-skeleton="card" decoding="async"' . $loading . '></a>'
 			. self::panel( $group['cards'], $eager )
 			. self::stats( $group['stats']['all'] )
 			. '</div></article></li>';

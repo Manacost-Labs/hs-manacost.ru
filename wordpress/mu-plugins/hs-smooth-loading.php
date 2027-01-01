@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: HS Smooth Loading
- * Description: Пока картинка грузится, на её месте спокойная серая заготовка того же размера, затем картинка плавно проявляется. Картинки подгружаются заранее, подвал не меняет высоту страницы.
- * Version: 1.0.0
+ * Description: Пока картинка грузится, на её месте спокойная серая заготовка того же размера, затем картинка плавно проявляется. Если список не загрузился, об этом сказано под ним. Подвал не меняет высоту страницы.
+ * Version: 1.1.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
@@ -54,13 +54,13 @@ final class HS_Smooth_Loading {
 
 	/** Print the skeleton rules in the head, so they work from the first paint, and the fade in the footer. */
 	public static function enqueue(): void {
-		wp_register_style( 'hs-smooth-loading', false, array(), '1.0.0' );
+		wp_register_style( 'hs-smooth-loading', false, array(), '1.1.0' );
 		wp_enqueue_style( 'hs-smooth-loading' );
 		wp_add_inline_style( 'hs-smooth-loading', (string) preg_replace( '~\s+~', ' ', self::asset( 'smooth-loading.css' ) ) );
 
-		wp_register_script( 'hs-smooth-loading', false, array(), '1.0.0', array( 'in_footer' => true ) );
+		wp_register_script( 'hs-smooth-loading', false, array(), '1.1.0', array( 'in_footer' => true ) );
 		wp_enqueue_script( 'hs-smooth-loading' );
-		wp_add_inline_script( 'hs-smooth-loading', self::asset( 'smooth-loading.js' ) );
+		wp_add_inline_script( 'hs-smooth-loading', self::asset( 'smooth-loading.js' ) . "\n" . self::asset( 'failed.js' ) );
 	}
 
 	/**

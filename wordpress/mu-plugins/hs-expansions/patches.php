@@ -149,6 +149,16 @@ final class HS_Patch_Archive {
 		return '<span class="hp-embed" data-base="' . esc_url( plugin_dir_url( __FILE__ ) . 'patches/' ) . '" data-change="' . esc_attr( (string) wp_json_encode( $item ) ) . '"><a href="' . esc_url( $url ) . '">' . esc_html( $name . ' · ' . $version ) . '</a></span>';
 	}
 
+	/**
+	 * The lighter WebP beside a release banner. Social cards and schema keep the original.
+	 *
+	 * @param string $file Cover of a release, relative to the plugin folder.
+	 */
+	public static function picture( string $file ): string {
+		$light = preg_replace( '~\.(?:jpg|png)$~D', '.webp', $file ) ?? $file;
+		return is_file( __DIR__ . '/' . $light ) ? $light : $file;
+	}
+
 	/** Use the same card markup, shading and motion as the two galleries. */
 	private static function tiles(): string {
 		$years = array();
@@ -157,7 +167,7 @@ final class HS_Patch_Archive {
 			$tile           = array(
 				'slug'  => $version,
 				'name'  => $entry['name'],
-				'image' => $entry['cover'][0],
+				'image' => self::picture( $entry['cover'][0] ),
 				'art'   => array( $entry['cover'][1], $entry['cover'][2] ),
 				'logo'  => null,
 				'label' => $entry['label'],
@@ -248,11 +258,14 @@ final class HS_Patch_Archive {
 		$entry  = self::current();
 		$source = isset( self::catalog()[ $version ] ) ? 'Blizzard' : ( str_contains( $entry['url'], 'wiki.gg/' ) ? 'Hearthstone Wiki' : 'Манакост' );
 		$back   = home_url( '/patches/' ) . '#year-' . substr( $entry['date'], 0, 4 );
-		$html  .= '<div class="hp-controls"><a class="hp-back" href="' . esc_url( $back ) . '">← Все патчи</a><div data-hs-modes hidden role="group" aria-label="Режим">';
-		$html  .= HS_Tool_Controls::mode_buttons( $labels );
-		$html  .= '</div><button type="button" class="hp-find" hidden aria-expanded="false">Поиск</button>';
-		$html  .= '<a id="hp-source" target="_blank" rel="noopener" href="' . esc_url( $entry['url'] ) . '">' . esc_html( $source ) . ' ↗</a></div>';
-		$html  .= '<template class="hp-options">';
+		$cards  = self::cards( $version );
+		// The same choice as cardMode() in patches.js: the row stands in its place before the script starts.
+		$modes = array_unique( array_map( static fn( array $card ): string => 'hs' !== $card['mode'] ? $card['mode'] : ( empty( $card['standard'] ) ? 'wild' : 'standard' ), $cards ) );
+		$html .= '<div class="hp-controls"><a class="hp-back" href="' . esc_url( $back ) . '">← Все патчи</a><div data-hs-modes' . ( count( $modes ) < 2 ? ' hidden' : '' ) . ' role="group" aria-label="Режим">';
+		$html .= HS_Tool_Controls::mode_buttons( array_intersect_key( $labels, array_flip( $modes ) ) );
+		$html .= '</div><button type="button" class="hp-find" aria-expanded="false">Поиск</button>';
+		$html .= '<a id="hp-source" target="_blank" rel="noopener" href="' . esc_url( $entry['url'] ) . '">' . esc_html( $source ) . ' ↗</a></div>';
+		$html .= '<template class="hp-options">';
 		foreach ( HS_Card_Taxonomy::CLASSES as $slug => $info ) {
 			$file  = 'neutral' === $slug ? 'hs-arena-card-tiers/neutral.webp' : 'hs-arena-legendaries/classes/' . $slug . '.webp';
 			$html .= self::option( 'classes', $slug, $info[1], $file );
@@ -266,7 +279,6 @@ final class HS_Patch_Archive {
 			$html .= self::option( 'tribes', $slug, $info[0], $file );
 		}
 		$html .= '</template>';
-		$cards = self::cards( $version );
 		$html .= '<section data-version="' . esc_attr( $version ) . '" class="hp-cards">';
 		$html .= '<script type="application/json" id="hp-snapshot">' . wp_json_encode( $cards, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE ) . '</script>';
 		return $html . self::card_list( $cards ) . '</section></div>';

@@ -202,6 +202,26 @@ try {
 	await touch.locator('#hsa-bases button').first().tap();
 	await touch.locator('#hsa-results').waitFor();
 	assert.match(await touch.locator('#hsa-path img').first().getAttribute('src'), ours, 'The selected card is ours too');
+	// A card that arrives while its button is off the page loses its placeholder too: nobody tells the page about it.
+	const slow = await browser.newPage({ viewport:{ width:1440, height:980 } });
+	let arrive;
+	const late = new Promise(resolve => { arrive = resolve; });
+	await slow.route('**/*', localOnly);
+	await slow.route(/renders\/|constructed-related\//, async route => {
+		await late;
+		await route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"></svg>' });
+	});
+	await slow.goto(url, { waitUntil:'domcontentloaded' });
+	await slow.locator('[data-card="BE_044"]:visible').click();
+	const button = await slow.locator('#hsa-bases button').first().elementHandle();
+	await slow.waitForFunction(node => node.querySelector('img')?.dataset.hsSkeleton === 'card', button);
+	await slow.locator('#hsa-search').fill('несуществующее');
+	assert.equal(await button.evaluate(node => node.isConnected), false);
+	arrive();
+	await slow.waitForFunction(node => node.querySelector('img').complete && node.querySelector('img').naturalWidth > 0, button);
+	await slow.locator('#hsa-search').fill('');
+	assert.deepEqual(await button.evaluate(node => [node.isConnected, node.querySelector('img').hasAttribute('data-hs-skeleton')]), [true, false]);
+	await slow.close();
 	// Our server fails: the spare picture loads once. Both fail: the card stays without a picture, and nothing loops.
 	for (const spare of [true, false]) {
 		const failing = await browser.newPage({ viewport:{ width:390, height:844 } });

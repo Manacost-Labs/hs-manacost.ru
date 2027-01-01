@@ -28,7 +28,7 @@ function render(): void {
 	<main id="hs-bg-strategies" class="<?php echo $row ? 'is-detail' : 'is-list'; ?>">
 		<div class="hs-cat td-container-wrap<?php echo $row ? '' : ' hs-tool-head'; ?>">
 			<section class="hs-cat-head hs-cat-head--wide">
-				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="540" src="<?php echo esc_url( asset( \HS_BG_Strategies::BANNER ) ); ?>" width="1520">
+				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="540" src="<?php echo esc_url( asset( \HS_BG_Strategies::BANNER_LIGHT ) ); ?>" width="1520">
 				<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">
 				<?php if ( $row ) : ?>
 					<a class="return" data-home href="<?php echo esc_url( $root ); ?>"><?php icon( 'left' ); ?> Тир-лист стратегий</a>

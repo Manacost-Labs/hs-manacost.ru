@@ -12,7 +12,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGINS = ROOT / "wordpress/mu-plugins"
 PLUGIN = PLUGINS / "hs-smooth-loading.php"
-SCRIPT = PLUGINS / "hs-smooth-loading/smooth-loading.js"
 THEME_ICONS = ROOT / "wordpress/themes/Newspaper_new/font-newspaper.css"
 PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 PLATE = "src=\"data:image/svg+xml,%3Csvg%20viewBox='0%200%20600%20400'%3E%3C/svg%3E\""
@@ -86,8 +85,8 @@ class SmoothLoadingTest(unittest.TestCase):
         for kind in ("css", "js"):
             self.assertNotIn("/*", printed[kind], "readers do not need comments")
             self.assertNotIn("</", printed[kind], "the text stands inside a tag")
-        self.assertLess(len(printed["css"]) + len(printed["js"]), 4000, "the code is part of every page")
-        self.assertIn("[data-hs-skeleton]:not(.lazyloaded, .error)", printed["css"])
+        self.assertLess(len(printed["css"]) + len(printed["js"]), 5000, "the code is part of every page")
+        self.assertIn('[data-hs-skeleton=""]:not(.lazyloaded, .error)', printed["css"])
 
     def test_movement_is_only_for_those_who_did_not_ask_for_less(self) -> None:
         css = run_php("[call('wp_enqueue_scripts'), $printed['css']]")[1]
@@ -102,9 +101,10 @@ class SmoothLoadingTest(unittest.TestCase):
         self.assertIsNotNone(address)
         self.assertIn(f"url('{address[2]}')", THEME_ICONS.read_text(encoding="utf-8"))
 
-    def test_the_script_is_valid(self) -> None:
-        completed = subprocess.run(["node", "--check", str(SCRIPT)], capture_output=True, text=True)
-        self.assertEqual(completed.returncode, 0, completed.stderr)
+    def test_the_scripts_are_valid(self) -> None:
+        for name in ("smooth-loading.js", "failed.js"):
+            completed = subprocess.run(["node", "--check", str(PLUGINS / "hs-smooth-loading" / name)], capture_output=True, text=True)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
 
 
 if __name__ == "__main__":

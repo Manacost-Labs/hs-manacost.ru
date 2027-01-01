@@ -23,6 +23,13 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 	--fun-link: var(--hs-dark-link, #79b8ec);
 }
 
+/* The search needs page.js. */
+@media (scripting: none) {
+	#hs-fun-decks [data-hs-fun-search] {
+		display: none;
+	}
+}
+
 /* Newspaper gives every list item a left margin and a fixed line. */
 #hs-fun-decks ul,
 #hs-fun-decks li {

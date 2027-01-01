@@ -119,7 +119,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	margin: 0;
 }
 
-#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, button) {
+#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, li > span, button) {
 	display: inline-flex;
 	gap: 6px;
 	align-items: center;
@@ -986,7 +986,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp .hs-bgt-tier { --bgt-tier-ink: color-
 		min-width: 0;
 	}
 
-	#hs-bg-timewarp :is(.hs-bgt-tools, .hs-bgt-switch) .hs-bgt-seg :is(a, span.is-active, button) {
+	#hs-bg-timewarp :is(.hs-bgt-tools, .hs-bgt-switch) .hs-bgt-seg :is(a, span.is-active, li > span, button) {
 		justify-content: center;
 		width: 100%;
 		padding: 6px;
@@ -1070,7 +1070,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp .hs-bgt-tier { --bgt-tier-ink: color-
 }
 
 @media (pointer: coarse) {
-	#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, button) {
+	#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, li > span, button) {
 		min-height: 44px;
 	}
 }

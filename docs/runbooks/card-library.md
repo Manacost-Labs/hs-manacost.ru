@@ -152,7 +152,8 @@ ordinary navigation.
   `data-hscl-files` on `#hscl-root`. Styles are added before the swap and hold it for 1.5 s at most; scripts run
   after it, once per tab. A script that must work on every card listens to `hscl:navigated`.
 - The old page stays readable while the answer is on its way. A gold line at the top of the window appears
-  after 150 ms. There is no fade and no skeleton.
+  after 150 ms. There is no fade and no skeleton over it. A card picture that has not come yet shows the shape of a
+  card (`data-hs-skeleton="card"`); the pictures both pages share are kept as they are.
 - The new page starts at its banner and the focus goes to its heading. A step between neighbours keeps the
   scroll position and the focus on the same link. Back returns to the scroll position and to the card the reader
   opened. Every step sends one page view.

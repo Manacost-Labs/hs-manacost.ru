@@ -391,6 +391,8 @@
 	// A missing decorative crop can reuse the same card's render, already requested for the group.
 	const showImage = (image) => {
 		image.classList.remove('is-loading');
+		// A file that came while its group was off the page told nobody, so the placeholder would stay.
+		image.removeAttribute('data-hs-skeleton');
 		if (!image.naturalWidth && image.classList.contains('hs-alg-group__art')) {
 			const card = image.parentElement.querySelector('.hs-alg-group__card img');
 			if (card && image.src !== card.src) {

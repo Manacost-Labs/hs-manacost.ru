@@ -145,7 +145,7 @@ final class HS_Tool_Controls {
 	 */
 	public static function cover( string $image, string $text, string $href = '', string $fallback = '', bool $eager = false ): string {
 		$tag = '' === $href ? 'div' : 'a';
-		$img = '' === $image ? '' : '<img src="' . esc_url( $image ) . '" width="512" height="512" alt="" decoding="async"' . ( $eager ? '' : ' loading="lazy"' )
+		$img = '' === $image ? '' : '<img src="' . esc_url( $image ) . '" width="512" height="512" alt="" decoding="async"' . ( $eager ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"' )
 			. HS_Card_Image::attributes( $fallback ) . '>';
 		return '<' . $tag . ' class="hs-cover"' . ( '' === $href ? '' : ' href="' . esc_url( $href ) . '"' ) . '>' . $img
 			. '<div class="hs-cover__text">' . $text . '</div></' . $tag . '>';

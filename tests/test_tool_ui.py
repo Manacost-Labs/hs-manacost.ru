@@ -54,6 +54,18 @@ class ToolUiTest(unittest.TestCase):
         self.assertIn("var(--hs-motion-ease,", tile)
         self.assertIn("transition: none", tile.split("prefers-reduced-motion: reduce")[-1])
 
+    def test_a_slow_answer_draws_nothing_over_the_text(self):
+        css = (UI / "tools.css").read_text()
+        self.assertNotIn("repeating-linear-gradient", css)
+        self.assertNotRegex(css, r"is-loading[^{]*::after")
+
+    def test_a_choice_left_for_another_one_keeps_its_button(self):
+        # Soft navigation takes is-active off at once; the old page with its <span> stays until the answer.
+        for tool in ("hs-bg-heroes/heroes.css", "hs-bg-timewarp/timewarp.css"):
+            css = (MU / tool).read_text()
+            self.assertNotIn(":is(a, span.is-active, button)", css)
+            self.assertEqual(css.count(":is(a, span.is-active, li > span, button)"), 3)
+
     def test_sprite_is_keyed_by_mode(self):
         css = (UI / "tools.css").read_text()
         self.assertFalse(re.search(r"(?:hscl-modes|hs-arch-formats|data-hs-swap-nav=.format.).*nth-child", css))

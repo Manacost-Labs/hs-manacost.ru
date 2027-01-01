@@ -223,6 +223,7 @@ $items = array_slice(explode('<li class="hs-alg-group"', $html), 1);
 check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EEELLLL', 'The first row (three groups) loads its images right away, the rest lazily');
 check(substr_count($items[0], 'loading="eager" data-no-lazy="1"') === 5 && !str_contains($items[0], 'loading="lazy"') && substr_count($items[5], 'loading="lazy"') === 5 && !str_contains($items[5], 'data-no-lazy'), 'Immediate images are marked for WP Rocket, lazy ones never carry data-no-lazy');
 check(str_contains($html, 'class="hs-alg-group__art" src="https://art.hearthstonejson.com/v1/256x/BE_287.webp" alt="" width="256" height="256" decoding="async" fetchpriority="low"'), 'The faded backdrop is a light WebP that never competes with the main images');
+check(substr_count($html, ' data-hs-skeleton="card"') === count($items), 'A group shows the shape of its card while the picture is on its way');
 check(str_contains($html, 'loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">') && substr_count($html, 'fetchpriority="high"') === 1, 'Only the heading art has high priority');
 preg_match_all('/<img [^>]*>/', $html, $images);
 check([] === array_filter($images[0], static fn(string $image): bool => !str_contains($image, ' data-no-lazy="1"') && !str_contains($image, 'loading="lazy"')), 'Every image is either immediate or natively lazy');

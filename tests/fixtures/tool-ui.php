@@ -34,6 +34,8 @@ check( '<details class="hs-bar__more"><summary>Ещё фильтры</summary><d
 $cover = HS_Tool_Controls::cover( '/art.webp', '<strong>Имя</strong>', '/x/', '/spare.webp' );
 check( str_contains( $cover, '<a class="hs-cover" href="/x/">' ) && str_contains( $cover, 'loading="lazy"' ) && str_contains( $cover, '/spare.webp' ) && str_contains( $cover, 'is-broken' ), 'Cover link with a spare picture' );
 check( ! str_contains( HS_Tool_Controls::cover( '', 'Имя' ), '<img' ), 'No picture, plain navy' );
+$first = HS_Tool_Controls::cover( '/art.webp', 'Имя', '', '', true );
+check( str_contains( $first, ' loading="eager" data-no-lazy="1"' ) && ! str_contains( $cover, 'data-no-lazy' ), 'Covers of the first screen do not wait for the lazy loader' );
 check( str_contains( HS_Tool_Controls::section( 'Декабрь <2026>', '9 обликов' ), '<h2>Декабрь &lt;2026&gt;</h2><p>9 обликов</p>' ), 'Section title with its fact' );
 $links = HS_Section_Links::html( 'Ещё <по мете>', array( array( '/meta/?a=1&b=2', 'Мета <1>' ), array( 'javascript:alert(1)', 'Чужой адрес' ) ) );
 check( 1 === preg_match( '~^<nav class="hs-links" aria-labelledby="(hs-links-[0-9a-f]{6})"><div class="hs-sec"><h2 id="\\1">Ещё &lt;по мете&gt;</h2></div><ul><li><a href="/meta/\\?a=1&amp;b=2">Мета &lt;1&gt;</a></li>~u', $links ), 'Related links: a named list under the common title' );
