@@ -37,3 +37,22 @@
   .hs-report table { font-size: 12px; }
   .hs-report tr > * { padding: 8px 2px; }
 }
+.hs-report .hs-report-back[hidden], .hs-report .hs-report-filters[hidden], .hs-report-directory td span, .hs-report-short li:nth-child(n+11) { display: none; }
+.hs-report-filters, .hs-report-pages { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0; }
+.hs-report-filters select { display: block; margin-top: 5px; max-width: 100%; }
+.hs-report-pages { justify-content: center; }
+.hs-report-reading li { padding: 8px 0; border-top: 1px solid #ddd; }
+.hs-report-reading small { display: block; margin-top: 4px; }
+.hs-report-directory { background: white; table-layout: fixed; }
+.hs-report-directory tr > * { padding: 12px 8px; }
+.hs-report-directory th:first-child { width: 25%; }
+.hs-report-directory tbody tr:hover { background: #f0f6fc; }
+.hs-report-directory .button-link { text-align: left; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 780px) {
+  .hs-report-directory, .hs-report-directory tbody, .hs-report-directory tr { display: block; }
+  .hs-report-directory thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .hs-report-directory tr { border: 1px solid #c3c4c7; margin-top: 12px; }
+  .hs-report-directory tr td { display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px; }
+  .hs-report-directory td span { display: block; color: #50575e; text-align: left; }
+  .hs-report-filters label, .hs-report-filters select { width: 100%; }
+}

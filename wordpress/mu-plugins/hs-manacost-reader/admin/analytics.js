@@ -80,8 +80,94 @@
     }
     return panel;
   }
+  const filters = root.querySelector('.hs-report-filters');
+  const back = root.querySelector('.hs-report-back');
+  let page = 1;
+  function filter(name, choices) {
+    const label = node('label', name);
+    const select = node('select');
+    for (const [value, text] of choices) select.add(new Option(text, value));
+    select.addEventListener('change', () => directory(1));
+    label.append(select);
+    filters.append(label);
+    return select;
+  }
+  const hero = filter('Любимый класс', [['', 'Все классы'], ...Object.entries(heroes).sort((a, b) => a[1].localeCompare(b[1], 'ru'))]);
+  const days = filter('Последнее чтение', [['45', 'За 45 дней'], ['30', 'За 30 дней'], ['7', 'За 7 дней'], ['1', 'За сутки']]);
+  const order = filter('Сортировка', [['recent', 'Сначала недавние'], ['articles', 'Больше статей'],
+    ['saved', 'Больше закладок'], ['days', 'Больше активных дней']]);
+  function directory(next) {
+    page = next;
+    field.value = '';
+    search([page, hero.value, days.value, order.value].join(':'), 'directory');
+  }
+  function button(text, click) {
+    const item = node('button', text);
+    item.type = 'button';
+    item.className = 'button';
+    item.addEventListener('click', click);
+    return item;
+  }
+  function readers(rows, more) {
+    const table = node('table', '', 'directory');
+    const header = table.createTHead().insertRow();
+    const columns = ['Читатель', 'Любимый класс', 'Статей', 'Закладок', 'Дней', 'Последнее чтение, UTC'];
+    for (const name of columns) header.append(node('th', name));
+    const body = table.createTBody();
+    for (const reader of rows) {
+      const row = body.insertRow();
+      const open = button(reader.nickname + ' №' + reader.number, () => search(String(reader.number), 'number'));
+      open.className = 'button-link';
+      row.insertCell().append(open);
+      const values = [heroes[reader.favoriteClass] || 'Не указан', reader.articles, reader.saved, reader.days,
+        reader.lastDate.split('-').reverse().join('.')];
+      values.forEach((value, i) => {
+        const cell = row.insertCell();
+        cell.append(node('span', columns[i + 1]), String(value));
+      });
+    }
+    const nav = node('div', '', 'pages');
+    if (page > 1) nav.append(button('Назад', () => directory(page - 1)));
+    nav.append(node('span', 'Страница ' + page));
+    if (more) nav.append(button('Дальше', () => directory(page + 1)));
+    status.textContent = rows.length ? 'Показатели за 45 дней · Читателей на странице — ' + rows.length :
+      'Нет читателей с доступной аналитикой по этим условиям.';
+    if (rows.length) result.append(table);
+    if (page > 1 || more) result.append(nav);
+  }
+  function reading(rows) {
+    const panel = node('section');
+    panel.append(node('h3', 'Прочитанные статьи'), node('p', 'До 100 статей по дате последнего открытия, UTC. Время указано по достигнутому порогу.'));
+    const list = node('ol', '', 'reading');
+    for (const row of rows) {
+      const item = node('li');
+      const url = row.path && new URL(row.path, location.origin);
+      if (url && url.origin === location.origin && row.title) {
+        const link = node('a', row.title);
+        link.href = url.href;
+        link.referrerPolicy = 'no-referrer';
+        item.append(link);
+      } else item.append('Статья недоступна');
+      const info = [row.date.split('-').reverse().join('.'), row.seconds === 60 ? 'От минуты' : 'От 15 секунд'];
+      if (row.saved) info.push('В закладках');
+      item.append(node('small', info.join(' · ')));
+      list.append(item);
+    }
+    panel.append(list);
+    if (rows.length > 10) {
+      list.classList.add('hs-report-short');
+      const toggle = button('Все статьи (' + rows.length + ')', () => {
+        const short = list.classList.toggle('hs-report-short');
+        toggle.textContent = short ? 'Все статьи (' + rows.length + ')' : 'Свернуть список';
+        toggle.setAttribute('aria-expanded', String(!short));
+      });
+      toggle.setAttribute('aria-expanded', 'false');
+      panel.append(toggle);
+    }
+    return panel;
+  }
   function display(report) {
-    const title = 'Профиль №' + report.number;
+    const title = 'Профиль №' + report.number + ' · ' + report.nickname;
     const favorite = heroes[report.favoriteClass] || 'не указан';
     const stats = node('section', '', 'stats');
     const sum = key => report.activity.reduce((total, day) => total + day[key], 0);
@@ -95,7 +181,7 @@
     grid.append(ranking('Классы', report.classes), ranking('Темы и режимы', report.topics));
     result.replaceChildren(node('h2', title), node('p', 'Последние 45 дней · Любимый класс в анкете — ' + favorite),
       stats, grid, node('p', 'Баллы учитывают давность чтения, чтения от минуты и закладки. Одна статья может относиться и к классу, и к теме.'),
-      suggestions(report.recommendations), timeline(report.activity));
+      reading(report.reading), suggestions(report.recommendations), timeline(report.activity));
     status.textContent = 'Отчёт загружен для профиля №' + report.number;
   }
   let pending;
@@ -111,7 +197,10 @@
     const controller = new AbortController();
     pending = controller;
     result.setAttribute('aria-busy', 'true');
-    status.textContent = 'Ищем профиль…';
+    const listing = mode === 'directory';
+    filters.hidden = !listing;
+    back.hidden = listing;
+    status.textContent = listing ? 'Загружаем читателей…' : 'Ищем профиль…';
     const body = new URLSearchParams({ action: 'hs_reader_report', mode, query, hs_report_nonce: form.elements.hs_report_nonce.value });
     try {
       const response = await fetch(window.ajaxurl, { method: 'POST', body, signal: controller.signal,
@@ -128,6 +217,12 @@
       const payload = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok || !payload.success) throw new Error();
+      if (listing) {
+        readers(payload.data.readers, payload.data.more);
+        if (document.activeElement === document.body && !initial) filters.querySelector('select').focus();
+        initial = false;
+        return;
+      }
       const { matches, report } = payload.data;
       if (matches?.length === 1) return search(String(matches[0]), 'number');
       if (matches?.length) {
@@ -138,10 +233,18 @@
           button.addEventListener('click', () => search(String(number), 'number'));
           result.append(button);
         }
-      } else if (report) display(report);
+      } else if (report) {
+        display(report);
+        const heading = result.querySelector('h2');
+        heading.tabIndex = -1;
+        heading.focus();
+      }
       else status.textContent = empty;
     } catch {
-      if (!controller.signal.aborted) status.textContent = 'Не удалось получить отчёт. Повторите поиск позже.';
+      if (!controller.signal.aborted) {
+        status.textContent = 'Не удалось получить отчёт. Повторите поиск позже.';
+        result.replaceChildren(button('Повторить', () => search(query, mode)));
+      }
     } finally {
       if (controller === pending) result.removeAttribute('aria-busy');
     }
@@ -150,7 +253,16 @@
     event.preventDefault();
     search(field.value.trim());
   });
-  field.addEventListener('input', clear);
-  form.elements.mode.addEventListener('change', () => { clear(); field.value = ''; field.focus(); });
+  let initial = true;
+  back.addEventListener('click', () => directory(page));
+  function resetResults() {
+    clear();
+    back.hidden = false;
+    filters.hidden = true;
+  }
+  field.addEventListener('input', resetResults);
+  form.elements.mode.addEventListener('change', () => { resetResults(); field.value = ''; field.focus(); });
+  directory(1);
+  window.addEventListener('pageshow', event => { if (event.persisted) directory(page); });
   window.addEventListener('pagehide', () => { clear(); form.reset(); });
 })();

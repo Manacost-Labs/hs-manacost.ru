@@ -8,6 +8,7 @@ const fixture = mode => execFileSync('php', ['tests/reader-ui/analytics-fixture.
 const asset = ext => readFileSync('wordpress/mu-plugins/hs-manacost-reader/admin/analytics.' + ext, 'utf8');
 const report = JSON.parse(fixture('report')).report;
 report.recommendations[0].title = '<b>Заголовок</b>';
+for (let index = 3; index <= 11; index++) report.reading.push({ ...report.reading[0], title: 'Материал ' + index });
 const browser = await launchFixtureBrowser({ headless: true, executablePath: process.env.READER_TEST_CHROMIUM });
 try {
   const page = await browser.newPage();
@@ -26,6 +27,14 @@ try {
     assert.equal(body.get('action'), 'hs_reader_report');
     assert.equal(body.get('hs_report_nonce'), 'fixture');
     const query = body.get('query');
+    if (body.get('mode') === 'directory') {
+      requests.push(query);
+      const data = JSON.parse(fixture('directory'));
+      data.more = query === '1::45:recent';
+      if (query.startsWith('2:')) data.readers[0].nickname = 'Второй';
+      if (query.includes('druid')) data.readers = [];
+      return route.fulfill({ json: { success: true, data } });
+    }
     assert.equal(body.get('mode'), /^\d+$/.test(query) ? 'number' : 'nickname');
     requests.push(query);
     if (query === '43') return route.fulfill({ status: 503, json: { success: false } });
@@ -33,20 +42,42 @@ try {
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto('http://localhost/');
-  assert.deepEqual(requests, []);
+  await expect(page.getByRole('button', { name: 'Игрок №42' })).toBeVisible();
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.getByRole('button', { name: 'Дальше' }).click();
+  await page.getByRole('button', { name: 'Второй №42' }).press('Enter');
+  await expect(page.getByRole('link', { name: 'Статья 10' })).toBeVisible();
+  await expect(page.getByText(/Статья недоступна/)).toBeVisible();
+  await expect(page.getByText('Материал 11')).toBeHidden();
+  await page.getByRole('button', { name: 'Все статьи (11)' }).click();
+  await expect(page.getByText('Материал 11')).toBeVisible();
+  await page.getByRole('button', { name: 'К списку читателей' }).click();
+  await expect(page.getByRole('button', { name: 'Второй №42' })).toBeVisible();
+  await page.getByLabel('Любимый класс').selectOption('druid');
+  await expect(page.getByRole('status')).toContainText('Нет читателей');
+  await page.getByLabel('Любимый класс').selectOption('mage');
+  await page.getByLabel('Последнее чтение').selectOption('7');
+  await page.getByLabel('Сортировка').selectOption('saved');
+  await expect(page.getByRole('button', { name: 'Игрок №42' })).toBeVisible();
+  assert.deepEqual(requests.slice(0, 5), ['1::45:recent', '2::45:recent', '42', '2::45:recent', '1:druid:45:recent']);
+  assert.equal(requests.at(-1), '1:mage:7:saved');
+  requests.length = 0;
   const field = page.getByRole('searchbox');
-  const search = async text => { await page.getByRole('combobox').selectOption(/^\d+$/.test(text) ? 'number' : 'nickname'); await field.fill(text); await field.press('Enter'); };
+  const search = async text => { await page.getByRole('combobox', { name: 'Искать по' }).selectOption(/^\d+$/.test(text) ? 'number' : 'nickname'); await field.fill(text); await field.press('Enter'); };
   await search('Тест');
   await page.getByRole('button', { name: '№42' }).click();
   await expect(page.getByRole('heading', { name: 'Профиль №42' })).toBeVisible();
   await expect(page.locator('table')).toContainText('01.01.2027');
-  await expect(page.locator('a')).toHaveText('<b>Заголовок</b>');
+  await expect(page.locator('.hs-report-pick a')).toHaveText('<b>Заголовок</b>');
   await expect(page.locator('b')).toHaveCount(0);
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
-  await page.getByRole('combobox').selectOption('number');
+  await page.getByRole('combobox', { name: 'Искать по' }).selectOption('number');
   await field.fill('43');
   await expect(page.locator('table')).toHaveCount(0);
   await field.press('Enter');

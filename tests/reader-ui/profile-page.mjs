@@ -161,7 +161,7 @@ try {
   await expect(interests).toHaveAccessibleName('Отключить отчёт');
   await expect(interests).toBeFocused();
   await expect(history.getByText('Отчёт включён.')).toBeVisible();
-  await expect(interests).toHaveAccessibleDescription(/Администраторы.*нику или номеру профиля.*по дням.*класс.*тем.*15 и 60 секунд.*закладк.*45 дней.*удал.*новые чтения/i);
+  await expect(interests).toHaveAccessibleDescription(/Администраторы.*нику или номеру профиля.*по дням.*названия.*класс.*тем.*15 и 60 секунд.*закладк.*45 дней.*удал.*новые чтения/i);
   assert.deepEqual(changes, []);
   await interests.press('Space');
   await expect(interests).toBeDisabled();
