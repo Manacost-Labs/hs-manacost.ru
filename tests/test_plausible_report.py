@@ -105,6 +105,7 @@ class PlausibleReportTest(unittest.TestCase):
             self.assertEqual(tuple(r["all_" + metric] for r in rows[2:]), expected)
         self.assertEqual((rows[3]["main_visits"], rows[3]["robot_visits"]), (1, 2))
         self.assertEqual((rows[3]["main_views"], rows[3]["robot_views"]), (2, 10))
+        self.assertEqual((rows[2]["main_organic_visits"], rows[2]["robot_organic_visits"]), (1, 0))
         self.assertEqual((rows[3]["main_organic_visits"], rows[3]["robot_organic_visits"]), (1, 1))
         self.assertEqual((rows[4]["main_visits"], rows[4]["robot_visits"]), (0, 1))
 
