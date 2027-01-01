@@ -45,23 +45,36 @@
     }
     return panel;
   }
-  function timeline(days) {
+  function duration(seconds) {
+    if (!Number.isInteger(seconds) || seconds <= 0) return '—';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes >= 60) return Math.floor(minutes / 60) + ' ч ' + minutes % 60 + ' мин';
+    if (minutes) return minutes + ' мин' + (seconds % 60 ? ' ' + seconds % 60 + ' с' : '');
+    return seconds + ' с';
+  }
+  function timeline(days, activeDays = []) {
+    const dates = new Map(days.map(day => [day.date, { ...day }]));
+    for (const { date, seconds } of activeDays) {
+      if (!dates.has(date)) dates.set(date, { date, reads: 0, longReads: 0, saved: 0 });
+      dates.get(date).seconds = seconds;
+    }
     const panel = node('section');
     const table = node('table');
     const row = table.createTHead().insertRow();
-    for (const title of ['Дата, UTC', 'Статьи', 'От минуты', 'В закладках']) row.append(node('th', title));
+    for (const title of ['Дата, UTC', 'На сайте', 'Статьи', 'От минуты', 'В закладках']) row.append(node('th', title));
     const max = Math.max(...days.map(day => day.reads));
     const body = table.createTBody();
-    for (const day of [...days].reverse()) {
+    for (const day of [...dates.values()].sort((a, b) => b.date.localeCompare(a.date))) {
       const line = body.insertRow();
       const date = node('th', day.date.split('-').reverse().join('.'));
       date.scope = 'row';
       line.append(date);
+      line.insertCell().textContent = duration(day.seconds);
       line.insertCell().append(bar(day.reads, max), String(day.reads));
       line.insertCell().textContent = day.longReads;
       line.insertCell().textContent = day.saved;
     }
-    panel.append(node('h3', 'Активность по дням'), node('p', 'Только активные дни. Каждая статья учтена по дате последнего открытия.'), table);
+    panel.append(node('h3', 'Активность по дням'), node('p', 'Время на сайте учитывает активность на разных страницах. Статьи показаны по дате последнего открытия. Прочерк означает, что замеров нет.'), table);
     return panel;
   }
   function suggestions(items) {
@@ -111,7 +124,7 @@
   function readers(rows, more) {
     const table = node('table', '', 'directory');
     const header = table.createTHead().insertRow();
-    const columns = ['Читатель', 'Любимый класс', 'Статей', 'Закладок', 'Дней', 'Последнее чтение, UTC'];
+    const columns = ['Читатель', 'Любимый класс', 'На сайте', 'Статей', 'Закладок', 'Дней чтения', 'Последнее чтение, UTC'];
     for (const name of columns) header.append(node('th', name));
     const body = table.createTBody();
     for (const reader of rows) {
@@ -119,7 +132,7 @@
       const open = button(reader.nickname + ' №' + reader.number, () => search(String(reader.number), 'number'));
       open.className = 'button-link';
       row.insertCell().append(open);
-      const values = [heroes[reader.favoriteClass] || 'Не указан', reader.articles, reader.saved, reader.days,
+      const values = [heroes[reader.favoriteClass] || 'Не указан', duration(reader.activeSeconds), reader.articles, reader.saved, reader.days,
         reader.lastDate.split('-').reverse().join('.')];
       values.forEach((value, i) => {
         const cell = row.insertCell();
@@ -171,7 +184,7 @@
     const favorite = heroes[report.favoriteClass] || 'не указан';
     const stats = node('section', '', 'stats');
     const sum = key => report.activity.reduce((total, day) => total + day[key], 0);
-    for (const [name, value] of [['Статей', report.articles], ['Активных дней', report.activity.length],
+    for (const [name, value] of [['На сайте', duration(report.activeSeconds)], ['Статей', report.articles], ['Дней чтения', report.activity.length],
       ['Чтений от минуты', sum('longReads')], ['В закладках', sum('saved')]]) {
       const stat = node('div');
       stat.append(node('strong', value), name);
@@ -180,8 +193,8 @@
     const grid = node('div', '', 'grid');
     grid.append(ranking('Классы', report.classes), ranking('Темы и режимы', report.topics));
     result.replaceChildren(node('h2', title), node('p', 'Последние 45 дней · Любимый класс в анкете — ' + favorite),
-      stats, grid, node('p', 'Баллы учитывают давность чтения, чтения от минуты и закладки. Одна статья может относиться и к классу, и к теме.'),
-      reading(report.reading), suggestions(report.recommendations), timeline(report.activity));
+      stats, grid, node('p', 'Время на сайте — оценка за 45 календарных дней по UTC. Фоновые вкладки и паузы после минуты без действий не учитываются. Баллы учитывают давность чтения, чтения от минуты и закладки. Одна статья может относиться и к классу, и к теме.'),
+      reading(report.reading), suggestions(report.recommendations), timeline(report.activity, report.activeDays));
     status.textContent = 'Отчёт загружен для профиля №' + report.number;
   }
   let pending;

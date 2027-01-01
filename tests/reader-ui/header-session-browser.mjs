@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,6 +9,8 @@ import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const script = readFileSync(`${root}wordpress/mu-plugins/hs-manacost-reader/header-session.js`);
 const navigationCss = readFileSync(`${root}wordpress/mu-plugins/manacost-site-navigation.css`);
+let enabled = false;
+const pulses = [];
 let meStatus = 200;
 let meCalls = 0;
 const page = shared => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="/nav.css">
@@ -16,13 +19,29 @@ ${shared ? `<script>window.hsManacostReaderBootstrap = () => fetch('/reader-api/
 <li class="menu-item"><a href="/">Главная</a></li><li class="menu-item mc-reader-entry"><a data-mc-reader-entry href="/account/">Кабинет</a></li></ul></div></div>
 <nav class="td-mobile-content"><ul><li class="menu-item mc-reader-entry"><a data-mc-reader-entry href="/account/">Кабинет</a></li></ul></nav></body></html>`;
 const server = createServer((request, response) => {
+  if (request.url.startsWith('/wp-content/mu-plugins/hs-manacost-reader/active-time.js')) {
+    response.writeHead(200, { 'Content-Type': 'text/javascript' });
+    response.end(readFileSync(root + 'wordpress/mu-plugins/hs-manacost-reader/active-time.js'));
+    return;
+  }
+  if (request.url === '/reader-api/v1/reading-history') {
+    assert.equal(request.method, 'PUT');
+    assert.equal(request.headers['x-reader-interests'], 'time');
+    assert.equal(request.headers['x-reader-profile'], 'fixture-owner');
+    assert.equal(request.headers['x-reader-csrf'], 'fixture-token');
+    assert.equal(request.headers.referer, undefined);
+    let text = '';
+    request.on('data', chunk => { text += chunk; });
+    request.on('end', () => { pulses.push(JSON.parse(text)); response.end('{"ok":true}'); });
+    return;
+  }
   if (request.url === '/header-session.js') { response.writeHead(200, { 'Content-Type': 'text/javascript' }); response.end(script); return; }
   if (request.url === '/nav.css') { response.writeHead(200, { 'Content-Type': 'text/css' }); response.end(navigationCss); return; }
   if (request.url === '/reader-api/v1/me' || request.url === '/reader-api/v1/bootstrap') {
     meCalls += 1;
     response.writeHead(meStatus, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(meStatus === 200
-      ? { user: { displayName: 'Читатель <b>Манакоста</b>' }, profile: { number: 12, avatarUrl: '/reader-api/v1/profile/avatar?v=3' } }
+      ? { activityEnabled: enabled, csrfToken: 'fixture-token', user: { displayName: 'Читатель <b>Манакоста</b>' }, profile: { id: 'fixture-owner', number: 12, avatarUrl: '/reader-api/v1/profile/avatar?v=3' } }
       : { error: 'not_authenticated' }));
     return;
   }
@@ -91,6 +110,51 @@ try {
   await tab.evaluate(() => { const a = document.createElement('a'); a.href = '/account/'; a.id = 'cabinet'; a.textContent = 'Кабинет'; document.body.append(a); });
   await tab.hover('#cabinet'); await tab.waitForTimeout(200);
   assert.equal(meCalls, before, 'guests never warm the Reader API');
+  meStatus = 200;
+  await tab.clock.install({ time: new Date('2027-01-01T10:00:00Z') });
+  await tab.clock.pauseAt(new Date('2027-01-01T10:00:05Z'));
+  await tab.goto(origin + '/article');
+  await tab.locator('.mc-reader-entry__label').first().waitFor();
+  await tab.clock.runFor(35000);
+  assert.deepEqual(pulses, [], 'report disabled');
+  enabled = true;
+  const loaded = tab.waitForResponse(response => response.url().includes('active-time.js'), { timeout: 5000 });
+  await tab.goto(origin + '/');
+  await tab.locator('.mc-reader-entry__label').first().waitFor();
+  await loaded;
+  await tab.evaluate(() => import('/wp-content/mu-plugins/hs-manacost-reader/active-time.js?v=1'));
+  await tab.clock.runFor(125000);
+  await expect.poll(() => pulses).toEqual([{ seconds: 30 }, { seconds: 30 }]);
+  await tab.mouse.wheel(0, 100);
+  await tab.keyboard.press('ArrowDown');
+  await tab.clock.runFor(9000);
+  await tab.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => pulses.at(-1)).toEqual({ seconds: 9 });
+  await tab.clock.runFor(90000);
+  assert.equal(pulses.length, 3, 'hidden time ignored');
+  await tab.evaluate(() => {
+    delete document.hidden;
+    document.cookie = 'hs_reading_paused=1; Path=/';
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await tab.clock.runFor(35000);
+  assert.equal(pulses.length, 3, 'paused history ignored');
+  await tab.evaluate(() => {
+    document.cookie = 'hs_reading_paused=; Max-Age=0; Path=/';
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await tab.clock.runFor(25000);
+  await tab.evaluate(() => window.dispatchEvent(new Event('mc-time-reset')));
+  await tab.keyboard.press('ArrowDown');
+  await tab.clock.runFor(10000);
+  assert.equal(pulses.length, 3, 'clear discards unsent time');
+  await tab.evaluate(() => window.dispatchEvent(new CustomEvent('mc-time-reset', {detail: true})));
+  await tab.keyboard.press('ArrowDown');
+  await tab.clock.runFor(60000);
+  assert.equal(pulses.length, 3, 'disable stops timer');
   console.log('header-session: pass (guest silent, shared bootstrap, escaped name in both menus, cabinet warm-up, expiry clears hint)');
 } finally {
   await browser.close();

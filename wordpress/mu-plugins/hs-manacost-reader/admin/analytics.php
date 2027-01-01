@@ -30,8 +30,8 @@ final class HS_Reader_Analytics {
 	/** Load assets for this screen only. */
 	public static function load(): void {
 		self::authorize();
-		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), '1.1.0' );
-		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array(), '1.1.0', true );
+		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), '1.2.0' );
+		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array(), '1.2.0', true );
 	}
 
 	/** Check both screen and direct AJAX access. */
@@ -179,8 +179,17 @@ final class HS_Reader_Analytics {
 				wp_send_json_error( null, 503 );
 			}
 		}
+		$days = $report['activeDays'] ?? array();
+		if ( ! is_array( $days ) || ! array_is_list( $days ) || count( $days ) > 45 || ! is_int( $report['activeSeconds'] ?? 0 ) ) {
+			wp_send_json_error( null, 503 );
+		}
+		foreach ( $days as $day ) {
+			if ( ! is_array( $day ) || count( $day ) !== 2 || ! is_int( $day['seconds'] ?? null ) || ! is_string( $day['date'] ?? null ) || ! preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $day['date'] ) ) {
+				wp_send_json_error( null, 503 );
+			}
+		}
 		require_once __DIR__ . '/suggestions.php';
-		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'classes', 'topics', 'activity' ) ) );
+		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'classes', 'topics', 'activity', 'activeSeconds', 'activeDays' ) ) );
 		$public['reading']         = HS_Reader_Report_Lists::reading( $report['reading'] );
 		$public['recommendations'] = HS_Reader_Suggestions::select( $report );
 		return $public;
