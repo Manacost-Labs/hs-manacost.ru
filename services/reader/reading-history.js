@@ -28,13 +28,14 @@ export class ReaderReadingHistory {
 
   record(profileId, postId) {
     return transaction(this.db, () => {
+      const now = this.now();
       // A replacement gets a fresh rowid even for rereads within the same millisecond.
       this.db.prepare('INSERT OR REPLACE INTO reader_reading_history(profile_id, post_id, read_at) VALUES (?,?,?)')
-        .run(profileId, postId, this.now());
+        .run(profileId, postId, now);
       this.db.prepare(`DELETE FROM reader_reading_history WHERE rowid IN (
         SELECT rowid FROM reader_reading_history WHERE profile_id=?
         ORDER BY read_at DESC, rowid DESC LIMIT -1 OFFSET ?)`).run(profileId, maxPosts);
-      return startInterest(this.db, profileId, postId);
+      return startInterest(this.db, profileId, postId, now);
     });
   }
 
