@@ -1025,14 +1025,24 @@ body.maf-lightbox-open {
     }
 
     /* Page numbers take one row, «Назад» and «Вперёд» share the next one. */
+    .maf-pagination {
+        gap: 6px 4px;
+    }
+
     .maf-page-btn {
-        min-width: 36px;
+        min-width: 34px;
         padding: 0 6px;
+    }
+
+    .maf-pagination::after {
+        content: "";
+        flex: 0 0 100%;
+        order: 1;
     }
 
     .maf-pagination > :is(:first-child, :last-child) {
         flex: 1 1 40%;
-        order: 1;
+        order: 2;
     }
 }
 
