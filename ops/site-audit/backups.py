@@ -55,7 +55,8 @@ def completed(name, fields, hours, now):
 
 def check(verbose=False):
     failed = False
-    for name, limit in [('server-backup-core', 36), ('server-backup-check', 840),
+    for name, limit in [('server-backup-core', 35), ('server-backup-databases', 9),
+                        ('server-backup-media', 35), ('server-backup-check', 840),
                         ('hs-manacost-s3-backup', 48), ('hs-manacost-restore-drill', 840)]:
         props = subprocess.run(['systemctl', 'show', name + '.service',
                                 '-p', 'Result,ActiveState,ExecMainStartTimestamp,ExecMainExitTimestamp'],

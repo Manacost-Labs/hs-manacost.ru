@@ -561,20 +561,20 @@ class Unified_HS_Deck_Events {
         }
 
         $key = self::view_buffer_key();
+        $accepted = false;
         try {
             $len = $redis->llen($key);
             if ($len === false || (int) $len >= self::VIEW_BUFFER_MAX_ITEMS) {
                 return false;
             }
-            $pushed = $redis->rpush($key, $payload);
-            if ($pushed === false || (int) $pushed <= 0) {
-                return false;
+            $accepted = (int) $redis->rpush($key, $payload) > 0;
+            if ($accepted) {
+                $redis->expire($key, DAY_IN_SECONDS);
             }
-            $redis->expire($key, DAY_IN_SECONDS);
-            return true;
         } catch (\Throwable $e) {
-            return false;
+            // An EXPIRE failure after a confirmed RPUSH must not trigger SQL fallback.
         }
+        return $accepted;
     }
 
     private static function insert_buffered_view_rows(array $rows) {

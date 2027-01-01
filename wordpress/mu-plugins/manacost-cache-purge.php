@@ -10,6 +10,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// A deployment can copy the loader before the shared queue helper.
+if ( ! is_readable( __DIR__ . '/manacost-cache-purge/scheduler.php' ) ) {
+	return;
+}
+require_once __DIR__ . '/manacost-cache-purge/scheduler.php';
+
 require_once __DIR__ . '/manacost-cache-purge/opcache.php';
 require_once __DIR__ . '/manacost-cache-purge/runtime.php';
 require_once __DIR__ . '/manacost-cache-purge/theme-options.php';
@@ -524,42 +530,32 @@ final class Manacost_Cache_Purge {
 	}
 
 	/**
-	 * Schedules one throttled automatic cache purge.
+	 * Schedule the first change immediately and coalesce later edits at the window end.
 	 *
-	 * @param string $source               Automatic purge origin.
-	 * @param bool   $defer_if_throttled Whether a throttled change must be queued for later.
-	 * @return void
+	 * @param string $source Automatic purge origin.
 	 */
-	private static function run_automatic_purge( string $source, bool $defer_if_throttled = false ): void {
+	private static function run_automatic_purge( string $source ): void {
 		if ( wp_installing() || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ) {
 			return;
 		}
 
-		if ( get_transient( self::AUTO_PURGE_THROTTLE_TRANSIENT ) ) {
-			if ( $defer_if_throttled ) {
-				self::schedule_deferred_automatic_purge();
-			}
+		$window = get_transient( self::AUTO_PURGE_THROTTLE_TRANSIENT );
+		if ( $window ) {
+			self::schedule_deferred_automatic_purge( $source, $window );
 			return;
 		}
 
-		set_transient( self::AUTO_PURGE_THROTTLE_TRANSIENT, 1, self::AUTO_PURGE_THROTTLE_SECONDS );
+		$source = sanitize_key( $source );
+		set_transient(
+			self::AUTO_PURGE_THROTTLE_TRANSIENT,
+			array(
+				'source' => $source,
+				'until'  => time() + self::AUTO_PURGE_THROTTLE_SECONDS,
+			),
+			self::AUTO_PURGE_THROTTLE_SECONDS
+		);
 
-		$source    = sanitize_key( $source );
-		$scheduled = false;
-
-		if ( function_exists( 'as_enqueue_async_action' ) ) {
-			if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( self::ASYNC_PURGE_HOOK, array( $source ), 'manacost-cache' ) ) {
-				$scheduled = true;
-			} else {
-				$scheduled = (bool) as_enqueue_async_action( self::ASYNC_PURGE_HOOK, array( $source ), 'manacost-cache', true );
-			}
-		}
-
-		if ( ! $scheduled ) {
-			$scheduled = wp_schedule_single_event( time() + 5, self::ASYNC_PURGE_HOOK, array( $source ) );
-		}
-
-		if ( ! $scheduled && ! wp_next_scheduled( self::ASYNC_PURGE_HOOK, array( $source ) ) ) {
+		if ( ! self::queue_automatic_purge( $source, 0 ) ) {
 			self::run_async_purge( $source );
 			return;
 		}
@@ -573,6 +569,24 @@ final class Manacost_Cache_Purge {
 				),
 			),
 			'auto:' . $source . ':queued'
+		);
+	}
+
+	/**
+	 * Use independent groups so an executing first purge cannot block the last.
+	 *
+	 * @param string $source Automatic purge origin.
+	 * @param int    $delay  Delay in seconds.
+	 */
+	private static function queue_automatic_purge( string $source, int $delay ): bool {
+		$args = array( $source );
+		return null !== Manacost_Background_Job::schedule(
+			self::ASYNC_PURGE_HOOK,
+			$args,
+			$delay ? 'manacost-cache-trailing' : 'manacost-cache',
+			$delay,
+			static fn( int $due ): bool => true === wp_schedule_single_event( $delay ? $due : time() + 5, self::ASYNC_PURGE_HOOK, $args ),
+			true
 		);
 	}
 
@@ -837,9 +851,12 @@ final class Manacost_Cache_Purge {
 	 * @return array<int, array{name:string,status:string,message:string}> Purge results.
 	 */
 	private static function purge_all( string $source = 'manual' ): array {
-		// Deck edits change rendered pages, but older edge HTML still needs the same JS and CSS.
-		$keep_minified = 1 === preg_match( '/^auto:(?:(?:content|updated|after_update|after_publish|delete)_hs_deck|status_hs_deck(?:_.+_to_.+)?)$/D', $source );
-		$results       = array();
+		// Old HTML can still reference these shared files after a content edit.
+		$keep_minified = 1 === preg_match( '/^auto:(?:(?:content|updated|status|after_update|after_publish|delete)_.+|menu|deferred_change)$/D', $source );
+		if ( 'auto:deferred_change' === $source && delete_transient( 'manacost_cache_deferred_assets' ) ) {
+			$keep_minified = false;
+		}
+		$results = array();
 
 		self::run_step( $results, 'WP Rocket', static fn(): string => self::purge_wp_rocket( $keep_minified ) );
 		self::run_step( $results, 'W3 Total Cache', array( __CLASS__, 'purge_w3_total_cache' ) );

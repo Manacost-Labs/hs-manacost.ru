@@ -1,6 +1,6 @@
 <?php
 /**
- * Reuse the Newspaper wallpaper ID across uncached frontend requests.
+ * Reuse verified attachment IDs during frontend header rendering.
  *
  * @package Manacost
  */
@@ -12,13 +12,18 @@ final class Manacost_Theme_Background {
 	private const GROUP = 'manacost_theme_background';
 
 	/**
-	 * Only the exact URL from the active theme option may populate this cache.
+	 * Accept the configured wallpaper or a local uploads URL without query parameters.
 	 *
 	 * @param string $url Attachment URL.
 	 */
 	private static function matches( string $url ): bool {
 		if ( ! doing_action( 'wp_head' ) || is_admin() || '' === $url ) {
 			return false;
+		}
+
+		$base = wp_get_upload_dir()['baseurl'];
+		if ( '' !== $base && str_starts_with( $url, $base . '/' ) && ! strpbrk( $url, '?#' ) ) {
+			return true;
 		}
 
 		$theme = get_option( 'td_011' );

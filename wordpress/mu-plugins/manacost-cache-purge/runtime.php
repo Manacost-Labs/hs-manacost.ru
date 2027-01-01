@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 // Registered next to the methods, so a deployment never exposes one without the other.
 add_action( 'hs_local_image_optimizer_sidecars_ready', array( 'Manacost_Cache_Purge', 'schedule_image_purge' ), 10, 2 );
+add_action( 'manacost_cache_retry_edges', array( 'Manacost_Cache_Purge', 'retry_edges' ), 10, 2 );
 add_action( 'manacost_cache_purge_images', array( 'Manacost_Cache_Purge', 'purge_images' ), 10, 2 );
 
 /**
@@ -42,16 +43,34 @@ trait Manacost_Cache_Purge_Runtime {
 		if ( empty( $config['endpoints'] ) || empty( $config['token'] ) || '' === $config['host'] ) {
 			throw new RuntimeException( 'Invalid purge settings' );
 		}
+		$failed = false;
 		foreach ( $config['endpoints'] as $endpoint ) {
-			$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
-			if ( is_wp_error( $response ) ) {
-				throw new RuntimeException( 'Edge request failed' );
-			}
-			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-			if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['ok'] ) || 'targeted' !== ( $body['mode'] ?? '' ) ) {
-				throw new RuntimeException( 'Targeted edge purge failed' );
+			try {
+				$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
+				if ( ! self::confirmed_targeted_purge( $response ) ) {
+					$failed = true;
+				}
+			} catch ( Throwable $error ) {
+				$failed = true;
 			}
 		}
+		if ( $failed ) {
+			throw new RuntimeException( 'Targeted edge purge failed' );
+		}
+	}
+
+	/**
+	 * Require confirmation that the edge invalidated only the requested URLs.
+	 *
+	 * @param array|WP_Error $response Edge response.
+	 * @phpstan-param array{response:array{code:int},body:string}|WP_Error $response
+	 */
+	private static function confirmed_targeted_purge( $response ): bool {
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		return ! empty( $body['ok'] ) && 'targeted' === ( $body['mode'] ?? '' );
 	}
 
 	/**
@@ -117,7 +136,7 @@ trait Manacost_Cache_Purge_Runtime {
 			}
 			try {
 				$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
-			} catch ( RuntimeException $error ) {
+			} catch ( Throwable $error ) {
 				$response = null;
 			}
 			if ( null === $response || is_wp_error( $response ) ) {
@@ -125,8 +144,7 @@ trait Manacost_Cache_Purge_Runtime {
 				set_transient( $down_key, 1, 10 * MINUTE_IN_SECONDS );
 				continue;
 			}
-			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-			if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['ok'] ) || 'targeted' !== ( $body['mode'] ?? '' ) ) {
+			if ( ! self::confirmed_targeted_purge( $response ) ) {
 				$failed = true;
 			}
 		}
@@ -146,12 +164,26 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @return void
 	 */
 	private static function schedule_image_purge_batch( array $paths, int $attempt, int $delay ): void {
-		if ( function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + $delay, 'manacost_cache_purge_images', array( $paths, $attempt ), 'manacost-cache' );
-			return;
+		$args      = array( $paths, $attempt );
+		$scheduler = Manacost_Background_Job::schedule(
+			'manacost_cache_purge_images',
+			$args,
+			'manacost-cache',
+			$delay,
+			static fn( int $due ): bool => true === wp_schedule_single_event( $due, 'manacost_cache_purge_images', $args )
+		);
+		if ( null === $scheduler ) {
+			self::store_purge_results(
+				array(
+					array(
+						'name'    => 'Image purge',
+						'status'  => 'failed',
+						'message' => 'Could not schedule image purge',
+					),
+				),
+				'images'
+			);
 		}
-
-		wp_schedule_single_event( time() + $delay, 'manacost_cache_purge_images', array( $paths, $attempt ) );
 	}
 
 	/**
@@ -242,36 +274,75 @@ trait Manacost_Cache_Purge_Runtime {
 	}
 
 	/**
-	 * Purges configured reverse-proxy endpoints over verified TLS.
+	 * Retry only failed edges still present in the trusted configuration.
 	 *
-	 * @return string Step diagnostic.
-	 * @throws RuntimeException When a configured reverse-proxy endpoint cannot be purged.
+	 * @param array<int,string> $targets Endpoint fingerprints, never raw URLs or credentials.
+	 * @param int               $attempt Retry number.
 	 */
-	private static function purge_reverse_proxy_cache(): string {
-		$config = self::reverse_proxy_config();
+	public static function retry_edges( array $targets, int $attempt ): void {
+		if ( ! $targets || $attempt < 1 || $attempt > 2 || wp_installing() ) {
+			return;
+		}
+		$results = array();
+		self::run_step( $results, 'Reverse proxy cache', static fn(): string => self::purge_reverse_proxy_cache( $targets, $attempt ) );
+		self::store_purge_results( $results, 'edge_retry' );
+	}
 
+	/**
+	 * Purge each configured edge independently and report partial failure.
+	 *
+	 * @param array<int,string>|null $targets Endpoint fingerprints for a retry.
+	 * @param int                    $attempt Zero on the first pass.
+	 * @throws RuntimeException When any selected edge fails.
+	 */
+	private static function purge_reverse_proxy_cache( ?array $targets = null, int $attempt = 0 ): string {
+		$config = self::reverse_proxy_config();
 		if ( empty( $config['endpoints'] ) || empty( $config['token'] ) ) {
 			return 'not configured';
 		}
 
 		$purged  = array();
+		$failed  = array();
 		$cluster = count( $config['endpoints'] ) > 1 ? '0' : '1';
-
-		foreach ( $config['endpoints'] as $endpoint ) {
-			$response = self::post_reverse_proxy_purge( $endpoint, $config, $cluster );
-
-			if ( is_wp_error( $response ) ) {
-				throw new RuntimeException( 'Reverse proxy request failed' );
+		foreach ( $config['endpoints'] as $index => $endpoint ) {
+			$key = hash( 'sha256', $endpoint );
+			if ( null !== $targets && ! in_array( $key, $targets, true ) ) {
+				continue;
+			}
+			try {
+				$response = self::post_reverse_proxy_purge( $endpoint, $config, $cluster );
+			} catch ( Throwable $error ) {
+				// Do not expose transport messages or stop the other regions.
+				$response = null;
+			}
+			if ( null === $response || is_wp_error( $response ) ) {
+				$failed[ $index ] = $key;
+				continue;
 			}
 
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
 			if ( $code < 200 || $code >= 300 || empty( $body['ok'] ) ) {
-				throw new RuntimeException( sprintf( 'Reverse proxy returned HTTP %d', absint( $code ) ) );
+				$failed[ $index ] = $key;
+				continue;
 			}
-
 			$purged[] = wp_parse_url( $endpoint, PHP_URL_HOST ) . ' removed ' . (int) ( $body['removed'] ?? 0 );
+		}
+
+		if ( $failed ) {
+			$message = 'Failed edges (configuration indices): ' . implode( ', ', array_keys( $failed ) );
+			if ( $attempt < 2 ) {
+				$args     = array( array_values( $failed ), $attempt + 1 );
+				$queue    = Manacost_Background_Job::schedule(
+					'manacost_cache_retry_edges',
+					$args,
+					'manacost-cache',
+					( $attempt + 1 ) * MINUTE_IN_SECONDS,
+					static fn( int $due ): bool => true === wp_schedule_single_event( $due, 'manacost_cache_retry_edges', $args )
+				);
+				$message .= null === $queue ? '. Retry scheduling failed' : '. Retry queued';
+			}
+			throw new RuntimeException( esc_html( $message ) );
 		}
 
 		return implode( '; ', $purged );
@@ -446,7 +517,7 @@ trait Manacost_Cache_Purge_Runtime {
 		if ( false === $endpoints ) {
 			$endpoints = array();
 		}
-		$endpoints = array_values( array_filter( array_map( 'esc_url_raw', $endpoints ) ) );
+		$endpoints = array_values( array_unique( array_filter( array_map( 'esc_url_raw', $endpoints ) ) ) );
 		if ( 'true' === getenv( 'MANACOST_SKIP_NOVOSIBIRSK' ) ) {
 			$endpoints = array_values(
 				array_filter(

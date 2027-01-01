@@ -42,7 +42,9 @@ final class Manacost_Web_Vitals {
 if(!('PerformanceObserver' in window)||Math.random()>0.05)return;
 function start(){
 if(document.visibilityState==='hidden')return;
-var activation=(performance.getEntriesByType('navigation')[0]||{}).activationStart||0,values={LCP:null,CLS:null,INP:null},sent=false;
+var nav=performance.getEntriesByType('navigation')[0]||{},activation=nav.activationStart||0;
+var isDeck=window.location&&/^\/deck\/[^/]/.test(window.location.pathname);
+var values={LCP:null,CLS:null,INP:null},sent=false,lcp;
 var flush=[],firstShift=0,lastShift=0,score=0,slowest=[];
 function observe(options,read){
 	try{
@@ -52,7 +54,11 @@ function observe(options,read){
 		flush.push(function(){observer.takeRecords().forEach(read);observer.disconnect();});
 	}catch(error){}
 }
-observe({type:'largest-contentful-paint',buffered:true},function(entry){values.LCP=Math.round(Math.max(0,entry.startTime-activation));});
+observe({type:'largest-contentful-paint',buffered:true},function(entry){
+	// The element may already be detached by the time the tab is hidden.
+	if(isDeck)lcp={type:elementType(entry),url:entry.url,startTime:entry.startTime};
+	values.LCP=Math.round(Math.max(0,entry.startTime-activation));
+});
 observe({type:'layout-shift',buffered:true},function(entry){
 	if(entry.hadRecentInput||entry.startTime<activation)return;
 	if(!score||entry.startTime-lastShift>=1000||entry.startTime-firstShift>=5000){
@@ -74,6 +80,43 @@ observe({type:'event',buffered:true,durationThreshold:16},function(entry){
 });
 function rating(name,value){if(name==='LCP')return value<=2500?'good':value<=4000?'needs-improvement':'poor';if(name==='INP')return value<=200?'good':value<=500?'needs-improvement':'poor';return value<=0.1?'good':value<=0.25?'needs-improvement':'poor';}
 function bucket(name,value){if(name==='CLS')return value<=0.05?'0-0.05':value<=0.1?'0.05-0.1':value<=0.25?'0.1-0.25':'0.25+';if(name==='INP')return value<=100?'0-100ms':value<=200?'100-200ms':value<=500?'200-500ms':'500ms+';return value<=1000?'0-1s':value<=2500?'1-2.5s':value<=4000?'2.5-4s':value<=8000?'4-8s':'8s+';}
+function phaseBucket(ms){
+	return ms===0?'0ms':ms<=250?'0-250ms':ms<=500?'250-500ms':ms<=1000?'500-1000ms':ms<=2500?'1000-2500ms':'2500ms+';
+}
+function elementType(entry){
+	var tag=entry.element&&entry.element.tagName;
+	if(tag==='IMG'||tag==='image')return 'image';
+	if(tag==='VIDEO')return 'video';
+	if(!tag)return 'unknown';
+	if(entry.url)return 'background';
+	if(!entry.loadTime && /^(H[1-6]|P|DIV|SPAN|A|LI|TD|SECTION|ARTICLE|MAIN|BLOCKQUOTE)$/.test(tag))return 'text';
+	return 'unknown';
+}
+function deckAttribution(props){
+	props.lcp_element=lcp.type;
+	props.lcp_phase='unknown';
+	if(!(nav.responseStart>0)||nav.responseStart>lcp.startTime)return;
+	// Clip overlapping preloads and prerenders to the visible part of each phase.
+	var firstByte=Math.max(activation,nav.responseStart),start=firstByte,end=firstByte;
+	props.ttfb_bucket=phaseBucket(firstByte-activation);
+	if(lcp.url){
+		// The URL is only a local lookup key. Never send it or guess between repeated requests.
+		var matches;
+		try{matches=performance.getEntriesByName(lcp.url,'resource');}catch(error){return;}
+		if(matches.length!==1)return;
+		var resource=matches[0],requested=resource.requestStart||resource.startTime;
+		if(!(requested>=0&&resource.responseEnd>=requested&&resource.responseEnd<=lcp.startTime))return;
+		start=Math.max(firstByte,requested);
+		end=Math.max(firstByte,resource.responseEnd);
+	}else if(props.lcp_element!=='text')return;
+	var phases={ttfb:firstByte-activation,load_delay:start-firstByte,load_duration:end-start,render_delay:lcp.startTime-end};
+	var longest=0;
+	Object.keys(phases).forEach(function(key){
+		var duration=phases[key];
+		props[key+'_bucket']=phaseBucket(duration);
+		if(duration>longest){longest=duration;props.lcp_phase=key;}
+	});
+}
 function send(){
 	if(sent)return;
 	sent=true;
@@ -82,12 +125,14 @@ function send(){
 		var rank=Math.floor((performance.interactionCount||0)/50);
 		values.INP=Math.round(slowest[Math.min(rank,slowest.length-1)].duration);
 	}
-	var nav=performance.getEntriesByType('navigation')[0],navigationType=activation>0?'prerender':nav&&nav.type?String(nav.type):'unknown';
+	var navigationType=activation>0?'prerender':['navigate','reload','back_forward'].includes(nav.type)?nav.type:'unknown';
 	window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments);};
 	Object.keys(values).forEach(function(name){
 		var value=values[name];
 		if(value===null)return;
-		window.plausible('Web Vital',{props:{metric:name,rating:rating(name,value),value_bucket:bucket(name,value),navigation_type:navigationType}});
+		var props={metric:name,rating:rating(name,value),value_bucket:bucket(name,value),navigation_type:navigationType};
+		if(name==='LCP'&&lcp)deckAttribution(props);
+		window.plausible('Web Vital',{props:props});
 	});
 }
 window.addEventListener('pagehide',send,{once:true});

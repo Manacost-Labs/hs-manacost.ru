@@ -45,6 +45,10 @@ hs_search_check( ! in_array( $draft, $found, true ) && ! in_array( $protected, $
 hs_search_check( '' === HS_Search_Engine::search( 'дуид', 'post', 20 )['used'], 'no typo scan without a persistent object cache' );
 $had_cache = wp_using_ext_object_cache( true );
 HS_Search_Index::bump();
+HS_Search_Engine::vocabulary();
+hs_search_check( false !== wp_next_scheduled( HS_Search_Engine::REFRESH_VOCAB ), 'a cold vocabulary schedules a background build' );
+wp_clear_scheduled_hook( HS_Search_Engine::REFRESH_VOCAB );
+do_action( HS_Search_Engine::REFRESH_VOCAB );
 $typo      = HS_Search_Engine::search( 'дуид', 'post', 20, 0, true );
 hs_search_check( 'друид' === $typo['used'] && in_array( $new, $ids( $typo ), true ), 'typo is corrected: ' . $typo['used'] );
 wp_using_ext_object_cache( $had_cache );

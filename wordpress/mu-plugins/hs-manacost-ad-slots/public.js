@@ -155,11 +155,19 @@
       window.clearTimeout(hideTimer);
       hideTimer = window.setTimeout(hide, 8000);
     };
-    document.addEventListener('click', event => {
-      if (!event.target.closest || !event.target.closest('.copy-code-btn')) return;
+    const show = () => {
       toast.hidden = false;
       later();
+    };
+    document.addEventListener('click', event => {
+      // Clear any previous confirmation while the next copy is pending.
+      if (event.target.closest?.('.copy-code-btn')) hide();
     });
+    document.addEventListener('hs-deck:copy', event => {
+      if (event.detail?.success === true) show();
+      else hide();
+    });
+    document.querySelector('.hs-ad-trial__copy')?.addEventListener('click', show);
     // The message stays while the reader points at it or tabs into it.
     ['pointerenter', 'focusin'].forEach(type => toast.addEventListener(type, () => window.clearTimeout(hideTimer)));
     ['pointerleave', 'focusout'].forEach(type => toast.addEventListener(type, later));

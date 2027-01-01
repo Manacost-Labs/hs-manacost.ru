@@ -31,6 +31,8 @@ def read(x):
 def row(p,base):
  import hashlib
  return {'Path':os.path.relpath(p,base),'Name':os.path.basename(p),'Size':os.path.getsize(p),'Hashes':{'md5':hashlib.md5(read(p)).hexdigest()}}
+if a[0]=='lsjson' and os.environ.get('DENIED') and a[-1].startswith('archive_drive:'):
+ sys.exit('invalid_grant private-provider-detail')
 if a[0]=='lsjson':
  import json
  from pathlib import Path
@@ -119,6 +121,14 @@ class DriveMediaArchiveTest(unittest.TestCase):
 
     def manifest(self) -> dict:
         return json.loads((self.drive / 'manifests/latest-shards.json').read_text())
+
+    def test_denied_drive_stops_before_source_scan_without_leaking_provider_response(self) -> None:
+        result = self.snapshot(DENIED='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('listed source', result.stdout)
+        self.assertNotIn('private-provider-detail', result.stderr)
+        self.assertIn('Drive authorization', result.stderr)
+        self.assertEqual(list(self.drive.iterdir()), [])
 
     def test_every_stored_file_restores_byte_for_byte(self) -> None:
         result = self.snapshot()

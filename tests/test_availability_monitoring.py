@@ -919,6 +919,55 @@ exit "$CURL_EXIT"
             self.assertEqual(code, expected)
             self.assertIn("UNKNOWN" if expected else "WARN nginx_recent", log)
 
+    def test_backup_age_warns_without_disclosing_the_report(self):
+        for report_age, age, level in [(60, 8, "OK"), (60, 10, "WARN"), (4000, 5, "WARN"),
+                                       (-600, 5, "WARN"), (60, None, "WARN")]:
+            with self.subTest(age=age, report_age=report_age), tempfile.TemporaryDirectory() as temporary:
+                log = Path(temporary) / "monitor.log"
+                health = Path(temporary) / "health.json"
+                now = dt.datetime.now(dt.timezone.utc)
+                checks = {key: {"ok": True, "last_success": (now - dt.timedelta(hours=1)).isoformat()}
+                          for key in ("core", "media", "databases")}
+                checks["databases"]["last_success"] = (now - dt.timedelta(hours=age)).isoformat() if age else None
+                health.write_text(json.dumps({"checked_at": (now - dt.timedelta(seconds=report_age)).isoformat(),
+                                               "checks": checks, "private": "do-not-log"}))
+                result = subprocess.run(
+                    ["bash", "-c", 'source "$1"; check_backup_freshness "$2"; exit "$STATUS"', "test",
+                     str(ROOT / "ops/monitoring/hs-manacost-healthcheck.sh"), str(health)],
+                    env=dict(os.environ, HEALTHCHECK_LOG=str(log)), capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(log.exists(), result.stderr)
+                self.assertIn(level + " origin_backups ", log.read_text())
+                self.assertNotIn("do-not-log", log.read_text() + result.stderr)
+
+    def test_capacity_warns_before_disk_or_unbounded_redis_exhaustion(self):
+        for available, memory, disk, redis in [
+            ("40000000", "used_memory:500000000\nmaxmemory:0", "WARN", "OK"),
+            ("90000000", "used_memory:4294967296\nmaxmemory:0", "OK", "WARN"),
+            ("90000000", "used_memory:950000000\nmaxmemory:1000000000", "OK", "WARN"),
+            ("unknown", "NOAUTH synthetic-private-error", "WARN", "WARN"),
+        ]:
+            with self.subTest(memory=memory), tempfile.TemporaryDirectory() as temporary:
+                log = Path(temporary) / "monitor.log"
+                commands = """
+                source "$1"
+                df() { printf '1K-blocks Avail\n500000000 %s\n' "$AVAILABLE"; }
+                timeout() { printf '%s\n' "$MEMORY"; }
+                check_capacity
+                exit "$STATUS"
+                """
+                result = subprocess.run(
+                    ["bash", "-c", commands, "test", str(ROOT / "ops/monitoring/hs-manacost-healthcheck.sh")],
+                    env=dict(os.environ, HEALTHCHECK_LOG=str(log), AVAILABLE=available, MEMORY=memory),
+                    capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(log.exists(), result.stderr)
+                report = log.read_text()
+                self.assertIn(disk + " origin_disk mount=/ ", report)
+                self.assertIn(disk + " origin_disk mount=/data ", report)
+                self.assertIn(redis + " origin_redis ", report)
+                self.assertNotIn("synthetic-private-error", report)
+
     def test_io_pressure_is_reported_without_claiming_an_outage(self):
         for psi, level in (("2.11", "OK"), ("5.00", "WARN"), ("17.42", "WARN"), ("bad", "WARN")):
             with tempfile.TemporaryDirectory() as temporary:
@@ -1155,7 +1204,7 @@ raise SystemExit(28)
             logger = directory / "logger"
             logger.write_text("#!/bin/sh\nexit 0\n")
             logger.chmod(0o700)
-            local_checks = ("check_dns", "check_origin_services", "check_php_sockets", "check_swap_pressure", "check_io_pressure",
+            local_checks = ("check_dns", "check_origin_services", "check_php_sockets", "check_swap_pressure", "check_io_pressure", "check_capacity", "check_backup_freshness",
                             "check_origin_firewall", "check_admin_monitor_freshness", "check_rkn_checker_freshness",
                             "check_recent_nginx_incidents", "check_php_fpm_status")
             overrides = " ".join(f"{name}() {{ :; }};" for name in local_checks)

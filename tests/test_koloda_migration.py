@@ -397,7 +397,8 @@ class VsRadarPagesTest(unittest.TestCase):
 class KolodaPluginsTest(unittest.TestCase):
     def test_both_table_syntaxes_keep_escaped_cells(self) -> None:
         for html in rendered_shortcodes()["tables"]:
-            self.assertEqual(["Класс", "Маг", "Режим", "A &amp; B"], re.findall(r"<td>(.*?)</td>", html))
+            self.assertEqual([("Класс", "Маг"), ("Режим", "A &amp; B")],
+                             re.findall(r'<th scope="row">(.*?)</th><td>(.*?)</td>', html))
 
     def test_locker_drops_koloda_home_redesign_and_defers_seo_to_indexpilot(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")

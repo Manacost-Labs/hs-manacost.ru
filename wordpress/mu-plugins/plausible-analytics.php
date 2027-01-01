@@ -76,7 +76,7 @@ final class Manacost_Plausible_Analytics {
 		}
 
 		if ( is_singular( 'post' ) ) {
-			self::render_article_events_script( $props, true );
+			self::render_koloda_click_script( $props );
 		}
 	}
 
@@ -252,33 +252,22 @@ final class Manacost_Plausible_Analytics {
 	}
 
 	/**
-	 * Prints article reading, scroll-depth and Koloda click events.
+	 * Prints the article's Koloda click handler. Reading events share the clock in reading.js.
 	 *
-	 * @param array<string, string> $props              Page metadata.
-	 * @param bool                  $track_koloda_links Whether to report clicks to the legacy Koloda domain.
+	 * @param array<string, string> $props Page metadata.
 	 */
-	private static function render_article_events_script( array $props, bool $track_koloda_links ): void {
+	private static function render_koloda_click_script( array $props ): void {
 		// Hex-escaped tags keep the JSON inert inside the script element.
-		$payload     = wp_json_encode( $props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP );
-		$track_links = $track_koloda_links ? 'true' : 'false';
+		$payload = wp_json_encode( $props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP );
 
 		echo "<script>\n";
 		echo "(function(){\n";
-		// A prerendered page that is never shown must not report reading or scroll depth.
 		echo "function run(){\n";
 		echo "var baseProps={$payload};\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with hex-escaped tags.
-		echo "var trackKolodaLinks={$track_links};\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal true/false.
 		echo "window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};\n";
 		echo "function copy(extra){var out={},k;for(k in baseProps){if(Object.prototype.hasOwnProperty.call(baseProps,k)){out[k]=String(baseProps[k]);}}for(k in extra){if(Object.prototype.hasOwnProperty.call(extra,k)){out[k]=String(extra[k]);}}return out;}\n";
 		echo "function send(name,props){window.plausible(name,{props:copy(props||{})});}\n";
-		echo "function bucket(percent){if(percent>=100)return '100';if(percent>=90)return '90';if(percent>=75)return '75';if(percent>=50)return '50';if(percent>=25)return '25';return '0-24';}\n";
-		echo "var start=Date.now(),maxDepth=0,readSent=false,depthSent=false;\n";
-		echo "function articleRoot(){return document.querySelector('article')||document.querySelector('.entry-content')||document.querySelector('.post-content')||document.querySelector('.td-post-content')||document.body;}\n";
-		echo "function depth(){var root=articleRoot(),doc=document.documentElement,body=document.body,top=window.pageYOffset||doc.scrollTop||body.scrollTop||0,view=window.innerHeight||doc.clientHeight||0;if(root&&root!==body){var rect=root.getBoundingClientRect(),startTop=top+rect.top,height=Math.max(root.scrollHeight,rect.height,1),seen=Math.max(0,Math.min(height,top+view-startTop));return Math.round(seen/height*100);}var full=Math.max(body.scrollHeight,body.offsetHeight,doc.clientHeight,doc.scrollHeight,doc.offsetHeight)-view;return full<=0?100:Math.round(top/full*100);}\n";
-		echo "function check(){var current=Math.max(0,Math.min(100,depth()));if(current>maxDepth){maxDepth=current;}if(!readSent&&maxDepth>=90&&Date.now()-start>=15000){readSent=true;send('Article Read',{depth_bucket:bucket(maxDepth)});}}\n";
-		echo "function sendDepth(){if(depthSent)return;check();depthSent=true;send('Scroll Depth',{depth_bucket:bucket(maxDepth)});}\n";
-		echo "window.addEventListener('scroll',check,{passive:true});window.addEventListener('resize',check,{passive:true});window.addEventListener('pagehide',sendDepth);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){sendDepth();}else{check();}});setTimeout(check,1000);setInterval(check,5000);\n";
-		echo "if(trackKolodaLinks){document.addEventListener('click',function(event){var link=event.target&&event.target.closest?event.target.closest('a[href]'):null;if(!link)return;var url;try{url=new URL(link.href,window.location.href);}catch(e){return;}if(url.hostname==='kolodahearthstone.ru'||url.hostname==='www.kolodahearthstone.ru'){send('Koloda Click',{source_path:window.location.pathname,target_host:url.hostname,target_url:url.href});}},true);}\n";
+		echo "document.addEventListener('click',function(event){var link=event.target&&event.target.closest?event.target.closest('a[href]'):null;if(!link)return;var url;try{url=new URL(link.href,window.location.href);}catch(e){return;}if(url.hostname==='kolodahearthstone.ru'||url.hostname==='www.kolodahearthstone.ru'){send('Koloda Click',{source_path:window.location.pathname,target_host:url.hostname,target_url:url.href});}},true);\n";
 		echo "}\n";
 		echo "if(document.prerendering){document.addEventListener('prerenderingchange',run,{once:true});}else{run();}\n";
 		echo "})();\n";

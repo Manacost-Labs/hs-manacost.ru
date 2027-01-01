@@ -38,7 +38,7 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
         function add_action(...$args) {{}}
         function wp_attachment_is_image($id) {{ return true; }}
         function is_wp_error($value) {{ return false; }}
-        function as_schedule_single_action($time, $hook, $args, ...$rest) {{ $GLOBALS['retry'] = $args; }}
+        function as_schedule_single_action($time, $hook, $args, ...$rest) {{ $GLOBALS['retry'] = $args; return 1; }}
         function wp_update_image_subsizes($id) {{
             $defaults = ['WP_Image_Editor_Imagick', 'WP_Image_Editor_GD'];
             // Core keys its cached choice by args and the filtered implementation list.
@@ -87,7 +87,7 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
         function wp_update_image_subsizes($id) {{ return ['sizes' => []]; }}
         function wp_get_missing_image_subsizes($id) {{ return ['large' => []]; }}
         function is_wp_error($value) {{ return false; }}
-        function as_schedule_single_action($time, $hook, $args, $group, $unique) {{ $GLOBALS['retry'] = $args; }}
+        function as_schedule_single_action($time, $hook, $args, $group, $unique) {{ $GLOBALS['retry'] = $args; return 1; }}
         class HS_Local_Image_Optimizer_WordPress {{ public static function queue_attachment($id) {{ $GLOBALS['optimized'] = true; }} }}
         require {json.dumps(str(PLUGIN))};
         HS_Media_Upload_Accelerator::generate_deferred_subsizes(42);
@@ -165,7 +165,7 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
         function wp_doing_ajax() {{ return false; }}
         function wp_attachment_is_image($id) {{ return true; }}
         function wp_get_registered_image_subsizes() {{ return ['medium' => [], 'td_696x0' => []]; }}
-        function as_enqueue_async_action($hook, $args, ...$rest) {{ $GLOBALS['queued'][] = $args; }}
+        function as_enqueue_async_action($hook, $args, ...$rest) {{ $GLOBALS['queued'][] = $args; return 1; }}
         require {json.dumps(str(PLUGIN))};
         $_SERVER['SCRIPT_FILENAME'] = '/usr/local/bin/wp';
         $out = [];
@@ -187,6 +187,40 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
             'icon': [True, []],
             'update': [True, []],
         })
+
+    def test_failed_scheduler_falls_back_for_upload_and_delayed_retry(self):
+        result = self.run_php(f"""
+        define('ABSPATH', '/');
+        {REQUEST_HELPERS}
+        function add_action(...$args) {{}}
+        function add_filter(...$args) {{}}
+        function wp_doing_ajax() {{ return false; }}
+        function wp_attachment_is_image($id) {{ return true; }}
+        function wp_get_registered_image_subsizes() {{ return ['large' => []]; }}
+        function wp_update_image_subsizes($id) {{ throw new RuntimeException('resize unavailable'); }}
+        function as_enqueue_async_action(...$args) {{ return 0; }}
+        function as_schedule_single_action(...$args) {{ throw new RuntimeException('private'); }}
+        function wp_next_scheduled(...$args) {{ return false; }}
+        function wp_schedule_single_event($time, $hook, $args) {{
+            if ($args[0] === 43) {{ return false; }}
+            $GLOBALS['jobs'][] = [$args, $time - time()];
+            return true;
+        }}
+        function update_post_meta($id, $key, $value) {{ $GLOBALS['errors'][] = $id; }}
+        require {json.dumps(str(PLUGIN))};
+        $_SERVER['SCRIPT_FILENAME'] = '/srv/www/wp-admin/async-upload.php';
+        foreach ([42, 43] as $id) {{
+            HS_Media_Upload_Accelerator::queue_after_metadata(['sizes'=>['thumbnail'=>[]]], $id);
+        }}
+        HS_Media_Upload_Accelerator::flush_pending_queue();
+        try {{ HS_Media_Upload_Accelerator::generate_deferred_subsizes(44); }}
+        catch (Throwable $e) {{ $GLOBALS['errors'][] = 'exception escaped'; }}
+        echo json_encode([$GLOBALS['jobs'] ?? [], $GLOBALS['errors'] ?? []]);
+        """)
+        jobs, errors = result
+        self.assertEqual([args for args, delay in jobs], [[42, 0], [44, 1]])
+        self.assertIn(jobs[-1][1], (59, 60))
+        self.assertEqual(errors, [43])
 
     def test_burst_upload_queues_each_deferred_attachment_without_global_uniqueness(self) -> None:
         script = f"""

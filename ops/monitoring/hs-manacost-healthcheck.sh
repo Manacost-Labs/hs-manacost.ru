@@ -180,6 +180,71 @@ check_swap_pressure() {
     fi
 }
 
+# Read only the aggregate state. No storage credentials or backup operations.
+check_backup_freshness() {
+    local summary
+    if ! summary=$(python3 -I - "$1" 2>/dev/null <<'PYTHON'
+import datetime as dt
+import json
+import sys
+
+now = dt.datetime.now(dt.timezone.utc)
+
+
+def fresh(stamp, hours):
+    age = now - dt.datetime.fromisoformat(stamp)
+    return dt.timedelta() <= age <= dt.timedelta(hours=hours)
+
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    report = json.load(source)
+if not fresh(report["checked_at"], 1):
+    sys.exit(1)
+late = []
+for name, limit in (("databases", 9), ("core", 35), ("media", 35)):
+    check = report["checks"][name]
+    if check["ok"] is not True or not fresh(check["last_success"], limit):
+        late.append(name)
+print(",".join(late))
+PYTHON
+    ); then
+        warn "origin_backups report=unavailable_or_stale"
+    elif [[ -n "$summary" ]]; then
+        warn "origin_backups failed_or_late=$summary"
+    else
+        ok "origin_backups fresh"
+    fi
+}
+
+# Capacity is advisory. Never change shared Redis eviction or delete files here.
+check_capacity() {
+    local mount total free info used cap
+    for mount in / /data; do
+        read -r total free < <(df -k --output=size,avail -- "$mount" 2>/dev/null | tail -n 1)
+        if [[ ! "$total" =~ ^[1-9][0-9]{0,14}$ || ! "$free" =~ ^(0|[1-9][0-9]{0,14})$ ]]; then
+            warn "origin_disk mount=$mount capacity=unavailable"
+        elif (( free < 20 * 1024 * 1024 || free * 10 < total )); then
+            warn "origin_disk mount=$mount free_kib=$free total_kib=$total"
+        else
+            ok "origin_disk mount=$mount free_kib=$free total_kib=$total"
+        fi
+    done
+
+    if ! info=$(timeout 2 redis-cli --raw INFO memory 2>/dev/null); then
+        warn "origin_redis capacity=unavailable"
+        return
+    fi
+    used=$(awk -F: '/^used_memory:/ {sub(/\r$/, "", $2); print $2}' <<<"$info")
+    cap=$(awk -F: '/^maxmemory:/ {sub(/\r$/, "", $2); print $2}' <<<"$info")
+    if [[ ! "$used" =~ ^[1-9][0-9]{0,15}$ || ! "$cap" =~ ^(0|[1-9][0-9]{0,15})$ ]]; then
+        warn "origin_redis capacity=unavailable"
+    elif (( (cap == 0 && used >= 4294967296) || (cap > 0 && used * 10 >= cap * 9) )); then
+        warn "origin_redis used_bytes=$used max_bytes=$cap"
+    else
+        ok "origin_redis used_bytes=$used max_bytes=$cap"
+    fi
+}
+
 check_io_pressure() {
     local avg60
     avg60="$(awk '/^full / && $3 ~ /^avg60=[0-9]+[.][0-9]+$/ {print substr($3,7)}' "$1" 2>/dev/null)"
@@ -478,6 +543,8 @@ main() {
     check_php_fpm_status
     check_swap_pressure
     check_io_pressure /proc/pressure/io
+    check_capacity
+    check_backup_freshness /var/lib/server-backup/status/health.json
     check_origin_firewall
     check_admin_monitor_freshness
     check_rkn_checker_freshness

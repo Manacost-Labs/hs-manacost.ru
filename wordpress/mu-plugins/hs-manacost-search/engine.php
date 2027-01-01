@@ -22,6 +22,8 @@ final class HS_Search_Engine {
 	private const KEEP           = 300;
 	private const CACHE_GROUP    = 'hs_search';
 	private const CACHE_TTL      = 600;
+	public const REFRESH_VOCAB   = 'hs_search_refresh_vocabulary';
+	private const VOCAB_KEY      = 'vocab' . self::VERSION;
 	private const VOCAB_TTL      = HOUR_IN_SECONDS;
 	private const RECENCY_POINTS = 70.0;
 
@@ -106,7 +108,10 @@ final class HS_Search_Engine {
 			'used' => $best['used'],
 			'ids'  => array_slice( array_map( static fn( array $hit ): int => $hit['object_id'], $best['items'] ), 0, self::KEEP ),
 		);
-		wp_cache_set( $key, $slim, self::CACHE_GROUP, self::CACHE_TTL );
+		// A cold cache temporarily skips typo correction. Let the next request use the warmed vocabulary.
+		if ( array() !== self::$vocab ) {
+			wp_cache_set( $key, $slim, self::CACHE_GROUP, self::CACHE_TTL );
+		}
 		return array( 'query' => $normalized ) + $slim;
 	}
 
@@ -404,34 +409,48 @@ final class HS_Search_Engine {
 	}
 
 	/**
-	 * Stem => document count over titles and labels; cached for an hour (new words only matter for typo fixes).
+	 * Use the last good dictionary while cron refreshes it. Never scan titles on a public request.
 	 *
 	 * @return array<string, int>
 	 */
 	public static function vocabulary(): array {
-		if ( null !== self::$vocab ) {
-			return self::$vocab;
+		if ( null === self::$vocab ) {
+			$words       = wp_cache_get( self::VOCAB_KEY, self::CACHE_GROUP );
+			self::$vocab = is_array( $words ) ? $words : array();
+			if ( ( ! self::$vocab || ! wp_cache_get( self::VOCAB_KEY . ':fresh', self::CACHE_GROUP ) )
+				&& wp_cache_add( self::VOCAB_KEY . ':queued', 1, self::CACHE_GROUP, MINUTE_IN_SECONDS )
+				&& false === wp_next_scheduled( self::REFRESH_VOCAB ) ) {
+				wp_schedule_single_event( time(), self::REFRESH_VOCAB );
+			}
 		}
-		$key   = 'vocab' . self::VERSION;
-		$vocab = wp_cache_get( $key, self::CACHE_GROUP );
-		if ( is_array( $vocab ) ) {
-			self::$vocab = $vocab;
-			return $vocab;
+		return self::$vocab;
+	}
+
+	/** One builder per refresh, with a bounded lease even if the worker crashes. */
+	public static function refresh_vocabulary(): void {
+		if ( ! wp_using_ext_object_cache() || ! HS_Search_Index::ready()
+			|| ! wp_cache_add( self::VOCAB_KEY . ':building', 1, self::CACHE_GROUP, 5 * MINUTE_IN_SECONDS ) ) {
+			return;
 		}
 		global $wpdb;
 		$table = HS_Search_Index::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- cached right below; plugin-owned table.
 		$fields = $wpdb->get_col( "SELECT CONCAT(title_stems, extra_stems) FROM {$table}" );
-		$vocab  = array();
-		foreach ( is_array( $fields ) ? $fields : array() as $field ) {
+		if ( '' !== $wpdb->last_error || ! is_array( $fields ) ) {
+			return;
+		}
+		$vocab = array();
+		foreach ( $fields as $field ) {
 			foreach ( array_unique( explode( ' ', trim( (string) $field ) ) ) as $stem ) {
 				if ( mb_strlen( $stem ) >= 3 ) {
 					$vocab[ $stem ] = ( $vocab[ $stem ] ?? 0 ) + 1;
 				}
 			}
 		}
-		wp_cache_set( $key, $vocab, self::CACHE_GROUP, self::VOCAB_TTL );
-		self::$vocab = $vocab;
-		return $vocab;
+		if ( $vocab && wp_cache_set( self::VOCAB_KEY, $vocab, self::CACHE_GROUP, DAY_IN_SECONDS ) ) {
+			wp_cache_set( self::VOCAB_KEY . ':fresh', 1, self::CACHE_GROUP, self::VOCAB_TTL );
+			self::$vocab     = $vocab;
+			self::$typo_memo = array();
+		}
 	}
 }
