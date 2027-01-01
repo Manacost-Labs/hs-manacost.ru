@@ -220,29 +220,19 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__stats a {
 		padding-block: 12px;
 	}
 
-	/* One line, as in category-archive.css. */
+	/* One step back, as in category-archive.css. */
 	.hs-decks-top .hs-decks-head__crumbs {
-		flex-wrap: nowrap;
 		margin: -5px -5px -1px;
 		padding: 5px;
-		overflow: hidden;
 		white-space: nowrap;
 	}
 
-	.hs-decks-top .hs-decks-head__crumbs > * {
-		flex: 0 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	.hs-decks-top .hs-decks-head__crumbs > :not(a:last-of-type) {
+		display: none;
 	}
 
-	.hs-decks-top .hs-decks-head__crumbs > :is(:first-child, .hs-decks-head__sep) {
-		flex-shrink: 0;
-	}
-
-	.hs-decks-top .hs-decks-head__crumbs > :last-child {
-		flex-shrink: 999;
-		min-width: 3.5em;
+	.hs-decks-top .hs-decks-head__crumbs > a::before {
+		content: "‹ ";
 	}
 
 	.hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading,
