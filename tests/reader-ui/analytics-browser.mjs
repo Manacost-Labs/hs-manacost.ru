@@ -43,12 +43,16 @@ try {
   });
   await page.goto('http://localhost/');
   await expect(page.getByRole('button', { name: 'Игрок №42' })).toBeVisible();
+  await expect(page.locator('.hs-report-directory')).toContainText('1 ч 2 мин');
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
   await page.getByRole('button', { name: 'Дальше' }).click();
   await page.getByRole('button', { name: 'Второй №42' }).press('Enter');
+  await expect(page.locator('.hs-report-stats')).toContainText('1 ч 2 мин');
+  await expect(page.locator('tbody tr').first()).toContainText('02.01.2027');
+  await expect(page.locator('tbody tr').first()).toContainText('2 мин 5 с');
   await expect(page.getByRole('link', { name: 'Статья 10' })).toBeVisible();
   await expect(page.getByText(/Статья недоступна/)).toBeVisible();
   await expect(page.getByText('Материал 11')).toBeHidden();

@@ -1,8 +1,6 @@
 (() => {
   'use strict';
-  // Guests skip /me. The hint alone never grants access.
   const hint = 'mc_reader_signed_in';
-  // The public number of the signed-in reader, for this tab: somebody else's profile then opens without waiting for /me.
   const remember = number => {
     try { sessionStorage[number > 0 ? 'setItem' : 'removeItem']('mc_reader_number', number); } catch { /* No storage. */ }
   };
@@ -44,7 +42,10 @@
         .then(async response => ({ response, data: response.ok ? await response.json() : null }));
     probe.then(({ response, data }) => {
       if (response.status === 401) setHint(false);
-      else if (response.ok) { setHint(true); remember(data?.profile?.number); decorate(data); }
+      else if (response.ok) {
+        setHint(true); remember(data?.profile?.number); decorate(data);
+        if (data?.activityEnabled) return import('/wp-content/mu-plugins/hs-manacost-reader/active-time.js?v=1').then(m => m.track(data));
+      }
     }).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });

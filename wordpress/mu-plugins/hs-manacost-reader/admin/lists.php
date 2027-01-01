@@ -41,9 +41,12 @@ final class HS_Reader_Report_Lists {
 		if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > 20 || ! is_bool( $data['more'] ?? null ) ) {
 			wp_send_json_error( null, 503 );
 		}
-		$keys = array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'days', 'saved', 'lastDate' ) );
+		$keys = array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'days', 'saved', 'lastDate', 'activeSeconds' ) );
 		foreach ( $rows as $index => $row ) {
-			if ( ! is_array( $row ) || array_diff_key( $keys, $row ) || ! is_int( $row['number'] ) || ! is_string( $row['nickname'] ) ) {
+			if ( is_array( $row ) ) {
+				$row['activeSeconds'] ??= 0;
+			}
+			if ( ! is_array( $row ) || array_diff_key( $keys, $row ) || ! is_int( $row['activeSeconds'] ) || ! is_int( $row['number'] ) || ! is_string( $row['nickname'] ) ) {
 				wp_send_json_error( null, 503 );
 			}
 			$rows[ $index ] = array_intersect_key( $row, $keys );

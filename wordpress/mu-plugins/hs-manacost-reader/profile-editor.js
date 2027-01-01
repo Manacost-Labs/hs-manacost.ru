@@ -585,6 +585,10 @@
 			} );
 		}
 
+		function resetTime( stop ) {
+			window.dispatchEvent( new CustomEvent( 'mc-time-reset', { detail: stop } ) );
+		}
+
 		function resetInterests() {
 			if ( ! interests ) return;
 			interestRequest?.abort();
@@ -618,6 +622,7 @@
 				const data = await response.json();
 				if ( typeof data?.enabled !== 'boolean' || ( writing && data.enabled !== enabled ) ) throw new Error();
 				if ( request !== interestRequest ) return;
+				if ( writing ) resetTime( ! enabled );
 				nextInterest = ! data.enabled;
 				interests.textContent = data.enabled ? 'Отключить отчёт' : 'Включить отчёт';
 				interestStatus.textContent = data.enabled ? 'Отчёт включён.' : 'Отчёт отключён.';
@@ -644,6 +649,7 @@
 
 		pause?.addEventListener( 'change', () => {
 			document.cookie = 'hs_reading_paused=1; Path=/; Secure; SameSite=Lax; Max-Age=' + ( pause.checked ? 31536000 : 0 );
+			resetTime();
 			notice.textContent = paused() === pause.checked ? '' : 'Не удалось сохранить настройку.';
 			pause.checked = paused();
 		} );
@@ -655,6 +661,7 @@
 				method: 'DELETE', headers: { 'X-Reader-CSRF': token }, signal: AbortSignal.timeout( 5000 ),
 			} ).catch( () => null );
 			button.disabled = false;
+			if ( result?.ok ) resetTime();
 			if ( token === csrfToken ) notice.textContent = result?.ok ? 'История чтения очищена.' : 'Не удалось очистить историю.';
 		} );
 

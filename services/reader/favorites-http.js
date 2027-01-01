@@ -1,4 +1,4 @@
-import { interestSettings, setInterests, trackInterest } from './reading-interests.js';
+import { interestSettings, recordActivity, setInterests, trackInterest } from './reading-interests.js';
 import { readControlInput } from './community-controls-http.js';
 import { ReaderCommentError, fail } from './community-errors.js';
 import { verifiedReader, verifiedWriter } from './profile-http.js';
@@ -58,11 +58,12 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     const offset = request.headers.get('x-reader-history-offset');
     if (view !== null && (offset !== null || !(
       (view === 'v1' && method !== 'DELETE') || (view === 'home' && method === 'GET')
-      || (view === 'signal' && method === 'PUT')
+      || (['signal', 'time'].includes(view) && method === 'PUT')
     ))) fail(400, 'invalid_input');
-    const field = view === 'v1' ? 'enabled' : view === 'signal' ? 'signal' : 'postId';
+    const field = { v1: 'enabled', signal: 'signal', time: 'seconds' }[view] ?? 'postId';
     const input = method === 'PUT' ? await readControlInput(request, field) : null;
     if (field === 'enabled' && input && typeof input.enabled !== 'boolean') fail(400, 'invalid_input');
+    if (view === 'time' && (!Number.isInteger(input.seconds) || input.seconds < 1 || input.seconds > 30)) fail(400, 'invalid_input');
     const postId = input?.postId;
     if (method === 'PUT' && field === 'postId' && (!Number.isSafeInteger(postId) || postId < 1)) fail(400, 'invalid_input');
     const verified = await verifiedWriter(store, identity, id, signal);
@@ -71,6 +72,11 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     const articles = postId ? await favoriteEditorial.get([postId], signal) : null;
     requireSameSession(store, id, session, signal);
     const profile = profiles.row(session.userId);
+    if (view === 'time') {
+      if (!profile || request.headers.get('x-reader-profile') !== profile.id) fail(409, 'profile_changed');
+      recordActivity(history.db, profile.id, input.seconds, history.now());
+      return json(200, { ok: true });
+    }
     if (view === 'signal') {
       if (!profile) fail(404, 'not_found');
       trackInterest(history.db, profile.id, input.signal, history.now());

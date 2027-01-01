@@ -19,8 +19,8 @@
 .hs-report-result h3 { margin: 0; font-size: 16px; }
 .hs-report-result p, .hs-report-result small { color: #50575e; font-size: 13px; }
 .hs-report-grid, .hs-report-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
-.hs-report-stats { grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.hs-report-stats strong { display: block; font-size: 26px; line-height: 1.4; color: #135e96; }
+.hs-report-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.hs-report-stats strong { display: block; font-size: clamp(18px, 2.3vw, 26px); line-height: 1.4; color: #135e96; }
 .hs-report-rank { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 18px; }
 .hs-report-rank small, .hs-report-rank progress { grid-column: 1 / -1; }
 .hs-report progress { accent-color: #2271b1; width: 100%; height: 12px; }
@@ -33,6 +33,7 @@
 @media (max-width: 680px) {
   .hs-report-grid { display: block; }
   .hs-report-stats { grid-template-columns: repeat(2, 1fr); }
+  .hs-report table:not(.hs-report-directory) { table-layout: fixed; }
   .hs-report td progress { display: none; }
   .hs-report table { font-size: 12px; }
   .hs-report tr > * { padding: 8px 2px; }

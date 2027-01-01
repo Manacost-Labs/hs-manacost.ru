@@ -5,6 +5,7 @@ import { createCommentRoutes } from './comments-http.js';
 import { createCommunityControlRoutes } from './community-controls-http.js';
 import { createArticleReactionRoutes } from './article-reactions-http.js';
 import { createCommentAttachmentRoutes } from './comment-attachments-http.js';
+import { activityEnabled } from './reading-interests.js';
 import { createFavoriteRoutes } from './favorites-http.js';
 import { ReaderSessionEnded, SESSION_TTL } from './session-tokens.js';
 import { ReaderMetrics } from './metrics.js';
@@ -71,6 +72,7 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
   const account = (id, { profile, displayName }) => ({ user: { displayName: profile?.displayName ?? displayName },
     csrfToken: csrf(id), profileUrl: identity.profileUrl ?? null, ...(profile ? { profile } : {}),
     // Private /me and /bootstrap only. Never include a reader permission in public profiles.
+    ...(profile && community?.history && activityEnabled(community.history.db, profile.id) ? { activityEnabled: true } : {}),
     ...([1, 184].includes(profile?.number) ? { canDownloadCards: true } : {}) });
   async function bootstrap(url, id, signal) {
     if ([...url.searchParams.keys()].some(key => key !== 'postId') || url.searchParams.getAll('postId').length > 1) return json(400, { error: 'invalid_request' });
@@ -85,14 +87,13 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
     const verified = await accountReader(id, signal);
     if (!verified) return json(401, { error: 'not_authenticated' });
     const { profile } = verified;
-    const body = account(id, verified);
-    if (postId === null) return json(200, body);
+    if (postId === null) return json(200, account(id, verified));
     if (!editorial) return json(404, { error: 'not_found' });
     const articles = await editorial;
     const current = store.getSession(id);
     if (!current || current.userId !== verified.session.userId || current.upstreamToken !== verified.session.upstreamToken) return json(401, { error: 'not_authenticated' });
     if (articles.get(numericPostId)?.allowed !== true) return json(404, { error: 'not_found' });
-    return json(200, { ...body, favorite: { postId: numericPostId,
+    return json(200, { ...account(id, verified), favorite: { postId: numericPostId,
       saved: community.favorites.status(current.userId, profile.id, numericPostId) } });
   }
   /** A paid Reader subscription is private; provider trouble must not show ads. */

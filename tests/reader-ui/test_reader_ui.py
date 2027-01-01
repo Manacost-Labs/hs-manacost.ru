@@ -309,6 +309,8 @@ echo json_encode($out);'''
         # Loaded on every public page, so it keeps its own small guard.
         # +0.2 KB: the cabinet's session check starts on hover/tap (owner request, 2026-12-14).
         # +0.3 KB: the reader's own number, so that other profiles open at once (owner request, 2026-12-28).
+        # Time sampling loads only for signed-in accounts with reporting enabled.
+        self.assertLessEqual((PHP.parent / 'active-time.js').stat().st_size, 4_000)
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 3_250)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).

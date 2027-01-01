@@ -24,7 +24,7 @@ function wp_remote_post($url, $args) {
         $headers['Host'] !== 'hs-manacost.ru' || $headers['X-Reader-Signature'] !== hash_hmac('sha256', $payload, HS_MANACOST_READER_EDITORIAL_KEY)) exit('wrong transport');
     $in = json_decode($args['body'], true);
     if ($in === ['directory'=>['page'=>1,'hero'=>'mage','days'=>7,'sort'=>'saved']]) {
-        return json_encode(['readers'=>[['number'=>42,'nickname'=>'Игрок','favoriteClass'=>'mage','articles'=>2,
+        return json_encode(['readers'=>[['number'=>42,'nickname'=>'Игрок','favoriteClass'=>'mage','articles'=>2,'activeSeconds'=>3725,
             'days'=>1,'saved'=>1,'lastDate'=>'2027-01-01','private'=>'hidden']],'more'=>false]);
     }
     if ($in === ['nickname'=>$GLOBALS['argv'][2] ?? '<Clan>42']) return '{"matches":[51]}';
@@ -32,7 +32,8 @@ function wp_remote_post($url, $args) {
     if ($in !== ['number'=>42]) exit('wrong query');
     if ($GLOBALS['mode'] === 'invalid') return 'broken';
     if ($GLOBALS['mode'] === 'empty') return '{"report":null}';
-    return json_encode(['report'=>['number'=>42,'articles'=>2,'nickname'=>'Игрок',
+    return json_encode(['report'=>['number'=>42,'articles'=>2,'activeSeconds'=>3725,'nickname'=>'Игрок',
+        'activeDays'=>[['date'=>'2027-01-02','seconds'=>125],['date'=>'2027-01-01','seconds'=>3600]],
         'reading'=>[['postId'=>10,'date'=>'2027-01-01','seconds'=>60,'saved'=>true],
                     ['postId'=>11,'date'=>'2027-01-01','seconds'=>15,'saved'=>false]],'favoriteClass'=>'mage','readIds'=>[10,11],
         'activity'=>[['date'=>'2027-01-01','reads'=>2,'saved'=>1,'longReads'=>1]],

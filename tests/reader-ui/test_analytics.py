@@ -23,6 +23,8 @@ class ReaderAnalytics(unittest.TestCase):
         data = json.loads(lookup('report'))['report']
         self.assertEqual(data['number'], 42)
         self.assertNotIn('readIds', data)
+        self.assertEqual(data['activeSeconds'], 3725)
+        self.assertEqual(sum(row['seconds'] for row in data['activeDays']), 3725)
         self.assertEqual(data['activity'][0]['longReads'], 1)
         self.assertEqual([x['title'] for x in data['recommendations']], ['Статья 12'])
 
@@ -34,7 +36,7 @@ class ReaderAnalytics(unittest.TestCase):
         directory = json.loads(lookup('directory'))
         self.assertFalse(directory['more'])
         self.assertEqual(directory['readers'], [{'number': 42, 'nickname': 'Игрок', 'favoriteClass': 'mage',
-                                                'articles': 2, 'days': 1, 'saved': 1, 'lastDate': '2027-01-01'}])
+                                                'articles': 2, 'activeSeconds': 3725, 'days': 1, 'saved': 1, 'lastDate': '2027-01-01'}])
         for bad in ['0::45:recent', '1:unknown:45:days', '1::90:saved', '1::7:unknown']:
             self.assertEqual(lookup('directory', bad), 'error:400')
 
