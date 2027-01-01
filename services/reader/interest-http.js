@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { adminReport, retentionMs } from './reading-interests.js';
+import { isFavoriteClass } from './profiles.js';
+import { adminDirectory, adminReport, retentionMs } from './reading-interests.js';
 
 const windowSeconds = 30;
 const json = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -23,6 +24,12 @@ function selector(body) {
   try {
     const input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
     if (!input || Object.keys(input).length !== 1) return null;
+    const filter = input.directory;
+    if (filter && Object.keys(filter).length === 4
+      && Number.isSafeInteger(filter.page) && filter.page > 0
+      && (filter.hero === '' || isFavoriteClass(filter.hero))
+      && [1, 7, 30, 45].includes(filter.days)
+      && ['recent', 'articles', 'saved', 'days'].includes(filter.sort)) return input;
     if (Number.isSafeInteger(input.number) && input.number > 0) return input;
     if (typeof input.nickname === 'string' && input.nickname.trim() && [...input.nickname].length <= 40
       && !/\p{Cc}/u.test(input.nickname)) return input;
@@ -38,7 +45,7 @@ function direct(request, address) {
 
 export function createInterestReportRoute(db, issuer, key) {
   const used = new Map();
-  // SQLite NOCASE folds ASCII only. Never return names to the client.
+  // SQLite NOCASE folds ASCII only. Exact lookup returns public numbers only.
   db.function('reader_lower', { deterministic: true }, value => value.toLowerCase());
   const lookup = db.prepare(`SELECT public_number FROM reader_profiles p
     LEFT JOIN reader_report_preferences r ON r.profile_id=p.id
@@ -56,6 +63,7 @@ export function createInterestReportRoute(db, issuer, key) {
     const input = selector(body);
     if (!input) return json(400, { error: 'invalid_input' });
     const now = Date.now();
+    if (input.directory) return json(200, adminDirectory(db, issuer, input.directory, now));
     if (input.nickname) {
       const matches = lookup.all(issuer, input.nickname.toLowerCase(), now - retentionMs);
       return json(200, { matches: matches.map(row => row.public_number) });

@@ -26,6 +26,18 @@ class ReaderAnalytics(unittest.TestCase):
         self.assertEqual(data['activity'][0]['longReads'], 1)
         self.assertEqual([x['title'] for x in data['recommendations']], ['Статья 12'])
 
+        self.assertEqual(data['reading'], [
+            {'title': 'Статья 10', 'path': '/guide-10/', 'date': '2027-01-01', 'seconds': 60, 'saved': True},
+            {'title': '', 'path': '', 'date': '2027-01-01', 'seconds': 15, 'saved': False}])
+
+    def test_directory_filters_and_private_fields(self):
+        directory = json.loads(lookup('directory'))
+        self.assertFalse(directory['more'])
+        self.assertEqual(directory['readers'], [{'number': 42, 'nickname': 'Игрок', 'favoriteClass': 'mage',
+                                                'articles': 2, 'days': 1, 'saved': 1, 'lastDate': '2027-01-01'}])
+        for bad in ['0::45:recent', '1:unknown:45:days', '1::90:saved', '1::7:unknown']:
+            self.assertEqual(lookup('directory', bad), 'error:400')
+
     def test_no_report_and_service_error_are_distinct(self):
         self.assertEqual(json.loads(lookup('empty')), {'report': None})
         self.assertEqual(lookup('invalid'), 'error:503')

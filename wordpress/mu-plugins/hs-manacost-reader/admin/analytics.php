@@ -30,8 +30,8 @@ final class HS_Reader_Analytics {
 	/** Load assets for this screen only. */
 	public static function load(): void {
 		self::authorize();
-		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), '1.0.0' );
-		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array(), '1.0.0', true );
+		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), '1.1.0' );
+		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array(), '1.1.0', true );
 	}
 
 	/** Check both screen and direct AJAX access. */
@@ -60,7 +60,9 @@ final class HS_Reader_Analytics {
 					<button type="submit" class="button button-primary">Найти</button>
 				</div>
 				<p class="description">Номер указан в адресе профиля после /account/id. Для поиска по нику выберите «Точный ник», даже если ник состоит из цифр.</p>
+				<button type="button" class="button hs-report-back" hidden>К списку читателей</button>
 			</form>
+			<div class="hs-report-filters"></div>
 			<p role="status" aria-live="polite"></p>
 			<div class="hs-report-result"></div>
 		</div>
@@ -76,11 +78,15 @@ final class HS_Reader_Analytics {
 		check_ajax_referer( self::PAGE, 'hs_report_nonce' );
 		$query = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? filter_var( wp_unslash( $_POST['query'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[^\p{Cc}]{1,81}\z/u' ) ) ) : '';
 		$mode  = isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : '';
-		$input = self::selector( trim( (string) $query ), $mode );
+		require_once __DIR__ . '/lists.php';
+		$input = 'directory' === $mode ? HS_Reader_Report_Lists::selector( (string) $query ) : self::selector( trim( (string) $query ), $mode );
 		if ( ! $input ) {
 			wp_send_json_error( null, 400 );
 		}
 		$data = self::request( $input );
+		if ( isset( $input['directory'] ) ) {
+			wp_send_json_success( HS_Reader_Report_Lists::directory( $data ) );
+		}
 		if ( isset( $input['nickname'] ) && isset( $data['matches'] ) && is_array( $data['matches'] ) ) {
 			wp_send_json_success( array( 'matches' => array_slice( array_filter( $data['matches'], 'is_int' ), 0, 10 ) ) );
 		}
@@ -124,7 +130,7 @@ final class HS_Reader_Analytics {
 	/**
 	 * Fixed local service, no redirects or browser credentials.
 	 *
-	 * @param array<string,int|string> $input Single selector.
+	 * @param array<string,mixed> $input Single selector.
 	 * @return array<string,mixed>
 	 */
 	private static function request( array $input ): array {
@@ -168,13 +174,14 @@ final class HS_Reader_Analytics {
 	 * @return array<string,mixed>
 	 */
 	private static function prepare( array $report ): array {
-		foreach ( array( 'classes', 'topics', 'activity', 'readIds' ) as $field ) {
+		foreach ( array( 'classes', 'topics', 'activity', 'readIds', 'reading' ) as $field ) {
 			if ( ! isset( $report[ $field ] ) || ! is_array( $report[ $field ] ) || ! array_is_list( $report[ $field ] ) || count( $report[ $field ] ) > 100 ) {
 				wp_send_json_error( null, 503 );
 			}
 		}
 		require_once __DIR__ . '/suggestions.php';
-		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'favoriteClass', 'articles', 'classes', 'topics', 'activity' ) ) );
+		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'classes', 'topics', 'activity' ) ) );
+		$public['reading']         = HS_Reader_Report_Lists::reading( $report['reading'] );
 		$public['recommendations'] = HS_Reader_Suggestions::select( $report );
 		return $public;
 	}

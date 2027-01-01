@@ -23,15 +23,22 @@ function wp_remote_post($url, $args) {
     if ($url !== 'http://127.0.0.1:18183/reader-internal/interest-report' || $args['redirection'] !== 0 ||
         $headers['Host'] !== 'hs-manacost.ru' || $headers['X-Reader-Signature'] !== hash_hmac('sha256', $payload, HS_MANACOST_READER_EDITORIAL_KEY)) exit('wrong transport');
     $in = json_decode($args['body'], true);
+    if ($in === ['directory'=>['page'=>1,'hero'=>'mage','days'=>7,'sort'=>'saved']]) {
+        return json_encode(['readers'=>[['number'=>42,'nickname'=>'Игрок','favoriteClass'=>'mage','articles'=>2,
+            'days'=>1,'saved'=>1,'lastDate'=>'2027-01-01','private'=>'hidden']],'more'=>false]);
+    }
     if ($in === ['nickname'=>$GLOBALS['argv'][2] ?? '<Clan>42']) return '{"matches":[51]}';
     if ($in === ['nickname'=>'Тест']) return '{"matches":[42,43]}';
     if ($in !== ['number'=>42]) exit('wrong query');
     if ($GLOBALS['mode'] === 'invalid') return 'broken';
     if ($GLOBALS['mode'] === 'empty') return '{"report":null}';
-    return json_encode(['report'=>['number'=>42,'articles'=>1,'favoriteClass'=>'mage','readIds'=>[10],
-        'activity'=>[['date'=>'2027-01-01','reads'=>1,'saved'=>1,'longReads'=>1]],
+    return json_encode(['report'=>['number'=>42,'articles'=>2,'nickname'=>'Игрок',
+        'reading'=>[['postId'=>10,'date'=>'2027-01-01','seconds'=>60,'saved'=>true],
+                    ['postId'=>11,'date'=>'2027-01-01','seconds'=>15,'saved'=>false]],'favoriteClass'=>'mage','readIds'=>[10,11],
+        'activity'=>[['date'=>'2027-01-01','reads'=>2,'saved'=>1,'longReads'=>1]],
         'classes'=>[['tag'=>'mage-hearthstone','score'=>8,'reads'=>1,'longReads'=>1,'saved'=>1,'days'=>1]],'topics'=>[]]]);
 }
+function _prime_post_caches(...$args) {}
 function get_posts($args) { return array_map(fn($id)=>(object)['ID'=>$id], [10,11,12,13]); }
 function get_the_category($id) { return [(object)['slug'=>$id===13?'novosti':'mage-hearthstone']]; }
 function wp_list_pluck($rows,$col) { return array_column($rows,$col); }
@@ -41,6 +48,7 @@ $_SERVER['REQUEST_METHOD'] = $mode==='get'?'GET':'POST';
 $_POST = ['query'=>$mode==='nickname'?'Тест':($mode==='bad'?'0':'42')];
 if ($mode === "literal") $_POST["query"] = $argv[2] ?? "<Clan>42";
 $_POST["mode"] = in_array($mode, ["literal","nickname"]) ? "nickname" : "number";
+if ($mode === 'directory') $_POST = ['mode'=>'directory','query'=>$argv[2] ?? '1:mage:7:saved'];
 require __DIR__.'/../../wordpress/mu-plugins/hs-manacost-reader/admin/analytics.php';
 function wp_nonce_field($action,$key,$ref) { echo "<input type=hidden name=hs_report_nonce value=fixture>"; }
 if ($mode === "screen") { HS_Reader_Analytics::screen(); exit; }
