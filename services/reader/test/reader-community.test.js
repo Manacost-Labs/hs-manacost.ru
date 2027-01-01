@@ -262,7 +262,7 @@ test('bookmark search finds older Russian titles across pages within the signed-
   assert.equal((await search('a'.repeat(121))).status, 400);
 });
 
-test('private interest signals require opt-in, an actual read and the current account', async t => {
+test('interest reports default on and respect account-wide opt-out across sessions and restarts', async t => {
   const { call, login, profiles, community, store } = historyFixture(t);
   const a = (await login('a')).headers, b = (await login('b')).headers;
   const settings = { ...a, 'X-Reader-Interests': 'v1' };
@@ -272,7 +272,17 @@ test('private interest signals require opt-in, an actual read and the current ac
   const signal = (headers, key, seconds, hero = 'mage-hearthstone') => call(
     { ...headers, 'X-Reader-Interests': 'signal' }, 'PUT',
     { signal: { key, seconds, hero, topic: 'polya-srazhenij' } });
-  assert.deepEqual(await read(), { ok: true });
+  assert.deepEqual(await (await call(settings)).json(), { enabled: true, weights: {} });
+  const first = await read();
+  assert.ok((await signal(a, first.interestKey, 60)).ok);
+  assert.equal((await home(a)).weights['mage-hearthstone'], 4);
+  assert.deepEqual(await (await set(false)).json(), { enabled: false, weights: {} });
+  assert.equal((await signal(a, first.interestKey, 60)).status, 404);
+  await call(a, 'DELETE');
+  createCommunity({ options, db: store.db, env: config });
+  const second = (await login('a')).headers;
+  assert.deepEqual(await (await call(second, 'PUT', { postId: 7 })).json(), { ok: true });
+  assert.deepEqual((await home(second)).weights, {});
   assert.deepEqual(await (await call(settings)).json(), { enabled: false, weights: {} });
   assert.equal((await call({ ...settings, 'X-Reader-CSRF': 'invalid' }, 'PUT', { enabled: true })).status, 403);
   assert.equal((await set('yes')).status, 400);
@@ -327,7 +337,7 @@ test('interest report counts distinct days, decays, respects expiry and excludes
   const state = await call(settings);
   assert.equal(state.headers.get('x-reader-profile'), profile.id);
   assert.equal(state.headers.get('cache-control'), 'private, no-store');
-  await call(settings, 'PUT', { enabled: true });
+  assert.equal((await state.json()).enabled, true);
   const put = async postId => {
     const { interestKey: key } = await (await call(headers, 'PUT', { postId })).json();
     const result = await call({ ...headers, 'X-Reader-Interests': 'signal' }, 'PUT',
@@ -345,8 +355,60 @@ test('interest report counts distinct days, decays, respects expiry and excludes
   now += 31 * day;
   assert.equal(report().articles, 1);
   community.history.cleanup();
-  assert.equal(store.db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 1);
+  const count = () => store.db.prepare('SELECT count(*) AS n FROM reader_report_signals').get().n;
+  assert.equal(count(), 1);
   store.db.prepare('DELETE FROM reader_profiles WHERE id=?').run(profile.id);
   assert.equal(report(), null);
-  assert.equal(store.db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 0);
+  assert.equal(count(), 0);
+  assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('disabling before the first read prevents a report even after clearing history', async t => {
+  const { call, login, profiles, store } = historyFixture(t);
+  const { teamReport } = await import('../reading-interests.js');
+  const { headers } = await login('a');
+  const profile = profiles.row('a');
+  const settings = { ...headers, 'X-Reader-Profile': profile.id, 'X-Reader-Interests': 'v1' };
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await (await call(settings, 'PUT', { enabled: false })).json(), { enabled: false, weights: {} });
+  }
+  assert.ok((await call(headers, 'DELETE')).ok);
+  assert.deepEqual(await (await call(headers, 'PUT', { postId: 7 })).json(), { ok: true });
+  assert.equal(teamReport(store.db, profile.public_number), null);
+  assert.deepEqual((await (await call(headers)).json()).postIds, [7]);
+  store.db.prepare('DELETE FROM reader_profiles WHERE id=?').run(profile.id);
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM reader_report_preferences').get().n, 0);
+});
+
+test('interest upgrade preserves existing reports, skips old history and erases either generation on opt-out', async t => {
+  const { call, login, profiles, store } = historyFixture(t);
+  const { teamReport } = await import('../reading-interests.js');
+  const db = store.db, now = Date.now();
+  const a = (await login('a')).headers, b = (await login('b')).headers;
+  const old = profiles.row('a'), fresh = profiles.row('b');
+  for (const profile of [old, fresh]) {
+    db.prepare('INSERT INTO reader_reading_history VALUES (?,7,?)').run(profile.id, now - 1000);
+  }
+  db.prepare('INSERT INTO reader_interest_consent VALUES (?,?)').run(old.id, now - 2000);
+  db.prepare('INSERT INTO reader_interest_signals VALUES (?,7,?,NULL,?,15)').run(old.id, 'a'.repeat(32), 'arena-hearthstone');
+  createCommunity({ options, db, env: config });
+  assert.equal(teamReport(db, old.public_number).articles, 1);
+  assert.equal(teamReport(db, fresh.public_number), null);
+  for (const [headers, profile, expected] of [[a, old, 2], [b, fresh, 1]]) {
+    const { interestKey: key } = await (await call(headers, 'PUT', { postId: 8 })).json();
+    const send = () => call({ ...headers, 'X-Reader-Interests': 'signal' }, 'PUT',
+      { signal: { key, hero: 'zhrec', topic: null, seconds: 60 } });
+    assert.ok((await send()).ok);
+    assert.equal(teamReport(db, profile.public_number).articles, expected);
+    const settings = { ...headers, 'X-Reader-Profile': profile.id, 'X-Reader-Interests': 'v1' };
+    assert.ok((await call(settings, 'PUT', { enabled: false })).ok);
+    assert.equal(teamReport(db, profile.public_number), null);
+    assert.equal((await send()).status, 404);
+    assert.deepEqual((await (await call(headers)).json()).postIds, [8, 7]);
+    assert.ok((await call(settings, 'PUT', { enabled: true })).ok);
+    assert.equal(teamReport(db, profile.public_number).articles, 0);
+  }
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reader_interest_consent').get().n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reader_report_signals').get().n, 0);
 });
