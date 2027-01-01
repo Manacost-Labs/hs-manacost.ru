@@ -441,8 +441,8 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	text-align: left;
 }
 
-/* Images on their way stay transparent and fade in when they arrive (legendaries.js). */
-#hs-arena-legendaries .hs-alg-grid img.is-loading {
+/* Images on their way stay transparent and fade in when they arrive (legendaries.js); a card has its skeleton. */
+#hs-arena-legendaries .hs-alg-grid img.is-loading:not([data-hs-skeleton]) {
 	opacity: 0;
 }
 

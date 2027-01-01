@@ -185,7 +185,7 @@ final class HS_Expansions_Render {
 		$head  = '<header class="hp-banner"><div class="td-container"><nav class="hs-exp-band__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' . self::SEPARATOR . $trail
 			. ( $entry ? self::SEPARATOR . '<span aria-current="page">' . esc_html( $entry['name'] ) . '</span>' : '' ) . '</nav>';
 		if ( $entry ) {
-			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . $entry['cover'][0] ) . '" alt="" width="' . (int) $entry['cover'][1] . '" height="' . (int) $entry['cover'][2] . '" fetchpriority="high"' . self::NOW . '>';
+			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . HS_Patch_Archive::picture( $entry['cover'][0] ) ) . '" alt="" width="' . (int) $entry['cover'][1] . '" height="' . (int) $entry['cover'][2] . '" fetchpriority="high"' . self::NOW . '>';
 			$head .= '<div><h1>Патч <strong>' . esc_html( $entry['name'] ) . '</strong></h1><time datetime="' . esc_attr( $entry['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $entry['date'] ) ) . '</time></div>';
 		} else {
 			$art = self::band_art( 'patches' );

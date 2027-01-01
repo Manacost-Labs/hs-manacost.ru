@@ -381,6 +381,38 @@ class PerformanceOptimizerTest(unittest.TestCase):
         self.assertEqual(data["original"], data["admin"])
         self.assertFalse(data["invalid"])
 
+    def test_a_phone_knows_its_width_before_the_cover_preload(self) -> None:
+        """WP Rocket inserts the preload after </title>; read before the viewport, it takes the 980 px file."""
+        script = r'''
+        define('ABSPATH', '/');
+        define('MANACOST_DEFER_THIRD_PARTY_ENABLED', false);
+        define('MANACOST_NATIVE_THUMBNAILS_ENABLED', false);
+        define('MANACOST_MOBILE_LITE_ENABLED', false);
+        function add_action(...$args) {}
+        function add_filter(...$args) {}
+        require $argv[1];
+        $html = Manacost_Performance_Optimizer::optimize_html(
+            '<!doctype html ><html lang="ru-RU"><head>' . stream_get_contents(STDIN) . '</head><body></body></html>'
+        );
+        echo str_replace('</title>', '</title><link rel="preload" data-rocket-preload as="image">', $html);
+        '''
+        charset = '<meta charset="UTF-8" />'
+        viewport = '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        title = "<title>Гайд</title>"
+        for name, head in {
+            "article header": f"\n    {title}\n    {charset}\n    {viewport}\n    <link rel=\"pingback\" href=\"/x\" />",
+            "Composer header": f"\n    {charset}\n    {title}\n    {viewport}\n    <link rel=\"pingback\" href=\"/x\" />",
+        }.items():
+            with self.subTest(name):
+                html = subprocess.run(
+                    ["php", "-r", script, str(OPTIMIZER)], input=head, text=True, capture_output=True, check=True,
+                ).stdout
+                self.assertEqual((1, 1, 1), (html.count(charset), html.count(viewport), html.count(title)))
+                self.assertLess(html.index(viewport), html.index('as="image"'))
+                # Browsers look for the encoding in the first 1024 bytes only.
+                self.assertLess(len(html[:html.index(charset) + len(charset)].encode()), 1024)
+                self.assertIn('rel="pingback"', html)
+
     def test_backdrop_keeps_a_placeholder_layer_until_it_decodes(self) -> None:
         script = r'''
         define('ABSPATH', '/');

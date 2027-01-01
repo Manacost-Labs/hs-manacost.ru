@@ -6,6 +6,7 @@
 :root {
 	--hs-skeleton: rgb(118 134 150 / 0.2);
 	--hs-skeleton-art: #0b2c40;
+	--hs-skeleton-card: inset(13% 8% 7% 6% round 7% / 5%); /* A card inside the transparent edges of its render. */
 }
 
 /* For blocks: comments and lists. */
@@ -25,7 +26,7 @@
 }
 
 /* A picture on its way keeps its box; a failed one goes back to the browser's own fallback. */
-img[data-hs-skeleton]:not(.lazyloaded, .error),
+img[data-hs-skeleton=""]:not(.lazyloaded, .error),
 .td-thumb-css.rocket-lazyload:not(.lazyloaded) {
 	background-color: var(--hs-skeleton);
 }
@@ -33,8 +34,20 @@ img[data-hs-skeleton]:not(.lazyloaded, .error),
 /* A lazy file is moved out of the box until it is complete, so a half-loaded strip never shows.
    Pictures the server made eager keep the mark but are never hidden: they are the first screen.
    !important: home grid pictures carry their own object-position in the style attribute. */
-img[data-hs-skeleton]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .error) {
+img[data-hs-skeleton=""]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .error) {
 	object-position: 200vw 0 !important;
+}
+
+/* Card renders of the tools bring the mark "card" in their own markup, so without scripts nobody would take it off. */
+@media (scripting: enabled) {
+	img[data-hs-skeleton="card"] {
+		background-color: var(--hs-skeleton);
+		clip-path: var(--hs-skeleton-card);
+	}
+
+	img[data-hs-skeleton="card"][loading="lazy"] {
+		object-position: 200vw 0 !important;
+	}
 }
 
 /* Titles of the home grid are white, so every tone inside it is dark, from the first paint. */
@@ -49,6 +62,14 @@ img[data-hs-skeleton]:is([data-lazy-src], [loading="lazy"]):not(.lazyloaded, .er
 /* The footer is laid out only near the screen; its place is kept so the page does not grow. */
 .tdc-footer-wrap {
 	contain-intrinsic-block-size: auto 560px;
+}
+
+/* One line from failed.js under the list that did not change. */
+.hs-load-failed {
+	margin: 12px 0;
+	font-size: 15px;
+	line-height: 1.5;
+	text-align: center;
 }
 
 /* Icons of the theme font stay blank until it loads instead of showing empty boxes. */

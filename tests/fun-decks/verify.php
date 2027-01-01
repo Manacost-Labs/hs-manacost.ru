@@ -495,7 +495,7 @@ verify( str_contains( $body, 'data-hs-swap="fun-decks"' ), 'Wrapped in HS_Soft_N
 verify( ! empty( $GLOBALS['filters']['rocket_use_native_lazyload_images'] ), 'Native lazyload enabled for WP Rocket' );
 verify( str_contains( $body, 'title="Маг — 2 колоды"' ), 'Class link has Russian count title' );
 verify( str_contains( $body, 'title="Воин — нет колод"' ) && str_contains( $body, 'is-empty' ), 'Empty class marked' );
-verify( str_contains( $body, 'data-hs-fun-search="standard-"' ) && ! str_contains( $body, 'name="q"' ), 'Search waits for the script and never reaches the address' );
+verify( str_contains( $body, 'data-hs-fun-search="standard-"' ) && ! str_contains( $body, '<label hidden' ) && ! str_contains( $body, 'name="q"' ), 'Search never reaches the address' );
 verify( str_contains( $body, '<select name="sort"' ) && str_contains( $body, 'data-view="deckview"' ), 'One toolbar holds the order and the view' );
 verify( str_contains( $body, 'class="hs-fun-summary" hidden' ), 'Nothing to reset, no result line' );
 verify( str_contains( $body, 'data-hs-fun-live' ), 'Live region for copy feedback present' );

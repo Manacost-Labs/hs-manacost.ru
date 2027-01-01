@@ -2,6 +2,9 @@
 /* Archive navigation shares the seasons page palette and type. */
 #hs-patches {padding: 20px 0 48px; color:var(--exp-ink); font: 16px/1.5 "Open Sans",Arial,sans-serif}
 :is(#hs-patches,.hp-article) [hidden] {display:none!important}
+@media (scripting:none) {
+	#hs-patches :is([data-hs-modes],.hp-find) {display:none}
+}
 :is(#hs-patches,.hp-article) :is(button,input,select) {min-height:44px;border:1px solid var(--exp-line);border-radius:8px;padding:8px 14px;color:inherit;background:transparent;font:600 14px/1.4 Roboto,Arial,sans-serif;max-width:100%;margin:0}
 :is(#hs-patches,.hp-article) :is(button,select,summary) {cursor:pointer}
 :is(#hs-patches,.hp-article) :is(button,select,summary,input):focus-visible {outline:3px solid var(--exp-focus);outline-offset:3px}

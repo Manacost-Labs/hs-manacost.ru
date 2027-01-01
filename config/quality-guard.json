@@ -269,7 +269,8 @@
         "source": "wordpress/mu-plugins/hs-smooth-loading.php",
         "tokens": [
           "--hs-skeleton",
-          "--hs-skeleton-art"
+          "--hs-skeleton-art",
+          "--hs-skeleton-card"
         ],
         "states": [
           "waiting",

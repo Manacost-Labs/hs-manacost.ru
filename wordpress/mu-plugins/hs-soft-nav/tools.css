@@ -382,24 +382,6 @@ html[data-hs-theme="dark"] {
 	}
 }
 
-/* A delayed response leaves all controls usable and the result height intact. */
-#hs-archetypes .hs-arch-view.is-loading .hs-arch-scroll,
-#hs-card-library.hscl-loading .hscl-results,
-.hs-swap.is-loading :is(.mu-wide, .hm-empty, .hs-ctl-table) {
-	position: relative;
-}
-
-#hs-archetypes .hs-arch-view.is-loading .hs-arch-scroll::after,
-#hs-card-library.hscl-loading .hscl-results::after,
-.hs-swap.is-loading :is(.mu-wide, .hm-empty, .hs-ctl-table)::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: 3;
-	pointer-events: none;
-	background: repeating-linear-gradient(to bottom, var(--hs-tool-tint) 0 32px, transparent 32px 44px);
-}
-
 #hs-arena-card-tiers [data-hs-swap-nav] li > a {
 	position: relative;
 	z-index: 1;

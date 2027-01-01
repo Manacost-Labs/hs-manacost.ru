@@ -62,6 +62,8 @@ class OldGuideLayoutTest(unittest.TestCase):
 
     def test_layout_regressions_guarded(self):
         css = CSS.read_text(encoding="utf-8")
+        # «width: auto» would hide the attributes of hs-image-sizes.php: no place for a floated picture until it loads.
+        self.assertNotRegex(css, r"\.hsog-float-(?:left|right)\s*\{[^}]*[^-]width:\s*auto")
         self.assertIn(".hsog p:has(.hsog-float-left)", css)
         self.assertIn("display: flow-root;", css)
         self.assertIn('.hsog p[style*="justify"]', css)

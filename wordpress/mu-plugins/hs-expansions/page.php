@@ -336,7 +336,7 @@ final class HS_Expansions_Page {
 	public static function head(): void {
 		$page = self::current_page();
 		if ( 'patches' === $page && self::patch() ) {
-			$cover = HS_Patch_Archive::current()['cover'][0];
+			$cover = HS_Patch_Archive::picture( HS_Patch_Archive::current()['cover'][0] );
 			echo '<link rel="preload" as="image" href="' . esc_url( plugin_dir_url( __FILE__ ) . $cover ) . '" fetchpriority="high">' . "\n";
 			return;
 		}

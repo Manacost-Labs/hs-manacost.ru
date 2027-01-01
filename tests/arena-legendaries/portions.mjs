@@ -134,6 +134,25 @@ for (const [width, count] of [[320, 1], [390, 1], [768, 2], [1024, 3], [1440, 3]
 	await page.screenshot({ path: `${shots}/portions-${width}.png` });
 }
 
+// A card that arrives while its group is off the page loses its placeholder too: nobody tells the page about it.
+const slow = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+let arrive;
+const late = new Promise(resolve => { arrive = resolve; });
+await slow.route(/^https:\/\/(?:art\.hearthstonejson\.com|api\.hs-manacost\.ru\/v1\/renders)\//, async route => { await late; await route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }); });
+const slowPage = await slow.newPage();
+await slowPage.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
+await ready(slowPage);
+await slowPage.evaluate(() => { window.before = [...document.querySelectorAll('.hs-alg-group__card img')].filter(image => image.loading !== 'lazy'); });
+await slowPage.locator('input[data-query]').fill('последняя находка');
+await slowPage.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 1);
+check(await slowPage.evaluate(() => before.length > 0 && before.every(image => !image.isConnected && image.dataset.hsSkeleton === 'card')), 'The first cards are on their way and off the page');
+arrive();
+await slowPage.waitForFunction(() => before.every(image => image.complete && image.naturalWidth));
+await slowPage.locator('[data-clear]').click();
+await slowPage.waitForFunction(() => before.every(image => image.isConnected));
+check(await slowPage.evaluate(() => before.every(image => !image.hasAttribute('data-hs-skeleton'))), 'Back on the page they show the card, not the placeholder');
+await slow.close();
+
 // A page cached before the portions gets the new script: its filters keep the whole list.
 await page.route(`${base}${path}`, async route => {
 	const response = await route.fetch();

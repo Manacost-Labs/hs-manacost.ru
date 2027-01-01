@@ -8,6 +8,7 @@
 .hsog img {
 	max-width: 100%;
 	height: auto;
+	min-height: 0; /* A broken icon is not stretched by its long alt text. */
 }
 
 .hsog .hsog-center-img {
@@ -94,7 +95,6 @@
 
 .hsog .hsog-float-right {
 	float: right;
-	width: auto;
 	max-width: min(180px, 42%) !important;
 	height: auto !important;
 	margin: 2px 0 12px 18px !important;
@@ -102,7 +102,6 @@
 
 .hsog .hsog-float-left {
 	float: left;
-	width: auto;
 	max-width: min(180px, 42%) !important;
 	height: auto !important;
 	margin: 2px 14px 10px 0 !important;
@@ -555,7 +554,6 @@
 	.hsog .hsog-float-left {
 		float: none;
 		display: block !important;
-		width: auto;
 		margin: 12px auto !important;
 		max-width: 220px !important;
 	}

@@ -4,7 +4,7 @@
  */
 (function (d, w) {
 	var mark = 'data-hs-skeleton';
-	var animated = Element.prototype.animate && !w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	var calm = w.matchMedia('(prefers-reduced-motion: reduce)');
 	var covers = '.td-post-content img, .td-module-thumb img, .manacost-native-thumbnail, .hs-cat-row__thumb img, .hs-home img';
 
 	/* The placeholder WP Rocket puts in src is a data: picture and reports its own load. */
@@ -23,7 +23,7 @@
 	}
 	function settle(event) {
 		if ('IMG' === event.target.tagName) {
-			finish(event.target, animated && 'load' === event.type && w.scrollY > 0);
+			finish(event.target, event.target.animate && !calm.matches && 'load' === event.type && w.scrollY > 0);
 		}
 	}
 	d.addEventListener('load', settle, true);
