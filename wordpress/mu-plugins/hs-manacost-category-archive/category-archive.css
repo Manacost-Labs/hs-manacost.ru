@@ -95,6 +95,41 @@
 	object-position: 100% 0;
 }
 
+/* The page of one card: its square art in a scene of the class, drawn like the pictures above. --x and --y are the head
+   of the cut-out figure in parts of the square. Without a cut-out the art keeps its own ground with soft edges. */
+.hs-cat .hs-cat-head__hero {
+	--size: 480px;
+	--right: calc(min(960px, 83%) * 0.27);
+	position: absolute;
+	top: calc(14px - var(--y, 0.17) * var(--size));
+	right: calc(var(--right) - (1 - var(--x, 0.5)) * var(--size));
+	z-index: -2;
+	width: var(--size);
+	height: var(--size);
+	filter: drop-shadow(0 0 18px rgba(3, 14, 26, 0.75));
+}
+
+.hs-cat .hs-cat-head__hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	left: calc((var(--x, 0.5) - 0.5) * 100%);
+	width: 100%;
+	background: radial-gradient(closest-side, var(--light, transparent), transparent);
+	opacity: 0.34;
+}
+
+.hs-cat .hs-cat-head__hero img {
+	position: relative;
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	-webkit-mask: linear-gradient(90deg, transparent 15%, #000 38% 62%, transparent 85%) 0 0 / 100% 100% no-repeat;
+	mask: linear-gradient(90deg, transparent 15%, #000 38% 62%, transparent 85%) 0 0 / 100% 100% no-repeat;
+}
+
 /* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
 @media (min-width: 768px) and (max-width: 1023px) {
 	.hs-cat .hs-cat-head--own {
@@ -103,6 +138,10 @@
 
 	.hs-cat .hs-cat-head--own .hs-cat-head__art {
 		right: -96px;
+	}
+
+	.hs-cat .hs-cat-head__hero {
+		--right: calc(83% * 0.27 - 96px);
 	}
 }
 
@@ -948,6 +987,11 @@
 		mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, 0.5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
 		-webkit-mask-composite: source-in;
 		mask-composite: intersect;
+	}
+
+	.hs-cat .hs-cat-head__hero {
+		--size: 330px;
+		--right: 100px;
 	}
 
 	.hs-cat .hs-cat-head__in {

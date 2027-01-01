@@ -19,14 +19,18 @@ for (const [path, decks] of [['/archetypes/', ''], [detail, 'deckview'], [detail
 			check(await facts.evaluateAll(items => items[0].offsetTop === items[1].offsetTop), `Summary starts with two metrics at ${width}px`);
 		}
 		if (name === 'detail') {
-			check(await page.locator('#hs-archetypes-art img').evaluate(img => {
-				const frame = img.parentElement.getBoundingClientRect();
+			// The hero: a loaded picture with its head just under the top of a band of the common height.
+			const hero = await page.locator('.hs-cat-head__hero img').evaluate(img => {
+				const band = img.closest('.hs-cat-head').getBoundingClientRect();
 				const art = img.getBoundingClientRect();
-				return img.naturalWidth > 0 && getComputedStyle(img.parentElement).overflow === 'hidden'
-					&& getComputedStyle(img).objectFit === 'cover' && frame.width > 0 && frame.height > 0
-					&& Math.min(frame.left - art.left, art.right - frame.right) >= art.width * 0.15
-					&& Math.min(frame.top - art.top, art.bottom - frame.bottom) >= art.height * 0.15;
-			}), `Masthead crops all four padded edges at ${width}px`);
+				const place = name => parseFloat(getComputedStyle(img.parentElement).getPropertyValue(name) || (name === '--x' ? 0.5 : 0.17));
+				const x = art.left + place('--x') * art.width;
+				return {
+					loaded: img.naturalWidth > 0, height: band.height, head: Math.round(art.top + place('--y') * art.height - band.top),
+					inside: x > band.left + band.width / 2 && x < band.right - 40, mask: getComputedStyle(img).maskImage,
+				};
+			});
+			check(hero.loaded && hero.inside && hero.head === 14 && hero.height === (width < 768 ? 176 : 224) && hero.mask !== 'none', `The hero stands in the masthead at ${width}px: ${JSON.stringify(hero)}`);
 		}
 		await page.screenshot({ path: `${shots}/${name}${decks && `-${decks}`}-${width}.png` });
 	}

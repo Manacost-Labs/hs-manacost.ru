@@ -171,8 +171,8 @@ HEADS = {
 }
 
 
-def trim(image):
-    """Cut flat margins off the card art."""
+def frame(image):
+    """The box of the picture inside its square: some card art has flat margins."""
     pixels = np.asarray(image, "int16")
 
     def flat(line) -> bool:
@@ -189,7 +189,7 @@ def trim(image):
         top += 1
     while bottom > height * 2 // 3 and flat(pixels[bottom - 1, left:right]):
         bottom -= 1
-    return image.crop((left + 2 * (left > 0), top + 2 * (top > 0), right - 2 * (right < width), bottom - 2 * (bottom < height)))
+    return (left + 2 * (left > 0), top + 2 * (top > 0), right - 2 * (right < width), bottom - 2 * (bottom < height))
 
 
 class Studio:
@@ -210,13 +210,17 @@ class Studio:
         session = self.sessions[model]
         return session.run(None, {session.get_inputs()[0].name: data})[0][0]
 
-    def art(self, card: str):
+    def square(self, card: str):
         file = self.cache / f"{card}.jpg"
         if not file.exists():
             request = urllib.request.Request(CARD_ART.format(card=card), headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(request, timeout=30) as response:
                 file.write_bytes(response.read())
-        return trim(Image.open(file).convert("RGB"))
+        return Image.open(file).convert("RGB")
+
+    def art(self, card: str):
+        square = self.square(card)
+        return square.crop(frame(square))
 
     def large(self, card: str):
         """The art four times larger; a little of the plain enlargement keeps the brushwork."""
@@ -239,11 +243,15 @@ class Studio:
         file = self.cache / f"{card}-mask.png"
         if not file.exists():
             art = self.art(card)
-            data = (np.asarray(art.resize((1024, 1024), Image.LANCZOS), "float32") / 255 - 0.5).transpose(2, 0, 1)[None]
-            found = self.run("isnet-general-use.onnx", data)[0]
-            found = (found - found.min()) / (found.max() - found.min())
-            Image.fromarray((found * 255).astype("uint8")).resize((art.width * 4, art.height * 4), Image.BICUBIC).save(file)
+            self.figure(art).resize((art.width * 4, art.height * 4), Image.BICUBIC).save(file)
         return Image.open(file).convert("L")
+
+    def figure(self, art):
+        """Where the main figure of a picture is: 1024x1024, white on black."""
+        data = (np.asarray(art.resize((1024, 1024), Image.LANCZOS), "float32") / 255 - 0.5).transpose(2, 0, 1)[None]
+        found = self.run("isnet-general-use.onnx", data)[0]
+        found = (found - found.min()) / max(found.max() - found.min(), 1e-6)
+        return Image.fromarray((found * 255).astype("uint8"))
 
 
 def smooth(values):
@@ -255,6 +263,7 @@ def ground(studio: Studio, head: Head):
     """The scene, darker and bluer than the hero, in the colours of the hero's own ground when that stays."""
     hero = head.figures[-1]
     image = studio.large(head.scene or hero.card)
+    image = image.crop((8, 8, image.width - 8, image.height - 8))  # some art ends with a light line
     image = image.filter(ImageFilter.GaussianBlur(1.2 if head.scene else 40))
     scale = max(WIDTH / image.width, HEIGHT / image.height)
     image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
