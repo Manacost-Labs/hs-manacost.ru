@@ -71,10 +71,12 @@ try {
     for (const reducedMotion of ['no-preference', 'reduce']) {
       gates = new Map();
       const where = `${engine}, ${reducedMotion}`;
-      const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion });
+      // The reader changes the setting after the page has opened.
+      const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: reducedMotion === 'reduce' ? 'no-preference' : 'reduce' });
       const errors = [];
       tab.on('pageerror', error => errors.push(error.message));
       await tab.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      await tab.emulateMedia({ reducedMotion });
 
       // The first screen shows native pictures at once; only what WP Rocket holds back has a skeleton.
       assert.equal((await look(tab, 'first')).marked, false, `a picture of the first screen is never held back, ${where}`);
