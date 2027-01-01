@@ -191,7 +191,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Game page heading band: portrait, crumbs, title, badges and the picture, replay and shortcode actions.
+	 * Game page heading band: portrait, crumbs, title and badges.
 	 *
 	 * @param array<string, mixed>                                                  $game  Stored game record.
 	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links Qualifying landing URLs.
@@ -205,10 +205,6 @@ final class HS_BG_Games_Render {
 			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
 			. '<h1 class="hs-bgg-head__title">' . esc_html( $name ) . ': путь к итоговому столу</h1>'
 			. self::badges( $game, $links, true )
-			. '<p class="hs-bgg-actions">' . self::download( $game )
-			. '<a class="hs-bgg-button hs-bgg-button--ghost" href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">'
-			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
-			. self::copy( $game, 'hs-bgg-copy--inline' ) . '</p>'
 			. '</div></div></div></header>';
 	}
 
@@ -299,7 +295,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Game page: hero, jump links, final board, chronomal cards, statistics and the path by tavern tier.
+	 * Game page: hero, jump links with the actions, final board, chronomal cards, statistics and the path by tavern tier.
 	 *
 	 * @param array<string, mixed>                                                  $game  Stored game record.
 	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links Qualifying landing URLs.
@@ -318,7 +314,11 @@ final class HS_BG_Games_Render {
 		foreach ( array_filter( $jumps ) as $anchor => $label ) {
 			$nav .= '<li><a href="#' . esc_attr( $anchor ) . '">' . esc_html( $label ) . '</a></li>';
 		}
-		$html = '<nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>';
+		$html = '<div class="hs-bgg-bar"><nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>'
+			. '<p class="hs-bgg-actions">' . self::download( $game )
+			. '<a class="hs-bgg-button hs-bgg-button--quiet" href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">'
+			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
+			. self::copy( $game, 'hs-bgg-copy--inline' ) . '</p></div>';
 
 		$html .= '<section class="hs-bgg-section hs-bgg-section--board" id="board"><h2 class="hs-bgg-section__title">Итоговый стол</h2>'
 			. HS_BG_Games_Token::table( is_array( $game['final'] ) ? $game['final'] : array(), 'final' ) . '</section>';

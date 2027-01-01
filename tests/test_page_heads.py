@@ -61,6 +61,23 @@ class PageHeadsTest(unittest.TestCase):
             real = subprocess.run(["php", "-r", code, str(WORDPRESS / "mu-plugins" / picture)], capture_output=True, text=True, timeout=30).stdout
             self.assertEqual(" ".join(stated.groups()), real, picture)
 
+    def test_every_head_has_one_size(self):
+        """Heads are drawn by several stylesheets; the owner wants one comfortable height: 224px, 176px on phones."""
+        band = re.compile(r"(\.hs-cat-head|\.hs-decks-head__banner|\.hs-exp-band|\.hs-bgg-head|\.hp-banner \.td-container)(:[a-z-]+\(.*\)|--[a-z]+)*$")
+        inner = re.compile(r"\.(hs-cat-head|hs-decks-head|hs-exp-band|hs-bgg-head)__in$")
+        heights, paddings = {}, {}
+        for path in sorted(WORDPRESS.glob("mu-plugins/**/*.css")):
+            css = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+            for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+                for selector in re.split(r",(?![^(]*\))", selectors):
+                    if band.search(selector.strip()):
+                        heights.setdefault(path.name, []).extend(re.findall(r"min-height:\s*([^;]+?)\s*(?:;|$)", body))
+                    if inner.search(selector.strip()):
+                        paddings.setdefault(path.name, []).extend(re.findall(r"padding-(?:top|bottom|block):\s*([^;]+?)\s*(?:;|$)", body))
+        sheets = ["category-archive.css", "expansions.css", "feed-head.css", "games.css"]
+        self.assertEqual({name: value for name, value in heights.items() if value}, dict.fromkeys([*sheets, "patches.css"], ["224px", "176px"]))
+        self.assertEqual({name: value for name, value in paddings.items() if value}, dict.fromkeys(sheets, ["12px", "20px", "12px"]))
+
     def test_remembered_pictures_are_filtered_on_every_page(self):
         loader = (WORDPRESS / "mu-plugins/hs-manacost-category-archive.php").read_text(encoding="utf-8")
         for hook in ("rocket_buffer", "rocket_performance_hints_buffer"):
