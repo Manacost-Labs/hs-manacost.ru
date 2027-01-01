@@ -1422,6 +1422,26 @@
 		tabs[(index + tabs.length) % tabs.length].focus();
 	});
 
+	/* ---------- Filters on a phone ---------- */
+
+	function switchFilters(toggle) {
+		var open = toggle.getAttribute('aria-expanded') !== 'true';
+		function change() {
+			toggle.setAttribute('aria-expanded', String(open));
+			// The row is pinned only while the filters are closed: opened from the middle of the list they stay far above.
+			var top = toggle.getBoundingClientRect().top;
+			if (open && top < 0) {
+				window.scrollBy({ top: top - 12, behavior: 'instant' });
+			}
+		}
+		var fields = Array.from(root.querySelectorAll('.hscl-filter-toggle ~ .hscl-field, .hscl-filters ~ .hscl-links'));
+		if (window.hsUnfold && fields.length) {
+			window.hsUnfold(fields, change);
+		} else {
+			change();
+		}
+	}
+
 	/* ---------- Links ---------- */
 
 	root.addEventListener('click', function (event) {
@@ -1430,7 +1450,7 @@
 		}
 		var toggle = event.target.closest('.hscl-filter-toggle');
 		if (toggle) {
-			toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+			switchFilters(toggle);
 			return;
 		}
 		var link = event.target.closest(SOFT);
