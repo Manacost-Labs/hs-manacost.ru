@@ -606,7 +606,7 @@
 	// A file that came while its card waited off the page told nobody, so the placeholder would stay.
 	function arrived(item) {
 		item.querySelectorAll('img[data-hs-skeleton]').forEach(function (image) {
-			if (image.naturalWidth) image.removeAttribute('data-hs-skeleton');
+			if (image.complete && image.naturalWidth) image.removeAttribute('data-hs-skeleton');
 		});
 		return item;
 	}
