@@ -84,13 +84,16 @@ export function trackInterest(db, profileId, signal, now) {
   if (!result.changes) fail(404, 'not_found');
 }
 
-function summarize(db, profileId, now, { table, since }) {
-  const rows = db.prepare(`SELECT s.hero, s.topic, s.seconds, h.read_at, f.post_id IS NOT NULL AS saved
+function qualifiedReads(db, profileId, now, { table, since }) {
+  return db.prepare(`SELECT s.hero, s.topic, s.seconds, h.read_at, f.post_id IS NOT NULL AS saved
     FROM ${table} s JOIN reader_reading_history h USING(profile_id,post_id)
     LEFT JOIN reader_article_favorites f ON f.profile_id=s.profile_id AND f.post_id=s.post_id
       AND f.created_at>=?
     WHERE s.profile_id=? AND s.seconds>0 AND h.read_at>? ORDER BY h.read_at DESC LIMIT 100`)
     .all(since, profileId, now - retentionMs);
+}
+
+function summarize(rows, now) {
   function rank(field) {
     const groups = new Map();
     for (const row of rows) {
@@ -115,7 +118,7 @@ export function interestSettings(db, profileId, now) {
   const state = reportState(db, profileId);
   const enabled = state.since !== null;
   if (state.since == null) return { enabled, weights: {} };
-  const report = summarize(db, profileId, now, state);
+  const report = summarize(qualifiedReads(db, profileId, now, state), now);
   const items = [...report.classes, ...report.topics];
   const scale = 10 / Math.max(10, ...items.map(item => item.score));
   return { enabled, weights: Object.fromEntries(items.map(item => [item.tag, Math.round(item.score * scale)]).filter(([, n]) => n)) };
@@ -128,5 +131,33 @@ export function teamReport(db, number, now = Date.now()) {
   if (!profile) return null;
   const state = reportState(db, profile.id);
   if (state.since == null) return null;
-  return { favoriteClass: profile.favorite_class, ...summarize(db, profile.id, now, state) };
+  return { favoriteClass: profile.favorite_class, ...summarize(qualifiedReads(db, profile.id, now, state), now) };
+}
+
+function dailyActivity(rows) {
+  const days = new Map();
+  for (const row of rows) {
+    const date = new Date(row.read_at).toISOString().slice(0, 10);
+    const item = days.get(date) ?? { date, reads: 0, longReads: 0, saved: 0 };
+    item.reads++;
+    item.longReads += Number(row.seconds >= 60);
+    item.saved += row.saved;
+    days.set(date, item);
+  }
+  return [...days.values()].reverse();
+}
+
+// Only for the signed local endpoint. Never include IDs in CLI or account responses.
+export function adminReport(db, issuer, number, now) {
+  const profile = db.prepare('SELECT id, favorite_class FROM reader_profiles WHERE issuer=? AND public_number=?').get(issuer, number);
+  if (!profile) return null;
+  const state = reportState(db, profile.id);
+  if (state.since == null) return null;
+  const rows = qualifiedReads(db, profile.id, now, state);
+  if (!rows.length) return null;
+  // Exclude even brief opens, but never consult history from outside the enabled period.
+  const readIds = db.prepare(`SELECT s.post_id FROM ${state.table} s JOIN reader_reading_history h USING(profile_id,post_id)
+    WHERE s.profile_id=? AND h.read_at>? AND h.read_at>=? ORDER BY h.read_at DESC, h.rowid DESC LIMIT 100`)
+    .all(profile.id, now - retentionMs, state.since).map(row => row.post_id);
+  return { number, favoriteClass: profile.favorite_class, ...summarize(rows, now), activity: dailyActivity(rows), readIds };
 }

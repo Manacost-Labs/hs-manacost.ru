@@ -171,7 +171,8 @@ reader-css-check:
 reader_browser_tests := $(addprefix tests/,reader-ui/browser.mjs lightbox/browser.mjs reader-ui/comments-flows.mjs \
 	reader-ui/comments-browser.mjs cover-intent/browser.mjs reader-ui/community-browser.mjs support/first-paint-check.mjs \
 	support/fixture-network.mjs prerender-guards/browser.mjs reader-ui/mcp-oauth-browser.mjs \
-	reader-ui/favorite-cover-browser.mjs reader-ui/header-session-browser.mjs reader-ui/profile-page.mjs reader-ui/article-reactions.mjs)
+	reader-ui/favorite-cover-browser.mjs reader-ui/header-session-browser.mjs reader-ui/profile-page.mjs reader-ui/article-reactions.mjs \
+	reader-ui/analytics-browser.mjs)
 .PHONY: $(reader_browser_tests)
 # The lightbox script judges single animation frames, so in a parallel run its neighbours yield the processor to it.
 $(reader_browser_tests):

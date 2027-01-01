@@ -22,7 +22,7 @@ function boundedRequestBody(request, limit) {
   }));
 }
 
-export function createReaderServer({ origin, handle }) {
+export function createReaderServer({ origin, handle, community }) {
   const authority = new URL(origin).host;
   let uploads = 0;
   return createServer({ maxHeaderSize: 8192, requestTimeout: 10_000, headersTimeout: 6000 }, async (req, res) => {
@@ -59,7 +59,8 @@ export function createReaderServer({ origin, handle }) {
         }
       }
       const request = new Request(url, init);
-      const response = await handle(request);
+      const response = req.url === '/reader-internal/interest-report' && community?.interestReport
+        ? await community.interestReport(request, req.socket.remoteAddress) : await handle(request);
       // Routes that reject before parsing still have to drain the bounded body.
       // Cancelling Readable.toWeb while IncomingMessage is emitting can enqueue
       // into a closed controller on Node 22, so consume the guarded stream.
@@ -90,7 +91,7 @@ function start() {
   const handle = createReaderHandler({ origin: options.origin, identity, store, profiles, community,
     communityProductionEnabled: process.env.READER_ALLOW_PRODUCTION_COMMUNITY === '1',
     csrfKey: Buffer.from(process.env.READER_CSRF_KEY ?? '', 'base64url'), mcpOAuth });
-  const server = createReaderServer({ origin: options.origin, handle });
+  const server = createReaderServer({ origin: options.origin, handle, community });
   const port = Number(process.env.READER_PORT || 18081);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid reader port');
   let draining = false;
