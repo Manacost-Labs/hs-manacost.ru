@@ -46,8 +46,7 @@ class BattlegroundsTimewarpTest(unittest.TestCase):
         referenced |= {f"chronum-{cost}.webp" for cost in (1, 2, 3)}
         self.assertIn("HS_BG_Timewarp_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' )", render)
         referenced |= {f"tier-{tier}.webp" for tier in "sabcdf"}
-        self.assertIn("HS_BG_Timewarp_Page::asset( 'banner-820.webp' )", render)
-        referenced |= {"banner-820.webp", "banner-1640.webp"}
+        referenced.add("banner-1640.webp")  # og:image; the heading picture is one of the page heads
         self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
         for name in referenced:
             limit = 90 if name.startswith("banner-") else 8

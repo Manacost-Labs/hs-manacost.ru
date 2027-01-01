@@ -395,13 +395,17 @@ final class HS_Category_Archive {
 	}
 
 	/**
-	 * Header image: src, srcset and the layout kind.
+	 * Header image: src, srcset and the layout kind. A page's own head picture goes before the shared art.
 	 *
 	 * @param string $key  Art key.
 	 * @param string $base Plugin URL.
 	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int}
 	 */
 	public static function art( string $key, string $base ): array {
+		$own = HS_Section_Masthead::head_art( $key );
+		if ( null !== $own ) {
+			return $own;
+		}
 		if ( str_starts_with( $key, 'class-' ) && is_readable( __DIR__ . '/art/' . $key . '.webp' ) ) {
 			return array(
 				'kind'   => 'class',

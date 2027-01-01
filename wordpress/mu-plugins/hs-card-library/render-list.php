@@ -61,7 +61,7 @@ final class HS_Card_Library_Render_List {
 			$facts[] = HS_Section_Masthead::updated( (int) $stats['fetched'] );
 		}
 		$title  = 'wild' === $format ? 'Карты Вольного формата' : 'Библиотека карт Hearthstone';
-		$header = HS_Card_Library_Render::banner( $title, HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( 'wild' === $format ? HS_Card_Library_Render::WILD_BANNER : HS_Card_Library_Render::BANNER ), $facts );
+		$header = HS_Card_Library_Render::banner( $title, HS_Card_Library_Meta::trail(), HS_Section_Masthead::head_images( 'wild' === $format ? 'library-wild' : 'library' ), $facts );
 		$html   = HS_Card_Library_Render::modes( $format );
 		if ( 0 === $total ) {
 			$html .= '<p class="hscl-empty">Библиотека карт обновляется. Загляните через несколько минут.</p>';

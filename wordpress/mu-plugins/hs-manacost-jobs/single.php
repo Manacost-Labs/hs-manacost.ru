@@ -80,7 +80,7 @@ final class HS_Jobs_Single {
 			array( 'Вакансии', HS_Jobs_Render::list_url() ),
 			array( $title, '' ),
 		);
-		do_action( 'hs_render_section_head', $title, 'novice-engineer', $trail, (string) $vacancy['summary'], self::facts( $vacancy ) );
+		do_action( 'hs_render_section_head', $title, 'jobs', $trail, (string) $vacancy['summary'], self::facts( $vacancy ) );
 	}
 
 	/**

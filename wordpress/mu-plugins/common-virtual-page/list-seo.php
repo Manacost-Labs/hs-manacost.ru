@@ -17,8 +17,9 @@ trait HS_Virtual_List_Seo {
 	 * @param string $canonical Absolute canonical URL.
 	 * @param string $image Absolute banner URL.
 	 * @param bool   $noindex Empty or filtered.
+	 * @param array{0: int, 1: int} $size Width and height of the banner file.
 	 */
-	private static function list_meta( string $title, string $description, string $canonical, string $image, bool $noindex ): void {
+	private static function list_meta( string $title, string $description, string $canonical, string $image, bool $noindex, array $size = array( 1680, 455 ) ): void {
 		foreach ( array( 'indexpilot_title', 'aioseo_title', 'pre_get_document_title' ) as $hook ) {
 			add_filter( $hook, static fn(): string => $title, 1000 );
 		}
@@ -29,7 +30,7 @@ trait HS_Virtual_List_Seo {
 			add_filter( $hook, static fn(): string => $canonical, 20 );
 		}
 		self::robots( $noindex );
-		self::social( $title, $description, $canonical, $image );
+		self::social( $title, $description, $canonical, $image, $size );
 	}
 
 	/**
@@ -56,8 +57,9 @@ trait HS_Virtual_List_Seo {
 	 * @param string $description Search description.
 	 * @param string $canonical Public URL.
 	 * @param string $image Absolute banner URL.
+	 * @param array{0: int, 1: int} $size Width and height of the banner file.
 	 */
-	private static function social( string $title, string $description, string $canonical, string $image ): void {
+	private static function social( string $title, string $description, string $canonical, string $image, array $size ): void {
 		$tags = array(
 			'og:title'            => $title,
 			'og:description'      => $description,
@@ -65,8 +67,8 @@ trait HS_Virtual_List_Seo {
 			'og:type'             => 'website',
 			'og:image'            => $image,
 			'og:image:secure_url' => $image,
-			'og:image:width'      => '1200',
-			'og:image:height'     => '400',
+			'og:image:width'      => (string) $size[0],
+			'og:image:height'     => (string) $size[1],
 			'og:image:alt'        => $title,
 			'twitter:title'       => $title,
 			'twitter:description' => $description,

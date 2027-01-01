@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/../common-virtual-page/query.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /**
  * Virtual page without a WordPress post: the request is mapped to a private query var
@@ -296,11 +297,6 @@ final class HS_BG_Games_Page {
 		return self::$body ?? '';
 	}
 
-	/** Desktop candidates shared by the preload and the responsive image. */
-	public static function band_set(): string {
-		return self::asset( 'masthead-820.webp' ) . ' 820w, ' . self::asset( 'masthead-1640.webp' ) . ' 1640w';
-	}
-
 	/**
 	 * Discard only automatic hints for this cover. Previously learned srcsets
 	 * can otherwise cause both sizes to be downloaded on the same visit.
@@ -313,7 +309,7 @@ final class HS_BG_Games_Page {
 			return $html;
 		}
 
-		return preg_replace( '~<link\b(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*/hs-bg-games/assets/masthead-(?:820|1640)\.webp[^>]*>~i', '', $html ) ?? $html;
+		return preg_replace( '~<link\b(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*/(?:heads/bg-games-(?:960|1680)|hs-bg-games/assets/masthead-(?:820|1640))\.webp[^>]*>~i', '', $html ) ?? $html;
 	}
 
 	/** Preload the appropriate heading art for the current page. */
@@ -332,9 +328,8 @@ final class HS_BG_Games_Page {
 			return;
 		}
 
-		// Match the mobile picture source even before WP Rocket has learned the new LCP.
-		printf( '<link rel="preload" as="image" media="(max-width: 767px)" href="%s" fetchpriority="high">' . "\n", esc_url( self::asset( 'masthead-820.webp' ) ) );
-		printf( '<link rel="preload" as="image" media="(min-width: 768px)" imagesrcset="%s" imagesizes="900px" fetchpriority="high">' . "\n", esc_attr( self::band_set() ) );
+		// The same candidates as the image, even before WP Rocket has learned the new LCP.
+		echo HS_Section_Masthead::preload( HS_Section_Masthead::head_images( 'bg-games' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 	}
 
 	/** Scoped styles and scripts on the feed, game pages and articles with an embedded game. */

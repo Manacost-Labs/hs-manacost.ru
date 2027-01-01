@@ -29,7 +29,7 @@
 	isolation: isolate;
 	display: flex;
 	align-items: flex-end;
-	min-height: 216px;
+	min-height: 240px;
 	overflow: hidden;
 	color: #fff;
 	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, var(--hs-cat-nav) 45%, var(--hs-cat-nav-2) 100%);
@@ -81,6 +81,28 @@
 .hs-cat .hs-cat-head--class .hs-cat-head__art {
 	width: min(680px, 70%);
 	object-position: 50% 28%;
+}
+
+/* The page's own picture (heads/, 960x260): the hero stands at the right with the face at the top, so a low band cuts
+   the chest and never the head. */
+.hs-cat .hs-cat-head--own {
+	--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 10%, rgba(0, 0, 0, 0.46) 20%, rgba(0, 0, 0, 0.8) 30%, #000 42%);
+}
+
+.hs-cat .hs-cat-head--own .hs-cat-head__art {
+	width: min(960px, 83%);
+	object-position: 100% 0;
+}
+
+/* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	.hs-cat .hs-cat-head--own {
+		--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.3) 38%, rgba(0, 0, 0, 0.7) 54%, #000 66%);
+	}
+
+	.hs-cat .hs-cat-head--own .hs-cat-head__art {
+		right: -96px;
+	}
 }
 
 .hs-cat .hs-cat-head__in {
@@ -904,6 +926,27 @@
 		max-width: none;
 		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.3) 15%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
 		mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.3) 15%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
+	}
+
+	/* Title over the navy, the hero behind its end: the picture keeps its size in a band of any height. */
+	.hs-cat .hs-cat-head--own::before {
+		background: linear-gradient(90deg, rgba(0, 20, 36, 0.85) 0%, rgba(0, 20, 36, 0.6) 40%, rgba(0, 20, 36, 0) 75%);
+	}
+
+	.hs-cat .hs-cat-head--own::after {
+		background: linear-gradient(0deg, rgba(0, 20, 36, 0.7) 0%, rgba(0, 20, 36, 0) 60%);
+	}
+
+	.hs-cat .hs-cat-head--own .hs-cat-head__art {
+		right: -56px;
+		bottom: auto;
+		left: auto;
+		width: 562px;
+		height: 152px;
+		-webkit-mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, 0.5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, 0.5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
 	}
 
 	.hs-cat .hs-cat-head__in {

@@ -31,7 +31,7 @@ final class HS_Authors_Render {
 	 * @phpstan-param AuthorsView $view
 	 */
 	public static function page( array $view ): string {
-		$html = HS_Archetypes_Render::section_head( 'Авторы Манакоста', 'cho', HS_Authors_Seo::TRAIL, 'Стримеры и топ-игроки, которые пишут гайды для сайта' )
+		$html = HS_Archetypes_Render::section_head( 'Авторы Манакоста', 'authors', HS_Authors_Seo::TRAIL, 'Стримеры и топ-игроки, которые пишут гайды для сайта' )
 			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<div id="hs-authors">';
 		if ( $view['guests'] ) {

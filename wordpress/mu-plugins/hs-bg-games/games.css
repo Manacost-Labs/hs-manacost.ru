@@ -2155,6 +2155,21 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 	max-width: 760px;
 }
 
+/* The feed's own picture, as .hs-cat-head--own of the category pages: the face at the top, so a low band keeps it. */
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--own {
+	--bgg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .14) 10%, rgba(0, 0, 0, .46) 20%, rgba(0, 0, 0, .8) 30%, #000 42%);
+	width: min(960px, 83%);
+	object-position: 100% 0;
+}
+
+/* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--own {
+		--bgg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .1) 20%, rgba(0, 0, 0, .3) 38%, rgba(0, 0, 0, .7) 54%, #000 66%);
+		right: -96px;
+	}
+}
+
 /* HearthstoneJSON art can carry white edges: grown from its faded left side, they fall outside the band. */
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--hero {
 	width: min(58%, 680px);
@@ -2535,6 +2550,18 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 		width: 100%;
 		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .3) 15%, rgba(0, 0, 0, .48) 30%, rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, .88) 60%, #000 75%);
 		mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .3) 15%, rgba(0, 0, 0, .48) 30%, rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, .88) 60%, #000 75%);
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--own {
+		right: -56px;
+		bottom: auto;
+		left: auto;
+		width: 562px;
+		height: 152px;
+		-webkit-mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, .5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, .5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
 	}
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__in {

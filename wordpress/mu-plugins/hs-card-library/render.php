@@ -42,11 +42,8 @@ final class HS_Card_Library_Render {
 	/** Card images above the fold load eagerly. */
 	public const EAGER = 4;
 
-	/** Banner of the Standard and card pages: newest set band. */
+	/** Banner of a card page whose set has none: newest set band. */
 	public const BANNER = 'reign-of-the-black-empire';
-
-	/** Banner of the Wild list. */
-	public const WILD_BANNER = 'caverns-of-time';
 
 	/**
 	 * Whole page for a route.
@@ -76,7 +73,7 @@ final class HS_Card_Library_Render {
 	 *
 	 * @param string                                                                            $title  Visible H1.
 	 * @param list<array{0: string, 1: string}>                                                 $trail  Breadcrumbs.
-	 * @param non-empty-array<int, string>                                                      $images Banner widths => URLs.
+	 * @param array<int, string>                                                                $images Banner widths => URLs.
 	 * @param array<int, string|array{text: string, before?: string, url?: string, time?: int}> $facts Short facts under the title.
 	 * @param int                                                                               $height Height of the smallest banner.
 	 */

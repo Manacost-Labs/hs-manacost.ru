@@ -11,7 +11,7 @@ $hs_radar_path  = (string) get_page_uri( get_queried_object() );
 $hs_radar_index = 'vs-radar' === $hs_radar_path;
 $hs_radar_title = get_the_title();
 $hs_radar_trail = array( array( 'Главная', home_url( '/' ) ) );
-$hs_radar_art   = 'arcane-intellect';
+$hs_radar_art   = 'vs-radar';
 if ( ! $hs_radar_index ) {
 	$hs_radar_trail[] = array( 'Радар Vicious Syndicate', home_url( '/vs-radar/' ) );
 	$hs_radar_art     = 'class-' . str_replace( '-', '', basename( $hs_radar_path ) );

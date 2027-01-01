@@ -90,7 +90,7 @@ final class HS_Streamers_Seo {
 			'twitter:description' => self::description(),
 			'og:url'              => self::canonical(),
 		);
-		$tags['og:image']      = HS_Archetypes_Render::category_base() . 'art/brann-1400.webp';
+		$tags['og:image']      = HS_Archetypes_Render::category_base() . 'heads/streamers-1680.webp';
 		$tags['twitter:image'] = $tags['og:image'];
 		if ( ! str_contains( $html, 'property="og:image"' ) ) {
 			$html .= '<meta property="og:image" content="' . esc_url( $tags['og:image'] ) . '">';

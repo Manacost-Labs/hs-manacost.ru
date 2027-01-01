@@ -35,6 +35,7 @@ final class HS_Category_Archive_Hubs {
 	public const HUBS = array(
 		'volnyj'    => array(
 			'rubric'      => 'volnyj-rezhim',
+			'art'         => 'wild',
 			'title'       => 'Вольный формат',
 			'description' => 'Мета-отчёты, гайды и подборки колод для Вольного формата Hearthstone. Выберите тип материала или класс — лента покажет только нужное.',
 			'filters'     => array(
@@ -260,6 +261,9 @@ final class HS_Category_Archive_Hubs {
 		$hub    = self::HUBS[ $slug ];
 		$counts = self::counts( $term, $slug );
 		$page   = HS_Category_Archive::model( $term, $query, $paged, $url );
+		if ( isset( $hub['art'] ) ) {
+			$page['art'] = HS_Category_Archive::art( $hub['art'], plugin_dir_url( __FILE__ ) );
+		}
 		if ( 'new' === $page['sort'] && 1 === $paged ) {
 			// The view opens page 1 with a lead card and two smaller cards; give them sharper images.
 			$sharp = count( $page['rows'] ) >= HS_Category_Archive_View::CARDS_MIN_ROWS ? 3 : 1;

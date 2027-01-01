@@ -27,7 +27,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			$head = self::profile_head( $view );
 			$html = self::profile( $view, $args );
 		} else {
-			$head = self::section_head( 'Стримеры Hearthstone', 'brann', HS_Streamers_Seo::trail(), self::directory_desc( $view ) );
+			$head = self::section_head( 'Стримеры Hearthstone', 'streamers', HS_Streamers_Seo::trail(), self::directory_desc( $view ) );
 			$html = self::directory( $view, $args );
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'

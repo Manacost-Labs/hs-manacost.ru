@@ -241,10 +241,9 @@ final class HS_BG_Games_Render {
 
 	/** Battlegrounds art behind the heading band. */
 	private static function band_art(): string {
-		$art = HS_BG_Games_Page::asset( 'masthead-820.webp' );
-		return '<picture><source media="(max-width: 767px)" srcset="' . esc_url( $art ) . '">'
-			. '<source media="(min-width: 768px)" srcset="' . esc_attr( HS_BG_Games_Page::band_set() ) . '" sizes="900px">'
-			. '<img class="hs-bgg-head__art" src="' . esc_url( $art ) . '" alt="" width="820" height="315" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
+		$art = HS_Section_Masthead::head_art( 'bg-games' );
+		return null === $art ? '' : '<img class="hs-bgg-head__art hs-bgg-head__art--own" src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] )
+			. '" alt="" width="960" height="260" fetchpriority="high" decoding="async" data-no-lazy="1">';
 	}
 
 	/**

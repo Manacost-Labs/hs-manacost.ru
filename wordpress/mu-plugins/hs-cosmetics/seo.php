@@ -161,7 +161,7 @@ final class HS_Cosmetics_Seo {
 	 * @param string $html Buffered head.
 	 */
 	public static function social_head( string $html ): string {
-		$image  = HS_Archetypes_Render_Parts::category_base() . 'art/elise-1400.webp';
+		$image  = HS_Archetypes_Render_Parts::category_base() . 'heads/cosmetics-1680.webp';
 		$values = array(
 			'title'            => self::title(),
 			'description'      => self::description(),
@@ -169,8 +169,8 @@ final class HS_Cosmetics_Seo {
 			'image'            => $image,
 			'image:secure_url' => $image,
 			'image:alt'        => self::title(),
-			'image:width'      => '1200',
-			'image:height'     => '400',
+			'image:width'      => '1680',
+			'image:height'     => '455',
 		);
 		$html   = (string) preg_replace_callback( '/(<meta\s+(?:property|name)="(?:og|twitter):([^"]+)"\s+content=")[^"]*(")/i', static fn( array $m ): string => isset( $values[ $m[2] ] ) ? $m[1] . esc_attr( $values[ $m[2] ] ) . $m[3] : $m[0], $html );
 		return str_contains( $html, 'property="og:image"' ) ? $html : $html . '<meta property="og:image" content="' . esc_url( $image ) . '">';

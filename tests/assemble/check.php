@@ -95,7 +95,7 @@ $crumbs = $graph[$page['breadcrumb']['@id']];
 check($crumbs['@type'] === 'BreadcrumbList' && array_column($crumbs['itemListElement'],'name') === ['Главная','Колоды','Сборка'], 'Match the visible trail');
 check(array_column($crumbs['itemListElement'],'position') === [1,2,3] && array_column($crumbs['itemListElement'],'item') === ['https://hs-manacost.ru/', 'https://hs-manacost.ru/hearthstone-top-decks/', $canonical], 'Canonical breadcrumb URLs');
 $banner = $graph[$page['primaryImageOfPage']['@id']];
-check($banner['@type'] === 'ImageObject' && $banner['url'] === HS_Assemble_Seo::social([])['og:image'] && $banner['width'] === 1400 && $banner['height'] === 467, 'Use the actual banner for the page image');
+check($banner['@type'] === 'ImageObject' && $banner['url'] === HS_Assemble_Seo::social([])['og:image'] && $banner['width'] === 1680 && $banner['height'] === 455, 'Use the actual banner for the page image');
 $list = $graph[$page['mainEntity']['@id']];
 check($list['@type'] === 'ItemList' && $list['numberOfItems'] === 3 && array_column($list['itemListElement'],'name') === array_column($catalog,'name'), 'Catalogue order and names match the visible cards');
 $missingPage = assemble_graph(false);

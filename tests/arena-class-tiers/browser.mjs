@@ -45,7 +45,7 @@ if (canonical) {
 // Band and tiers.
 const band = page.locator('.hs-cat-head');
 check(await band.locator('[aria-current="page"]').textContent() === 'Тир-лист классов', 'Crumbs in the band');
-check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
+check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The picture of the page loads');
 const stats = await band.locator('.hs-cat-head__stats').textContent();
 check(stats.includes('забегов за сутки') && stats.includes('патч 37.2.2 от 10 декабря'), 'Runs and the latest patch in the band: ' + stats);
 const letters = await page.locator('.hs-act-tier__label img.hs-act-letter').evaluateAll(imgs => imgs.map(img => img.complete && img.naturalWidth === 80));

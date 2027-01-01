@@ -10,6 +10,7 @@ function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? ht
 function number_format_i18n( $n, $d = 0 ) { return number_format( (float) $n, $d, ',', "\u{a0}" ); }
 function wp_date( $format, $ts = null ) { $months = array( 1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' ); $d = new DateTime( '@' . $ts ); $d->setTimezone( new DateTimeZone( 'Europe/Moscow' ) ); return str_replace( 'F', $months[ (int) $d->format( 'n' ) ], $d->format( str_replace( 'F', '\\F', $format ) ) ); }
 function home_url( $path = '' ) { return 'https://example.test' . $path; }
+function plugin_dir_url( $file ) { return 'https://example.test/heads/'; }
 function wp_parse_url( $url, $part = -1 ) { return parse_url( $url, $part ); }
 function apply_filters( $hook, $value, ...$args ) { return $value; }
 function get_term_by( $field, $value, $tax ) { return 'mage-hearthstone' === $value ? new WP_Term( 13, 'Маг', 'mage-hearthstone' ) : false; }
@@ -75,7 +76,7 @@ $base = 'https://example.test/wp-content/mu-plugins/hs-manacost-category-archive
 // Class page: class art and crest, trail through the hub, deck counters, the class feed and shortcuts.
 $m = $T::model( 'mage', $stats, $base, $now );
 check( 'Топ колоды: Маг' === $m['title'], 'class title' );
-check( 'class' === $m['art']['kind'] && str_ends_with( $m['art']['src'], 'art/class-mage.webp' ), 'class art' );
+check( 'own' === $m['art']['kind'] && str_contains( $m['art']['src'], '/decks-mage-960.webp' ), 'class picture' );
 check( $base . 'crests/mage.webp' === $m['crest'], 'class crest' );
 check( array( 'Главная', 'Топ колоды', 'Маг' ) === array_column( $m['crumbs'], 'label' ) && 'https://example.test/top-kolody/' === $m['crumbs'][1]['url'], 'class crumbs' );
 check( 248 === $m['stats']['total'] && 12 === $m['stats']['recent'] && array( 'колода', 'колоды', 'колод' ) === $m['stats']['unit'], 'class counters' );
@@ -89,7 +90,7 @@ check( 12 === count( $m['tabs'] ) && 'https://example.test/top-kolody-rycarya-sm
 // Hub: totals over all classes, hero art, a card per class and the feed of every class.
 $h = $T::model( 'hub', $stats, $base, $now );
 check( 3374 === $h['stats']['total'] && 340 === $h['stats']['recent'] && $stats['all']['latest'] === $h['stats']['latest'], 'hub counts what its every-class feed finds' );
-check( 'heroes' === $h['art']['kind'] && '' === $h['crest'] && 'Топ колоды Hearthstone' === $h['title'], 'hub header' );
+check( 'own' === $h['art']['kind'] && str_contains( $h['art']['src'], '/top-decks-960.webp' ) && '' === $h['crest'] && 'Топ колоды Hearthstone' === $h['title'], 'hub header' );
 check( '[hs_decks deck="9"]' === $h['shortcode'], 'hub feed shortcode' );
 check( 11 === count( $h['cards'] ) && true === $h['tabs'][0]['current'], 'hub cards and tab' );
 

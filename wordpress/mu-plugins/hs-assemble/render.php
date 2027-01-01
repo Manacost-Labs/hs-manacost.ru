@@ -12,8 +12,8 @@ require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** No network reads during page rendering. */
 final class HS_Assemble_Render {
-	/** Original Blizzard announcement illustration already shipped with the expansion gallery. */
-	public const BANNER = 'hs-expansions/band/reign-of-the-black-empire-';
+	/** The page's head picture for social cards and the schema. */
+	public const BANNER = 'hs-manacost-category-archive/heads/assemble-1680.webp';
 
 	/** Picture of a card our server does not have, and the spare one when ours does not load. */
 	private const ART = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
@@ -80,16 +80,11 @@ final class HS_Assemble_Render {
 		foreach ( HS_Assemble_Seo::TRAIL as $path => $name ) {
 			$trail[] = array( $name, home_url( $path ) );
 		}
-		$art = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . self::BANNER;
 		return HS_Section_Masthead::tier_list_head(
 			'Сборка в Hearthstone',
 			$trail,
-			array(
-				700  => $art . '700.webp',
-				1400 => $art . '1400.webp',
-			),
-			self::facts(),
-			233
+			HS_Section_Masthead::head_images( 'assemble' ),
+			self::facts()
 		);
 	}
 

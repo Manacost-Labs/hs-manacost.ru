@@ -12,6 +12,12 @@ require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** A bounded window of opponent columns on desktop, one ranked list on mobile. */
 final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
+
+	/** Head picture of the page by format. */
+	public const LIST_ART = array(
+		'standard' => 'matchups',
+		'wild'     => 'matchups-wild',
+	);
 	/**
 	 * All links and data are usable before scripts load.
 	 *

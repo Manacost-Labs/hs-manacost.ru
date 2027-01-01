@@ -253,7 +253,16 @@ final class HS_Arena_Card_Tiers_Render {
 		if ( 'all' !== $page ) {
 			$trail[] = array( self::label( $page ), '' );
 		}
-		return HS_Section_Masthead::tier_list_head( self::heading( $page ), $trail, HS_Section_Masthead::arena_art(), $facts, 233, 'all' === $page ? '' : self::crest_url( $page ) );
+		return HS_Section_Masthead::tier_list_head( self::heading( $page ), $trail, HS_Section_Masthead::head_images( self::head_key( $page ) ), $facts, 233, 'all' === $page ? '' : self::crest_url( $page ) );
+	}
+
+	/**
+	 * Head picture of the page: every class has its own hero, the overview and the neutral page share one.
+	 *
+	 * @param string $page 'all', 'neutral' or a class slug.
+	 */
+	public static function head_key( string $page ): string {
+		return isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $page ] ) && 'neutral' !== $page ? 'arena-' . str_replace( '-', '', $page ) : 'arena-cards';
 	}
 
 	/**

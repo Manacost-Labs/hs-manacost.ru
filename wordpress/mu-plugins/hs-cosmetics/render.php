@@ -25,7 +25,7 @@ final class HS_Cosmetics_Render {
 		foreach ( HS_Cosmetics_Data::KINDS as $key => $name ) {
 			$links[ $key ] = array( $name, '/cosmetics/' . $key . '/' );
 		}
-		$head    = HS_Archetypes_Render_Parts::section_head( $view['title'], 'elise', HS_Cosmetics_Seo::trail( $view ), $view['fetched'] ? 'Данные на ' . wp_date( 'd.m.Y', $view['fetched'] ) : '' );
+		$head    = HS_Archetypes_Render_Parts::section_head( $view['title'], 'cosmetics', HS_Cosmetics_Seo::trail( $view ), $view['fetched'] ? 'Данные на ' . wp_date( 'd.m.Y', $view['fetched'] ) : '' );
 		$current = isset( $view['detail'] ) ? 'true' : 'page';
 		$kinds   = HS_Tool_Controls::filter( 'kind', 'Коллекция', $links, $view['kind'], $current );
 		$catalog = $view['fetched'] && 503 !== $view['status'] && ! isset( $view['detail'] );

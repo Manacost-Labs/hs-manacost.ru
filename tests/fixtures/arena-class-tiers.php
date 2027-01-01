@@ -489,7 +489,7 @@ check($wp_query->vars === ['hs_arena_class_tiers' => 2], 'Hub replaces the guess
 check(HS_Arena_Class_Tiers_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty hub is not indexed');
 HS_Arena_Class_Tiers_Page::prepare();
 check(str_contains(HS_Arena_Class_Tiers_Page::body(), '/arena-decks/'), 'Decks remain accessible without stats');
-check(str_contains(HS_Arena_Class_Tiers_Page::body(), 'aria-current="page">Арена</span>') && str_contains(HS_Arena_Class_Tiers_Page::body(), '/art/gurubashi-'), 'Arena masthead with breadcrumbs and local art even before stats arrive');
+check(str_contains(HS_Arena_Class_Tiers_Page::body(), 'aria-current="page">Арена</span>') && str_contains(HS_Arena_Class_Tiers_Page::body(), '/heads/arena-960.webp'), 'Arena masthead with breadcrumbs and local art even before stats arrive');
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 HS_Arena_Class_Tiers_Page::prepare();
 $hub = HS_Arena_Class_Tiers_Page::body();

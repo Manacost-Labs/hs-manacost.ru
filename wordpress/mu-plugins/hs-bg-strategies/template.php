@@ -24,11 +24,14 @@ function render(): void {
 	$slug = \HS_BG_Strategies::slug();
 	$row  = $rows[ $slug ] ?? null;
 	$root = \HS_BG_Strategies::PATH;
+	$art  = \HS_Section_Masthead::head_art( 'bg-strategies' );
 	?>
 	<main id="hs-bg-strategies" class="<?php echo $row ? 'is-detail' : 'is-list'; ?>">
 		<div class="hs-cat td-container-wrap<?php echo $row ? '' : ' hs-tool-head'; ?>">
-			<section class="hs-cat-head hs-cat-head--wide">
-				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="540" src="<?php echo esc_url( asset( \HS_BG_Strategies::BANNER_LIGHT ) ); ?>" width="1520">
+			<section class="hs-cat-head hs-cat-head--own">
+				<?php if ( null !== $art ) : ?>
+					<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="260" sizes="<?php echo esc_attr( $art['sizes'] ); ?>" src="<?php echo esc_url( $art['src'] ); ?>" srcset="<?php echo esc_attr( $art['srcset'] ); ?>" width="960">
+				<?php endif; ?>
 				<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">
 				<?php if ( $row ) : ?>
 					<a class="return" data-home href="<?php echo esc_url( $root ); ?>"><?php icon( 'left' ); ?> Тир-лист стратегий</a>

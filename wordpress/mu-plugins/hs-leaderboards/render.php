@@ -28,7 +28,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			// Not a soft region: every link of this long page opens its table from the top.
 			return '<div class="lb-page">' . HS_Leaderboards_Player::page( $args, $endpoint ) . '</div>';
 		}
-		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
+		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'leaderboards', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
 		$boards  = HS_Leaderboards_Data::snapshot()[ $args['mode'] ] ?? array();
 		$entry   = $boards[ $args['region'] ] ?? array();
 		$seasons = $overview ? array_merge( ...array_column( $boards, 'seasons' ) ) : ( $entry['seasons'] ?? array() );

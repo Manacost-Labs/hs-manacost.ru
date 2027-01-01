@@ -5,6 +5,7 @@ ob_start();
 require __DIR__ . '/seo-audit.php';
 ob_end_clean();
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-ad-slots/places.php';
+require_once __DIR__ . '/../../wordpress/mu-plugins/common-virtual-page/masthead.php';
 class WP_Post {
 	public $post_content = '', $post_parent = 0, $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
 }
@@ -301,9 +302,9 @@ if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
 	$expectedHeadings = htmlspecialchars(json_encode(HS_Manacost_SEO_Decks_Routes::class_headings(), JSON_UNESCAPED_UNICODE));
 	check($method === '<div class="hs-decks-class-header hs-decks-head" data-class-headings="' . $expectedHeadings . '"></div>', 'finish emits only the AJAX banner hook with class headings and without SEO prose or bottom class nav');
 	check(!str_contains($method, 'hs-decks-class-nav') && !str_contains($method, 'Топ колоды по классам') && !str_contains($method, 'hs-decks-leaders') && !str_contains($method, 'hs-decks-method') && !str_contains($method, 'Как читать статистику') && !str_contains($method, '#hs-patches'), 'no bottom class nav, SEO prose or leaders block below deck feed');
-	$art = 'https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-';
-	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><picture><source media="(max-width: 480px)" srcset="' . $art . '700.webp"><img class="hs-decks-head__art" src="' . $art . '700.webp"'), 'use compact banner art even on a narrow high-density screen');
-	check(str_contains($html, $art . '1400.webp 1400w"') && str_contains($html, 'fetchpriority="high"') && str_contains($html, '</picture><div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'keep full-width high-priority banner and text on wide screens');
+	$art = HS_Section_Masthead::head_art('top-decks');
+	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><picture><source media="(max-width: 480px)" srcset="' . $art['src'] . '"><img class="hs-decks-head__art" src="' . $art['src'] . '"'), 'use compact banner art even on a narrow high-density screen');
+	check(str_contains($html, 'srcset="' . $art['srcset'] . '" sizes="' . $art['sizes'] . '" width="960" height="260"') && str_contains($html, 'fetchpriority="high"') && str_contains($html, '</picture><div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'keep full-width high-priority banner and text on wide screens');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');

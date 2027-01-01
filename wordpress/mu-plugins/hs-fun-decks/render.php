@@ -12,6 +12,12 @@ require_once __DIR__ . '/parts.php';
 /** Markup builder for the fun decks catalogue. */
 final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 
+	/** Head picture of the page by format. */
+	public const LIST_ART = array(
+		'standard' => 'fun-decks',
+		'wild'     => 'fun-decks',
+	);
+
 	/**
 	 * Fallback Russian names for recurring off-meta archetypes absent from the dictionary.
 	 *

@@ -161,7 +161,7 @@ final class HS_Category_Archive_Top_Decks {
 		$class = $hub ? null : self::CLASSES[ $key ];
 		return array(
 			'key'         => $key,
-			'art'         => HS_Category_Archive::art( $hub ? 'heroes' : 'class-' . $key, $base ),
+			'art'         => HS_Category_Archive::art( $hub ? 'top-decks' : 'decks-' . $key, $base ),
 			'crumbs'      => self::crumbs( $key ),
 			'crest'       => $hub ? '' : $base . 'crests/' . $key . '.webp',
 			'crest_base'  => $base . 'crests/',
