@@ -412,3 +412,86 @@ test('interest upgrade preserves existing reports, skips old history and erases 
   assert.equal(db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM reader_report_signals').get().n, 0);
 });
+
+test('site time requires the current authenticated profile, CSRF and only bounded seconds', async t => {
+  const { call, login, profiles, store } = historyFixture(t);
+  const { headers, id } = await login('a');
+  const time = { ...headers, 'X-Reader-Interests': 'time' };
+  const send = (h, body = { seconds: 1 }) => call(h, 'PUT', body);
+  assert.equal((await send(time)).status, 409);
+  assert.equal((await send({ ...time, 'X-Reader-Profile': randomUUID() })).status, 409);
+  time['X-Reader-Profile'] = profiles.row('a').id;
+  assert.equal((await send({ ...time, cookie: '' })).status, 401);
+  assert.equal((await send({ ...time, 'X-Reader-CSRF': '' })).status, 403);
+  for (const seconds of [0, -1, 31, 1.5, '5', null]) assert.equal((await send(time, { seconds })).status, 400);
+  assert.equal((await send(time, { seconds: 1, url: '/private/' })).status, 400);
+  assert.deepEqual(await (await send(time)).json(), { ok: true });
+  store.revokeAndQueue(id);
+  assert.equal((await send(time)).status, 401);
+});
+
+for (const legacy of [false, true]) test('site time respects opt-out, clearing and deletion, legacy=' + legacy, async t => {
+  const { call, login, profiles, store, community } = historyFixture(t);
+  const { headers } = await login('a');
+  const { id } = profiles.row('a');
+  community.history.now = () => Date.UTC(2026, 0, 1, 12);
+  if (legacy) store.db.prepare('INSERT INTO reader_interest_consent VALUES (?,?)').run(id, community.history.now());
+  const owner = { ...headers, 'X-Reader-Profile': id };
+  const send = () => call({ ...owner, 'X-Reader-Interests': 'time' }, 'PUT', { seconds: 10 });
+  const enable = enabled => call({ ...owner, 'X-Reader-Interests': 'v1' }, 'PUT', { enabled });
+  const count = () => store.db.prepare('SELECT count(*) AS n FROM reader_active_days').get().n;
+  async function check(enabled) {
+    for (const path of ['me', 'bootstrap']) {
+      const account = await (await call(headers, 'GET', undefined, '/reader-api/v1/' + path)).json();
+      assert.equal(account.activityEnabled, enabled);
+      assert.equal(account.profile.activityEnabled, undefined);
+    }
+  }
+  await check(true);
+  assert.ok((await send()).ok);
+  assert.equal(count(), 1);
+  assert.ok((await call(headers, 'DELETE')).ok);
+  assert.equal(count(), 0);
+  assert.ok((await send()).ok);
+  assert.ok((await enable(false)).ok);
+  await check(undefined);
+  assert.equal((await send()).status, 403);
+  assert.equal(count(), 0);
+  assert.ok((await enable(true)).ok);
+  await check(true);
+  assert.ok((await send()).ok);
+  assert.equal(count(), 1);
+  store.db.prepare('DELETE FROM reader_profiles WHERE id=?').run(id);
+  assert.equal(count(), 0);
+});
+
+test('overlapping site time spans UTC days independently of eligible reads and expires after 45 dates', async t => {
+  const { adminDirectory, adminReport, trackInterest } = await import('../reading-interests.js');
+  const { call, login, profiles, store: { db }, community: { history } } = historyFixture(t);
+  const { headers } = await login('a');
+  const second = (await login('a')).headers;
+  const { id, public_number: number } = profiles.row('a');
+  let now = Date.UTC(2026, 0, 1, 23, 59, 57);
+  history.now = () => now;
+  const send = h => call({ ...h, 'X-Reader-Profile': id, 'X-Reader-Interests': 'time' }, 'PUT', { seconds: 30 });
+  const list = () => adminDirectory(db, options.issuer, { page: 1, hero: '', days: 45, sort: 'recent' }, now).readers;
+  const report = () => adminReport(db, options.issuer, number, now);
+  for (const result of await Promise.all([send(headers), send(second)])) assert.ok(result.ok);
+  now += 8000;
+  assert.ok((await send(second)).ok);
+  assert.deepEqual(list(), []);
+  assert.equal(report(), null);
+  const key = history.record(id, 17);
+  trackInterest(db, id, { key, hero: 'zhrec', topic: null, seconds: 15 }, now);
+  assert.equal(list()[0].activeSeconds, 38);
+  assert.equal(report().activeSeconds, 38);
+  assert.deepEqual(report().activeDays, [{ date: '2026-01-01', seconds: 33 }, { date: '2026-01-02', seconds: 5 }]);
+  assert.deepEqual(report().activity, [{ date: '2026-01-02', reads: 1, longReads: 0, saved: 0 }]);
+  now = Date.UTC(2026, 1, 14, 23, 59, 59);
+  assert.equal(report().activeSeconds, 38);
+  now += 1000;
+  assert.equal(list()[0].activeSeconds, 5);
+  assert.deepEqual(report().activeDays, [{ date: '2026-01-02', seconds: 5 }]);
+  history.cleanup();
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reader_active_days').get().n, 1);
+});

@@ -74,11 +74,11 @@ for (const legacy of [true, false]) test('private UTC report respects expiry and
   assert.deepEqual(teamReport(db, number), summary);
   const date = new Date(now).toISOString().slice(0, 10);
   assert.deepEqual(await query({ directory }), { readers: [
-    { number, nickname: 'Ёжик', favoriteClass: null, articles: 1, saved: 1, days: 1, lastDate: date },
+    { number, nickname: 'Ёжик', favoriteClass: null, articles: 1, saved: 1, days: 1, lastDate: date, activeSeconds: 0 },
   ], more: false });
   assert.deepEqual(await query({ number }), { report: { ...summary, number, nickname: 'Ёжик', readIds: [3, 2],
     reading: [{ postId: 3, date, seconds: 60, saved: true }],
-    activity: [{ date, ...counts }] } });
+    activeSeconds: 0, activeDays: [], activity: [{ date, ...counts }] } });
   assert.deepEqual(await query({ nickname: 'ёЖИК' }), { matches: [number] });
   setInterests(db, id, false, now);
   assert.deepEqual(await query({ directory }), { readers: [], more: false });
@@ -153,7 +153,7 @@ test('directory filters by latest qualifying read and profile class, retaining f
   assert.deepEqual(await numbers({ sort: 'days' }), [b.number, a.number, c.number]);
   const date = age => new Date(now - age * day).toISOString().slice(0, 10);
   assert.deepEqual(await list({ hero: 'mage', days: 7 }), [
-    { number: b.number, nickname: 'Second', favoriteClass: 'mage', articles: 2, saved: 1, days: 2, lastDate: date(5) },
+    { number: b.number, nickname: 'Second', favoriteClass: 'mage', articles: 2, saved: 1, days: 2, lastDate: date(5), activeSeconds: 0 },
   ]);
   assert.deepEqual((await query({ number: b.number })).report.reading, [
     { postId: 2, date: date(5), seconds: 60, saved: false },

@@ -1,5 +1,5 @@
 import { transaction } from './community-errors.js';
-import { createInterestTables, startInterest, retentionMs } from './reading-interests.js';
+import { clearActivity, expireActivity, createInterestTables, startInterest, retentionMs } from './reading-interests.js';
 
 const maxPosts = 100;
 
@@ -40,10 +40,14 @@ export class ReaderReadingHistory {
   }
 
   clear(profileId) {
-    this.db.prepare('DELETE FROM reader_reading_history WHERE profile_id=?').run(profileId);
+    transaction(this.db, () => {
+      clearActivity(this.db, profileId);
+      this.db.prepare('DELETE FROM reader_reading_history WHERE profile_id=?').run(profileId);
+    });
   }
 
   cleanup() {
+    expireActivity(this.db, this.now());
     this.db.prepare(`DELETE FROM reader_reading_history WHERE rowid IN (
       SELECT rowid FROM reader_reading_history WHERE read_at<=? ORDER BY read_at LIMIT 1000)`)
       .run(this.now() - retentionMs);

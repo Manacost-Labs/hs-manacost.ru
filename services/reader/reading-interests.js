@@ -8,12 +8,21 @@ const classes = new Set([
 ]);
 const topics = new Set(['polya-srazhenij', 'volnyj-rezhim', 'arena-hearthstone', 'top-decks-article', 'pot', 'novosti', 'meta-game']);
 const day = 86400000;
-export const retentionMs = 45 * day;
+const retainedDays = 45;
+export const retentionMs = retainedDays * day;
+const utcDay = now => Math.floor(now / day);
+const firstDay = now => utcDay(now) - retainedDays + 1;
 
 // Keep existing opt-in data readable without recording automatic defaults as consent.
 // Both signal stores expire with the same history rows. No history is copied at upgrade.
 export function createInterestTables(db) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS reader_active_days (
+      profile_id TEXT NOT NULL REFERENCES reader_profiles(id) ON DELETE CASCADE,
+      utc_day INTEGER NOT NULL, seconds INTEGER NOT NULL, last_at INTEGER NOT NULL,
+      PRIMARY KEY(profile_id, utc_day)
+    );
+    CREATE INDEX IF NOT EXISTS reader_active_expiry ON reader_active_days(utc_day);
     CREATE TABLE IF NOT EXISTS reader_interest_consent (
       profile_id TEXT PRIMARY KEY REFERENCES reader_profiles(id) ON DELETE CASCADE,
       granted_at INTEGER NOT NULL
@@ -44,12 +53,46 @@ function reportState(db, profileId) {
   return legacy ? { table: 'reader_interest_signals', since: legacy.granted_at } : { since: undefined };
 }
 
+export function activityEnabled(db, profileId) {
+  return reportState(db, profileId).since !== null;
+}
+
+export function clearActivity(db, profileId) {
+  db.prepare('DELETE FROM reader_active_days WHERE profile_id=?').run(profileId);
+}
+
+export function expireActivity(db, now) {
+  db.prepare(`DELETE FROM reader_active_days WHERE rowid IN (
+    SELECT rowid FROM reader_active_days WHERE utc_day<? ORDER BY utc_day LIMIT 1000)`).run(firstDay(now));
+}
+
+export function recordActivity(db, profileId, seconds, now) {
+  transaction(db, () => {
+    if (!activityEnabled(db, profileId)) fail(403, 'activity_disabled');
+    // Serialize across all sessions. Only credit whole seconds after the last accepted interval.
+    const last = db.prepare(`SELECT last_at FROM reader_active_days
+      WHERE profile_id=? ORDER BY utc_day DESC LIMIT 1`).get(profileId);
+    const elapsed = last ? Math.floor((now - last.last_at) / 1000) : seconds;
+    const credit = Math.min(seconds, elapsed);
+    if (credit <= 0) return;
+    const add = db.prepare(`INSERT INTO reader_active_days(profile_id, utc_day, seconds, last_at)
+      VALUES (?,?,?,?) ON CONFLICT(profile_id, utc_day) DO UPDATE SET
+      seconds=seconds+excluded.seconds, last_at=excluded.last_at`);
+    const today = utcDay(now);
+    const midnight = today * day;
+    const current = Math.min(credit, Math.floor((now - midnight) / 1000));
+    if (credit > current) add.run(profileId, today - 1, credit - current, current ? midnight : now);
+    if (current) add.run(profileId, today, current, now);
+  });
+}
+
 export function setInterests(db, profileId, enabled, now) {
   transaction(db, () => {
     if (enabled) {
       if (reportState(db, profileId).since != null) return;
       db.prepare('INSERT OR REPLACE INTO reader_report_preferences VALUES (?,?)').run(profileId, now);
     } else {
+      clearActivity(db, profileId);
       db.prepare('DELETE FROM reader_interest_consent WHERE profile_id=?').run(profileId);
       // REPLACE cascades to all signals and invalidates outstanding keys.
       db.prepare('INSERT OR REPLACE INTO reader_report_preferences VALUES (?,NULL)').run(profileId);
@@ -164,7 +207,11 @@ export function adminReport(db, issuer, number, now) {
     .all(profile.id, now - retentionMs, state.since).map(row => row.post_id);
   const reading = rows.map(row => ({ postId: row.post_id, date: new Date(row.read_at).toISOString().slice(0, 10),
     seconds: row.seconds, saved: Boolean(row.saved) }));
-  return { number, nickname: profile.display_name, favoriteClass: profile.favorite_class,
+  const activeDays = db.prepare(`SELECT date(utc_day * 86400, 'unixepoch') AS date, seconds
+    FROM reader_active_days WHERE profile_id=? AND utc_day BETWEEN ? AND ? ORDER BY utc_day`)
+    .all(profile.id, firstDay(now), utcDay(now)).map(({ date, seconds }) => ({ date, seconds }));
+  const activeSeconds = activeDays.reduce((sum, item) => sum + item.seconds, 0);
+  return { activeSeconds, activeDays, number, nickname: profile.display_name, favoriteClass: profile.favorite_class,
     ...summarize(rows, now), activity: dailyActivity(rows), readIds, reading };
 }
 
@@ -173,7 +220,9 @@ export function adminDirectory(db, issuer, { page, hero, days, sort }, now) {
   const size = 20;
   const rows = db.prepare(`SELECT p.public_number AS number, p.display_name AS nickname,
       p.favorite_class AS favoriteClass, count(*) AS articles, count(f.post_id) AS saved,
-      count(DISTINCT h.read_at / 86400000) AS days, date(max(h.read_at) / 1000, 'unixepoch') AS lastDate
+      count(DISTINCT h.read_at / 86400000) AS days, date(max(h.read_at) / 1000, 'unixepoch') AS lastDate,
+      coalesce((SELECT sum(a.seconds) FROM reader_active_days a
+        WHERE a.profile_id=p.id AND a.utc_day BETWEEN ? AND ?), 0) AS activeSeconds
     FROM reader_reading_history h JOIN reader_profiles p ON p.id=h.profile_id
     LEFT JOIN reader_report_preferences r ON r.profile_id=p.id
     LEFT JOIN reader_interest_consent c ON c.profile_id=p.id AND r.profile_id IS NULL
@@ -187,6 +236,6 @@ export function adminDirectory(db, issuer, { page, hero, days, sort }, now) {
     ORDER BY CASE ? WHEN 'articles' THEN count(*) WHEN 'saved' THEN count(f.post_id)
       WHEN 'days' THEN count(DISTINCT h.read_at / 86400000) ELSE max(h.read_at) END DESC,
       p.public_number LIMIT ? OFFSET ?`)
-    .all(issuer, hero, hero, now - retentionMs, now - days * day, sort, size + 1, (page - 1) * size);
+    .all(firstDay(now), utcDay(now), issuer, hero, hero, now - retentionMs, now - days * day, sort, size + 1, (page - 1) * size);
   return { readers: rows.slice(0, size), more: rows.length > size };
 }
