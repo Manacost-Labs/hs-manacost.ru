@@ -1,5 +1,6 @@
 ( function () {
 	'use strict';
+	const validId = id => typeof id === 'string' && /^[\w-]{42}[AEIMQUYcgkosw048]$/.test( id );
 	const pendingKey = 'mc-reader-email';
 	const messages = {
 		invalid: 'Код неверный или устарел.',
@@ -32,7 +33,7 @@
 			const pending = JSON.parse( sessionStorage.getItem( pendingKey ) );
 			if ( match && pending?.id === match[ 2 ] && pending.expires > Date.now() ) {
 				sessionStorage.removeItem( pendingKey );
-				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path: article( pending.path ), error: messages[ match[ 1 ] ] };
+				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path: article( pending.path ), error: messages[ match[ 1 ] ], id: pending.signup };
 			}
 		} catch { /* Ignore unmatched returns. */ }
 		return {};
@@ -43,19 +44,22 @@
 			method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
 			headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( fields ), signal,
 		} );
-		if ( response.status === 401 ) return 'Проверьте почту и пароль.';
-		if ( response.status === 409 ) return 'Почта уже занята. Нажмите «Войти».';
-		if ( response.status === 429 ) return messages.limited;
-		if ( response.status === 400 ) return 'Проверьте данные формы.';
-		if ( ! response.ok ) return messages.unavailable;
-		const result = await response.json();
-		if ( result?.success !== true || result.authenticated || typeof result.email !== 'string'
-			|| result.email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error();
-		return '';
+		if ( ! response.ok ) return {
+			400: 'Проверьте данные формы.',
+			401: 'Проверьте почту и пароль.',
+			409: 'Почта уже занята. Нажмите «Войти».',
+			429: messages.limited,
+		}[ response.status ] || messages.unavailable;
+		const { success, authenticated, email, registrationId: id } = await response.json();
+		if ( success !== true || authenticated || typeof email !== 'string'
+			|| email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error();
+		if ( id !== undefined && ( mode !== 'register' || ! validId( id ) ) ) throw new Error();
+		return { id };
 	}
 
 	function create( panel, actions ) {
-		const entry = takeEntry();
+		let entry = takeEntry();
+		const discard = () => { entry = {}; };
 		const path = entry.path || '/account/';
 		const find = selector => panel.querySelector( selector );
 		const intro = find( 'p' );
@@ -67,15 +71,14 @@
 		let form, request;
 
 		async function authorize( postForm, fields, failed ) {
-			const controller = new AbortController();
-			request = controller;
-			const timer = setTimeout( () => controller.abort(), 10000 );
+			const task = request = new AbortController();
+			const timer = setTimeout( () => task.abort(), 10000 );
 			try {
 				const response = await fetch( '/reader-auth/email?returnTo=' + encodeURIComponent( path ), {
-					method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: controller.signal,
+					method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: task.signal,
 				} );
 				const attempt = await response.json();
-				if ( request !== controller ) return;
+				if ( request !== task ) return;
 				if ( ! response.ok || ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
 				fields.consent = 'reader-30d';
 				for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
@@ -84,14 +87,14 @@
 				}
 				if ( postForm !== methods ) {
 					fields.intent = attempt.intent;
-					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, path, expires: Date.now() + 300000 } ) );
+					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, path, signup: fields.registrationId, expires: Date.now() + 300000 } ) );
 				}
 				postForm.addEventListener( 'formdata', e => {
 					for ( const [ key, value ] of Object.entries( fields ) ) e.formData.set( key, value );
 				}, { once: true } );
 				postForm.submit();
 			} catch {
-				if ( request !== controller ) return;
+				if ( request !== task ) return;
 				request = null;
 				failed();
 			} finally {
@@ -122,8 +125,8 @@
 			}
 		}
 
-		function show( mode = entry.mode, address = '', problem = entry.error ) {
-			entry.mode = entry.error = undefined;
+		function show( mode = entry.mode, address = '', problem = entry.error, id = entry.id ) {
+			discard();
 			clear();
 			const registering = mode === 'register', signingIn = mode === 'login';
 			const verifying = mode === 'verify';
@@ -180,7 +183,9 @@
 				submit.disabled = true;
 				submit.textContent = 'Проверяем…';
 				warn( '' );
-				void authorize( form, { email: address || email.value.trim(), code: code.value }, () => {
+				const fields = { email: address || email.value.trim(), code: code.value };
+				if ( validId( id ) ) fields.registrationId = id;
+				void authorize( form, fields, () => {
 					submit.disabled = false;
 					submit.textContent = label;
 					warn( messages.unavailable );
@@ -196,25 +201,24 @@
 				reveal.disabled = true;
 				const fields = { email: email.value.trim(), password: password.value };
 				if ( registering ) Object.assign( fields, { name: name.value.trim(), country: country.value.trim(), newsletterOptIn: false } );
-				const controller = new AbortController();
-				request = controller;
-				const timer = setTimeout( () => controller.abort(), 15000 );
+				const task = request = new AbortController();
+				const timer = setTimeout( () => task.abort(), 15000 );
 				warn( '' );
 				submit.disabled = true;
 				submit.textContent = 'Отправляем…';
-				let error;
+				let reply;
 				try {
-					error = await requestCode( mode, fields, controller.signal );
+					reply = await requestCode( mode, fields, task.signal );
 				} catch {
-					error = 'Нет ответа. Проверьте почту перед новой попыткой.';
+					reply = 'Нет ответа. Проверьте почту перед новой попыткой.';
 				} finally {
 					clearTimeout( timer );
 				}
-				if ( request !== controller ) return;
+				if ( request !== task ) return;
 				request = null;
 				password.value = '';
-				if ( ! error ) return show( 'verify', fields.email );
-				warn( error );
+				if ( typeof reply !== 'string' ) return show( 'verify', fields.email, '', reply.id );
+				warn( reply );
 				reveal.disabled = false;
 				submit.disabled = false;
 				submit.textContent = 'Получить код';
@@ -231,7 +235,7 @@
 			( registering ? name : address ? code : email ).focus();
 		}
 		register.onclick = () => show( 'register' );
-		return { show, clear, active: () => Boolean( form || request ), discard: () => { entry.mode = entry.error = undefined; } };
+		return { show, clear, active: () => !! ( form || request ), discard };
 	}
 
 	window.hsManacostReaderEmail = { create };
