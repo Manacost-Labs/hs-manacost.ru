@@ -762,7 +762,7 @@ jQuery(document).ready(function($) {
         const code = btn.data('code');
         const deckId = btn.closest('.deck-card, .hs-deck-group-card').data('deck-id');
         
-        if (!code) {
+        if (!String(code || '').trim()) {
             alert('Код колоды не найден');
             return;
         }
@@ -817,6 +817,7 @@ jQuery(document).ready(function($) {
         const form = $('#hs-decks-filter-form');
         const grid = $('#decks-grid');
         const loadMore = $('#hs-load-more');
+        const feedback = $('<div role="status"></div>').insertBefore(grid);
         const perPage = parseInt(grid.data('per-page'), 10) || 13;
         let serverFilterTimeout = null;
         let serverRequest = null;
@@ -928,7 +929,7 @@ jQuery(document).ready(function($) {
             const dust = parseInt($('#filter-dust').val(), 10) || 0;
             const budgetOn = budgetLimit() > 0 && dust > 0 && dust <= budgetLimit();
             $('.hs-budget-chip').toggleClass('active', budgetOn).attr('aria-pressed', budgetOn ? 'true' : 'false');
-            $('.hs-style-chip.tag-filter-btn').each(function() {
+            form.find('.tag-filter-btn').each(function() {
                 $(this).attr('aria-pressed', $(this).hasClass('active') ? 'true' : 'false');
             });
         }
@@ -1022,13 +1023,17 @@ jQuery(document).ready(function($) {
             return values;
         }
 
-        let lastFilterLocation = window.location.pathname + window.location.search;
+        const initialLocation = window.location.pathname + window.location.search;
+        // SSR also resolves legacy tag names and array parameters to canonical slugs.
+        const initialTags = getActiveServerTags();
+        let lastFilterLocation = initialLocation;
 
-        function updateServerUrl(filters, pushHistory) {
-            if (!window.history || !window.history.replaceState) {
-                return;
-            }
+        function serverUrl(filters) {
             const url = new URL(window.location.href);
+            // PHP accepts array-form tags too. Drop them before writing the canonical scalar.
+            for (const key of Array.from(url.searchParams.keys())) {
+                if (key.startsWith('hs_tags[')) url.searchParams.delete(key);
+            }
             const isDecksFeedPath = /^\/hearthstone-top-decks\/(?:[^/]+\/)?$/.test(url.pathname);
             Object.keys(filters).forEach(function(key) {
                 const value = String(filters[key] || '').trim();
@@ -1043,6 +1048,12 @@ jQuery(document).ready(function($) {
                     url.searchParams.delete(key);
                 }
             });
+            return url;
+        }
+
+        function updateServerUrl(filters, pushHistory) {
+            if (!window.history || !window.history.replaceState) return;
+            const url = serverUrl(filters);
             const nextUrl = url.toString();
             lastFilterLocation = url.pathname + url.search;
             if (pushHistory && window.history.pushState && nextUrl !== window.location.href) {
@@ -1109,6 +1120,8 @@ jQuery(document).ready(function($) {
         }
 
         function scheduleServerFilters(page, scrollToGrid, delay) {
+            // A response for the old selection must not win during the debounce.
+            if (serverRequest) serverRequest.abort();
             if (serverFilterTimeout) {
                 window.clearTimeout(serverFilterTimeout);
             }
@@ -1118,7 +1131,7 @@ jQuery(document).ready(function($) {
             }, delay || 300);
         }
 
-        function applyServerFilters(page, scrollToGrid, pushHistory) {
+        function applyServerFilters(page, scrollToGrid, historyMode = 'replace') {
             if (serverFilterTimeout) {
                 window.clearTimeout(serverFilterTimeout);
                 serverFilterTimeout = null;
@@ -1126,50 +1139,56 @@ jQuery(document).ready(function($) {
 
             const filters = collectServerFilters(page || 1);
             filters.hs_page = parseInt(filters.hs_page, 10) || 1;
-            $('#hs-page').val(filters.hs_page);
-            updateServerUrl(filters, !!pushHistory);
-
-            // The line of hs-smooth-loading: under the pages after a click there, else under the filters.
-            const say = window.hsLoadFailed;
-            [form[0], loadMore[0]].forEach(function(place) {
-                say?.clear(place);
-            });
-
             const filterKey = getServerFilterKey(filters);
-            if (filterKey === appliedFilterKey && (!serverRequest || serverRequest.readyState === 4)) {
-                return;
-            }
-            if (filterKey === pendingFilterKey && serverRequest && serverRequest.readyState !== 4) {
-                return;
-            }
+            if (filterKey === pendingFilterKey && historyMode !== 'restore') return;
+            if (serverRequest) serverRequest.abort();
+            const say = window.hsLoadFailed;
+            [form[0], loadMore[0]].forEach(place => say?.clear(place));
+            feedback.empty();
+            if (filterKey === appliedFilterKey) return;
 
-            if (serverRequest && serverRequest.readyState !== 4) {
-                serverRequest.abort();
+            function showError() {
+                if (pendingFilterKey !== filterKey) return;
+                const place = (historyMode === 'push' ? loadMore : form)[0];
+                if (say && place && historyMode !== 'restore') {
+                    // The address bar still describes the visible decks. Link to the requested choice.
+                    say(place, serverUrl(filters).href);
+                    if (scrollToGrid || historyMode === 'restore') {
+                        place.nextElementSibling?.scrollIntoView({ block: 'nearest' });
+                    }
+                    return;
+                }
+                const retry = $('<button type="button" class="hs-page-btn">Повторить</button>').on('click', function() {
+                    grid.attr('tabindex', '-1').trigger('focus');
+                    applyServerFilters(page, scrollToGrid, historyMode);
+                });
+                feedback.insertBefore(historyMode === 'push' && loadMore.length ? loadMore : grid);
+                feedback.text('Не удалось обновить колоды. Показаны прежние результаты. ').append(retry);
+                if (scrollToGrid || historyMode === 'restore') retry[0].scrollIntoView({ block: 'nearest' });
             }
 
             pendingFilterKey = filterKey;
-            grid.addClass('hs-decks-grid-loading');
-            const failed = function() {
-                const place = (pushHistory ? loadMore : form)[0];
-                if (place) {
-                    // The address already names the choice, and the server renders it as an ordinary page.
-                    say?.(place, window.location.href);
-                }
-            };
+            grid.addClass('hs-decks-grid-loading').attr('aria-busy', 'true');
             serverRequest = $.ajax({
                 url: hsDecks.ajaxurl,
                 type: 'POST',
+                dataType: 'json',
+                timeout: 15000,
                 data: $.extend({}, filters, {
                     action: hsDecks.filterAction || 'hs_decks_filter',
                     per_page: perPage,
                     nonce: hsDecks.nonce
                 }),
                 success: function(response) {
-                    if (!response || !response.success || !response.data) {
-                        failed();
+                    if (pendingFilterKey !== filterKey) return;
+                    if (response?.success !== true || typeof response.data?.html !== 'string'
+                        || !response.data.html.trim() || typeof response.data.pagination !== 'string') {
+                        showError();
                         return;
                     }
-                    grid.html(response.data.html || '');
+                    grid.html(response.data.html);
+                    $('#hs-page').val(filters.hs_page);
+                    if (historyMode !== 'restore') updateServerUrl(filters, historyMode === 'push');
                     updateFeedIntro(filters);
                     loadMore.html(response.data.pagination || '');
                     if (typeof response.data.total !== 'undefined') {
@@ -1184,16 +1203,14 @@ jQuery(document).ready(function($) {
                         $('html, body').animate({ scrollTop: grid.offset().top - 150 }, 250);
                     }
                 },
-                error: function(xhr, status) {
-                    if (status !== 'abort') {
-                        failed();
-                    }
+                error: function(request, status) {
+                    if (status !== 'abort') showError();
                 },
                 complete: function() {
-                    if (pendingFilterKey === filterKey) {
-                        pendingFilterKey = '';
-                    }
-                    grid.removeClass('hs-decks-grid-loading');
+                    if (pendingFilterKey !== filterKey) return;
+                    pendingFilterKey = '';
+                    serverRequest = null;
+                    grid.removeClass('hs-decks-grid-loading').removeAttr('aria-busy');
                 }
             });
         }
@@ -1213,7 +1230,6 @@ jQuery(document).ready(function($) {
             $('#tags-all-checkbox').prop('checked', false);
             updateServerTagFields();
             appliedFilterKey = '';
-            pendingFilterKey = '';
             applyServerFilters(1, true);
         }
 
@@ -1300,7 +1316,7 @@ jQuery(document).ready(function($) {
                 return;
             }
             event.preventDefault();
-            applyServerFilters(parseInt(btn.attr('data-page'), 10) || 1, true, true);
+            applyServerFilters(parseInt(btn.attr('data-page'), 10) || 1, true, 'push');
         });
 
         window.addEventListener('popstate', function() {
@@ -1335,15 +1351,20 @@ jQuery(document).ready(function($) {
             if (!sort.val()) {
                 sort.val('date');
             }
-            ['hs_archetype', 'hs_streamer', 'hs_source', 'hs_dust_max', 'hs_games_min', 'hs_winrate_min', 'hs_tags'].forEach(function(param) {
+            ['hs_archetype', 'hs_streamer', 'hs_source', 'hs_dust_max', 'hs_games_min', 'hs_winrate_min'].forEach(function(param) {
                 const field = form.find('[name="' + param + '"]');
                 if (field.length) {
                     field.val(url.searchParams.get(param) || '');
                 }
             });
-            $('#hs-page').val(pageFromUrl);
+            const tags = nextLocation === initialLocation ? initialTags
+                : (url.searchParams.get('hs_tags') || '').toLowerCase().split(',');
+            form.find('.tag-filter-btn').each(function() {
+                $(this).toggleClass('active', tags.includes(String(this.dataset.tag).toLowerCase()));
+            });
+            $('#tags-all-checkbox').prop('checked', url.searchParams.get('hs_tags_mode') === 'all');
             appliedFilterKey = '';
-            applyServerFilters(pageFromUrl, false, false);
+            applyServerFilters(pageFromUrl, false, 'restore');
         });
 
         updateServerTagFields();

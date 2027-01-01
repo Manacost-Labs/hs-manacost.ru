@@ -70,7 +70,7 @@
   "/opt/php84/etc/php-fpm.d/pool.d/hs-manacost.ru.conf": "cc79cb3a30eac27cc09d5a15a7555555569654b9b4c022a4ba555bf284e31005",
   "/opt/php84/etc/php.ini": "daafaf470cef57da4d106ff6edde86288d423d1a15d58bd546c3eb5a3d8e06d3",
   "/usr/local/lib/hs-manacost/nginx_recent.py": "9ec0f9dba7739fc963118463f1f8dbf8dcabacf0d4e5fd3be91f3f0cd8860528",
-  "/usr/local/sbin/hs-manacost-healthcheck": "287111da528568ab960163e97756d0a240582fa9011afe351033034b855683e5",
+  "/usr/local/sbin/hs-manacost-healthcheck": "36d9feacc7e2ad0e75dd84399c7dbb78425b4730a2816bd00b0023f539c0092a",
   "hs-manacost.ru.conf/pm": "dynamic",
   "hs-manacost.ru.conf/pm.max_children": "32",
   "hs-manacost.ru.conf/pm.max_requests": "1000",

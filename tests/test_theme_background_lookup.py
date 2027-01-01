@@ -8,6 +8,42 @@ PLUGIN = ROOT / 'wordpress/mu-plugins/manacost-shared-theme-styles/background.ph
 
 
 class ThemeBackgroundLookupTest(unittest.TestCase):
+    def test_other_local_header_images_reuse_only_verified_positive_results(self):
+        script = r'''
+        define('ABSPATH', '/');
+        define('HOUR_IN_SECONDS', 3600);
+        $url = 'https://hs-manacost.ru/wp-content/uploads/2026/12/card.png';
+        $original = $url;
+        $calls = 0;
+        $cache = $filters = [];
+        function wp_get_upload_dir() { return ['baseurl' => 'https://hs-manacost.ru/wp-content/uploads']; }
+        function add_filter($hook, $callback, ...$args) { $GLOBALS['filters'][$hook] = $callback; }
+        function apply_filters($hook, $id, $url) { return ($GLOBALS['filters'][$hook])($id, $url); }
+        function doing_action($name) { return $name === 'wp_head'; }
+        function is_admin() { return false; }
+        function wp_cache_get($key, $group) { return $GLOBALS['cache'][$group][$key] ?? false; }
+        function wp_cache_add($key, $id, $group, $ttl) { $GLOBALS['cache'][$group][$key] = $id; }
+        function wp_get_attachment_url($id) { return $GLOBALS['original']; }
+        function get_option($key) { return ['tds_site_background_image' => 'https://example.test/other.jpg']; }
+        require $argv[1];
+        function resolve($url, $found) {
+            $id = $GLOBALS['filters']['pre_attachment_url_to_postid'](null, $url);
+            if ($id !== null) return $id;
+            $GLOBALS['calls']++;
+            return $GLOBALS['filters']['attachment_url_to_postid']($found, $url);
+        }
+        resolve($url, null);
+        resolve($url, '72');
+        $hit = resolve($url, '72');
+        $original = false;
+        $moved = resolve($url, null);
+        resolve('https://unrelated.test/img', null);
+        resolve('https://unrelated.test/img', null);
+        echo json_encode([$calls, $hit, $moved]);
+        '''
+        result = subprocess.run(['php', '-r', script, str(PLUGIN)], capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, '[5,72,null]')
+
     def test_only_the_current_theme_image_is_reused_and_only_while_attached(self):
         script = r'''
         define('ABSPATH', '/');

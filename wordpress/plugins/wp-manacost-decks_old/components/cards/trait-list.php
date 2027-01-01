@@ -199,12 +199,11 @@ trait HS_Decks_Card_List {
         $art = !empty($card['art_image_raw']) ? (string) $card['art_image_raw'] : (!empty($card['art_image']) ? (string) $card['art_image'] : '');
         $badge = '';
         if ((int) $card['count'] > 1) {
-            $badge = '<span class="deck-list-card-badge"><span aria-hidden="true">×' . (int) $card['count'] . '</span>'
-                . '<span class="screen-reader-text">, ' . (int) $card['count'] . ' копии</span></span>';
+            $count = (int) $card['count'];
+            $badge = '<span class="deck-list-card-badge" role="img" aria-label="' . $count . ' копии">×' . $count . '</span>';
         } elseif ($rarity === 'legendary') {
-            $badge = '<span class="deck-list-card-badge deck-list-card-badge--legendary">'
-                . '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 .7 7.6 4l3.7.5-2.7 2.6.7 3.6L6 9l-3.3 1.7.7-3.6L.7 4.5 4.4 4z"/></svg>'
-                . '<span class="screen-reader-text">, легендарная</span></span>';
+            $badge = '<span class="deck-list-card-badge deck-list-card-badge--legendary" role="img" aria-label="легендарная">'
+                . '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 .7 7.6 4l3.7.5-2.7 2.6.7 3.6L6 9l-3.3 1.7.7-3.6L.7 4.5 4.4 4z"/></svg></span>';
         }
         // Если картинка не загрузилась, в круге видна стоимость карты, а не обрывок alt-текста.
         $label = '<span class="deck-list-card-art"' . ($card['cost'] !== null ? ' data-cost="' . (int) $card['cost'] . '"' : '') . '>';

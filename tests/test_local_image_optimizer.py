@@ -50,7 +50,7 @@ class OptimizerRecoveryTest(unittest.TestCase):
         function delete_option($key) {{ unset($GLOBALS['options'][$key]); }}
         function update_post_meta($id, $key, $value) {{ $GLOBALS['meta'][$key] = $value; }}
         function wp_json_encode($value, $flags=0) {{ return json_encode($value, $flags); }}
-        function as_schedule_single_action($time, $hook, $args, $group, $unique) {{ $GLOBALS['retry'] = $args; }}
+        function as_schedule_single_action($time, $hook, $args, $group, $unique) {{ $GLOBALS['retry'] = $args; return 1; }}
         function apply_filters($hook, $file, ...$args) {{ {source_filter} }}
         require {json.dumps(str(PLUGIN))};
         HS_Local_Image_Optimizer_WordPress::process_attachment(42, {attempt});

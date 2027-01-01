@@ -74,6 +74,41 @@ class PlausibleReportTest(unittest.TestCase):
         self.assertEqual(result.fetchall(), [(day.isoformat(), 11, 8, 3, 13, 8, 5, 5, 3, 1, 6, 8)])
 
     @patch("ops.analytics.plausible_report.subprocess.run")
+    def test_by_host_separates_moved_organic_visits_and_signed_views(self, run):
+        for site in (1, 8):
+            self.visit(site_id=site, acquisition_channel="Organic Search")
+            self.visit(site_id=site, acquisition_channel="Organic Search", sign=-1)
+            self.visit(site_id=site, acquisition_channel="Organic Search", pageviews=site + 1)
+        self.visit(site_id=8)
+        self.visit(hostname="hs-manacost.com", acquisition_channel="Organic Search")
+        self.visit(site_id=2)
+        self.visit(hostname="example.org")
+        self.visit(pageviews=0)
+        self.visit(start="2026-12-17T20:59:59+00:00")
+        self.visit(start="2026-12-17T21:00:00+00:00")
+        self.visit(site_id=8, start="2026-12-24T21:00:00+00:00")
+        self.visit(start="2026-12-25T21:00:00+00:00")
+        run.return_value.returncode = 0
+        self.assertEqual(main(["2026-12-17", "2026-12-25", "--by-host"]), 0)
+        command = run.call_args.args[0]
+        self.db.row_factory = sqlite3.Row
+        rows = self.db.execute(command[command.index("--query") + 1]).fetchall()
+        self.assertEqual([(r["day"], r["hostname"], r["classification"]) for r in rows], [
+            ("2026-12-17", "hs-manacost.ru", "unsplit"),
+            ("2026-12-18", "hs-manacost.ru", "backfill"),
+            ("2026-12-20", "hs-manacost.com", "backfill"),
+            ("2026-12-20", "hs-manacost.ru", "backfill"),
+            ("2026-12-25", "hs-manacost.ru", "hourly"),
+        ])
+        for metric, expected in (("visits", (1, 3, 1)), ("views", (1, 12, 1)),
+                                 ("organic_visits", (1, 2, 0))):
+            self.assertEqual(tuple(r["all_" + metric] for r in rows[2:]), expected)
+        self.assertEqual((rows[3]["main_visits"], rows[3]["robot_visits"]), (1, 2))
+        self.assertEqual((rows[3]["main_views"], rows[3]["robot_views"]), (2, 10))
+        self.assertEqual((rows[3]["main_organic_visits"], rows[3]["robot_organic_visits"]), (1, 1))
+        self.assertEqual((rows[4]["main_visits"], rows[4]["robot_visits"]), (0, 1))
+
+    @patch("ops.analytics.plausible_report.subprocess.run")
     def test_recent_uses_completed_moscow_days_across_year_boundary(self, run):
         for day in ("2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"):
             self.visit(start=day + "T12:00:00+00:00")

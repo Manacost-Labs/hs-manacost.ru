@@ -191,12 +191,12 @@ html[data-hs-theme="dark"] :is(.su-box-title, .su-spoiler-style-grid > *, .su-sp
 }
 
 /* Two-column tables of the site's own shortcode: a white film over the right column made it grey. */
-html[data-hs-theme="dark"] .td-post-content .mtp-table :is(td, tr:hover td) {
+html[data-hs-theme="dark"] .td-post-content .mtp-table :is(th, td, tr:hover th, tr:hover td) {
 	background-color: var(--hs-dark-surface-2) !important;
 	color: var(--hs-dark-ink-2) !important;
 }
 
-html[data-hs-theme="dark"] .td-post-content .mtp-table :is(td:first-child, tr:hover td:first-child) {
+html[data-hs-theme="dark"] .td-post-content .mtp-table :is(th, tr:hover th, td:first-child, tr:hover td:first-child) {
 	background-color: var(--hs-dark-surface-3) !important;
 	color: var(--hs-dark-ink) !important;
 }

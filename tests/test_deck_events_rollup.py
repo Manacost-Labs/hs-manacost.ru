@@ -660,14 +660,19 @@ if (str_starts_with($scenario, 'trends')) {
         'new_version' => get_option('unified_hs_deck_events_db_version'),
         'has_daily_table' => $wpdb->has_daily_table,
     );
-} elseif ($scenario === 'redis_view_buffer') {
+} elseif (in_array($scenario, ['redis_view_buffer', 'redis_expire_exception'], true)) {
     class FakeRedisClient {
         public $lists = array();
         public function llen($k) { return isset($this->lists[$k]) ? count($this->lists[$k]) : 0; }
         public function rpush($k, $v) { $this->lists[$k][] = (string) $v; return count($this->lists[$k]); }
         public function lpush($k, $v) { if (!isset($this->lists[$k])) { $this->lists[$k] = array(); } array_unshift($this->lists[$k], (string) $v); return count($this->lists[$k]); }
         public function lpop($k) { return !empty($this->lists[$k]) ? array_shift($this->lists[$k]) : null; }
-        public function expire($k, $ttl) { return true; }
+        public function expire($k, $ttl) {
+            if ($GLOBALS['scenario'] === 'redis_expire_exception') {
+                throw new RuntimeException('TTL unavailable');
+            }
+            return true;
+        }
     }
     class FakeObjectCache {
         public $redis;
@@ -704,6 +709,7 @@ if (str_starts_with($scenario, 'trends')) {
         'ok_res' => $ok_res,
         'buf_len_after_ok' => $buf_len_after_ok,
         'raw_after_flush' => count($wpdb->raw_rows),
+        'flushed_ids' => array_column($wpdb->raw_rows, 'post_id'),
         'lock_released' => wp_cache_get('deck_events_view_flush_lock', 'hs_decks_locks', true) === false,
     );
 } elseif ($scenario === 'redis_view_buffer_fallback') {
@@ -919,6 +925,13 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertEqual(result["buf_len_after_ok"], 0)
         self.assertEqual(result["raw_after_flush"], 3)
         self.assertTrue(result["lock_released"])
+
+    def test_redis_expire_exception_does_not_duplicate_accepted_views(self) -> None:
+        result = self.run_scenario("redis_expire_exception")
+        self.assertEqual(result["flushed_ids"], [101, 102, 103])
+        self.assertEqual(result["raw_before_flush"], 0)
+        self.assertEqual(result["buf_len_before"], 2)
+        self.assertEqual(result["buf_len_after_ok"], 0)
 
     def test_redis_view_buffer_falls_back_to_sql_when_rpush_fails_or_disconnected(self) -> None:
         result = self.run_scenario("redis_view_buffer_fallback")

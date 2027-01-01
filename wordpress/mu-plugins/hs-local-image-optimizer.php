@@ -10,6 +10,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// A deployment can copy the loader before the shared queue helper.
+if ( ! is_readable( __DIR__ . '/manacost-cache-purge/scheduler.php' ) ) {
+	return;
+}
+require_once __DIR__ . '/manacost-cache-purge/scheduler.php';
+
 $hs_local_image_optimizer_src = __DIR__ . '/hs-local-image-optimizer/src/';
 if ( ! is_dir( $hs_local_image_optimizer_src ) ) {
 	// Repository layout used by the isolated test suite.
@@ -169,19 +175,7 @@ final class HS_Local_Image_Optimizer_WordPress {
 
 		update_post_meta( $attachment_id, self::QUEUED_META, time() );
 
-		if ( function_exists( 'as_enqueue_async_action' ) ) {
-			// Action Scheduler's database-store uniqueness is scoped to hook and
-			// group, not callback arguments. Keeping this non-unique is required so
-			// burst uploads do not collapse different attachment IDs into one job.
-			as_enqueue_async_action( self::HOOK, array( $attachment_id, $attempt ), self::GROUP, false );
-			self::log( "queued id={$attachment_id} attempt={$attempt} scheduler=action_scheduler" );
-			return;
-		}
-
-		if ( ! wp_next_scheduled( self::HOOK, array( $attachment_id, $attempt ) ) ) {
-			wp_schedule_single_event( time() + 1, self::HOOK, array( $attachment_id, $attempt ) );
-			self::log( "queued id={$attachment_id} attempt={$attempt} scheduler=wp_cron" );
-		}
+		self::schedule( $attachment_id, $attempt, 0 );
 	}
 
 	/**
@@ -546,8 +540,8 @@ final class HS_Local_Image_Optimizer_WordPress {
 			return true;
 		}
 
-		if ( function_exists( 'as_next_scheduled_action' ) ) {
-			return false !== as_next_scheduled_action( self::HOOK, null, self::GROUP );
+		if ( function_exists( 'as_next_scheduled_action' ) && false !== as_next_scheduled_action( self::HOOK, null, self::GROUP ) ) {
+			return true;
 		}
 
 		foreach ( (array) _get_cron_array() as $hooks ) {
@@ -623,13 +617,25 @@ final class HS_Local_Image_Optimizer_WordPress {
 	 * @param int $delay Delay in seconds.
 	 */
 	private static function schedule( int $attachment_id, int $attempt, int $delay ): void {
-		if ( function_exists( 'as_schedule_single_action' ) ) {
-			// Non-unique for the same reason as queue_attachment().
-			as_schedule_single_action( time() + $delay, self::HOOK, array( $attachment_id, $attempt ), self::GROUP, false );
+		$args      = array( $attachment_id, $attempt );
+		$scheduler = Manacost_Background_Job::schedule(
+			self::HOOK,
+			$args,
+			self::GROUP,
+			$delay,
+			static fn( int $due ): bool => true === wp_schedule_single_event( $due, self::HOOK, $args )
+		);
+		if ( null === $scheduler ) {
+			// Report the failure without marking the attachment finished, so recovery can retry it.
+			$result = array(
+				'status'  => 'failed_schedule',
+				'attempt' => $attempt,
+			);
+			update_post_meta( $attachment_id, self::RESULT_META, wp_json_encode( $result ) );
+			self::log( "schedule_failed id={$attachment_id} attempt={$attempt}" );
 			return;
 		}
-
-		wp_schedule_single_event( time() + $delay, self::HOOK, array( $attachment_id, $attempt ) );
+		self::log( "queued id={$attachment_id} attempt={$attempt} scheduler={$scheduler}" );
 	}
 
 	/**

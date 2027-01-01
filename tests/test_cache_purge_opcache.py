@@ -402,10 +402,11 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
         self.assertEqual(completed.returncode, 0, completed.stderr)
         return json.loads(completed.stdout)
 
-    def assert_full_purge_steps_remain(self, result: dict) -> None:
-        self.assertFalse(result["min_marker_exists"])
+    def assert_full_purge_steps_remain(self, result: dict, preserve_min=False) -> None:
+        self.assertEqual(result["min_marker_exists"], preserve_min)
         self.assertEqual(result["object_cache"], 0)
-        self.assertEqual(result["rocket"], ["minify", "cache-busting", "used-css"])
+        steps = ["cache-busting", "used-css"]
+        self.assertEqual(result["rocket"], steps if preserve_min else ["minify", *steps])
         self.assertEqual(result["actions"], ["perfmatters_clear_cache", "perfmatters_clear_used_css"])
         self.assertEqual(len(result["remote_posts"]), 2)
         self.assertFalse(result["local_cache_marker_exists"])
@@ -471,6 +472,71 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
                 self.assertEqual(result["ci_assets_error"], error)
                 if scenario != "ci_assets_untargeted_edge":
                     self.assertEqual(result["remote_posts"], [])
+
+    def test_failed_scheduler_keeps_delayed_image_batch_or_reports_loss(self):
+        for scenario in ("images_zero", "images_exception", "images_lost"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertIsNone(result["exception"])
+                self.assertEqual(result["remote_posts"], [])
+                self.assertEqual(result["scheduled_events"], [])
+                if scenario == "images_lost":
+                    self.assertEqual(result["failed"], 1)
+                    self.assertNotIn("private", str(result["results"]))
+                    continue
+                self.assertEqual(len(result["cron"]), 1)
+                delay, hook, args = result["cron"][0]
+                self.assertGreater(delay, 120)
+                self.assertEqual((hook, args), ("manacost_cache_purge_images", [["/wp-content/uploads/2027/a.jpg"], 0]))
+
+    def test_partial_edge_failures_keep_the_middle_edge_and_report_failure(self):
+        for scenario in ("partial_content", "partial_assets"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(result["remote_posts"][:3], [
+                    "https://dead.fixture/purge", "https://edge.fixture/purge", "https://bad.fixture/purge",
+                ])
+                if scenario == "partial_assets":
+                    self.assertIsNotNone(result["ci_assets_error"])
+                else:
+                    self.assertEqual(result["failed"], 1)
+                    self.assertTrue(result["remote_posts"][-1].startswith("https://api.cloudflare.com/"))
+                    self.assertNotIn("fixture-token", str(result["results"]))
+                    self.assertEqual(len(result["scheduled_events"]), 1)
+
+    def test_edge_retry_targets_only_failed_nodes_and_stops_after_two_retries(self):
+        for scenario, retries, failed in (("partial_recovered", 1, 0), ("partial_exhausted", 2, 1)):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(len(result["scheduled_events"]), retries)
+                self.assertNotIn("https:", str(result["scheduled_events"]))
+                self.assertEqual(result["remote_posts"][4:], [
+                    "https://dead.fixture/purge", "https://bad.fixture/purge",
+                ] * retries)
+                self.assertEqual(result["failed"], failed)
+                self.assertTrue(all(call["body"]["cluster"] == "0" for call in result["remote_post_args"][4:]))
+
+    def test_pending_save_hooks_coalesce_and_both_edges_get_last_edit_at_window_end(self):
+        for count in (2, 10):
+            with self.subTest(count=count):
+                result = self.run_scenario(f"edits_{count}")
+                self.assertEqual(len(result["scheduled_events"]), 1)
+                self.assertIn(result["scheduled_events"][0][0], (20, 21))
+                self.assertEqual(result["updates"], {
+                    "https://first.fixture/purge": [1, count],
+                    "https://second.fixture/purge": [1, count],
+                })
+
+    def test_burst_after_first_purge_has_one_trailing_refresh_even_on_cron(self):
+        for scenario in ("burst_posts", "burst_cron", "burst_menu", "burst_mixed"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                events = result["scheduled_events"] + result["cron"]
+                self.assertEqual(len(events), 1)
+                self.assertIn(events[0][0], range(28, 32))
+                self.assertFalse(result["local_cache_marker_exists"])
+                self.assertEqual(result["min_marker_exists"], scenario != "burst_mixed")
+                self.assertEqual(result["remote_posts"].count("https://edge.fixture/purge"), 2)
 
     def test_ready_sidecars_schedule_a_purge_of_only_their_own_urls(self) -> None:
         result = self.run_scenario("images_ready")
@@ -554,7 +620,7 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
                 result = self.run_scenario(source)
                 self.assertEqual(result["opcache"], 0)
                 self.assertNotIn("PHP OPcache", result["result_names"])
-                self.assert_full_purge_steps_remain(result)
+                self.assert_full_purge_steps_remain(result, preserve_min=True)
 
     def test_non_post_automatic_sources_and_scheduled_and_manual_purges_keep_opcache_reset(self) -> None:
         for source in ("async_ci_deploy", "async_unknown", "async_default", "scheduled", "manual"):

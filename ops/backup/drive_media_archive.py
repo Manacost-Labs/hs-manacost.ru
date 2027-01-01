@@ -361,10 +361,12 @@ def drive_list_shards(rclone_bin: str, shards_remote: str, env: dict[str, str]) 
         capture=True,
         check=False,
     )
+    if proc.returncode and "invalid_grant" in proc.stderr.lower():
+        raise SystemExit("Drive authorization failed (invalid_grant). Reauthorize the backup remote.")
     if proc.returncode == 3:
         return {}
     if proc.returncode != 0:
-        raise RuntimeError(f"rclone lsjson failed for {shards_remote} (rc={proc.returncode}): {proc.stderr.strip()}")
+        raise RuntimeError(f"Drive shard listing failed (rc={proc.returncode})")
     result: dict[str, tuple[int, str]] = {}
     for row in json.loads(proc.stdout):
         name = row["Name"]
@@ -683,6 +685,9 @@ def cmd_sync(args: argparse.Namespace) -> int:
         td_path = Path(td)
         env = make_rclone_env(drive_cfg, td_path, allow_non_root=allow_non_root)
 
+        # Verify the destination before enumerating the entire production bucket.
+        shards_remote = f"{backup_remote}/shards"
+        existing_drive_files = drive_list_shards(rclone_bin, shards_remote, env)
         t0 = time.time()
         if use_rclone_source:
             items = list_source_rclone(rclone_bin, source_remote, env)
@@ -700,10 +705,8 @@ def cmd_sync(args: argparse.Namespace) -> int:
         )
 
         shards = partition_into_shards(items, max_shard_bytes=max_shard_bytes)
-        shards_remote = f"{backup_remote}/shards"
         manifests_remote = f"{backup_remote}/manifests"
         versions_remote = f"{backup_remote}/versions/{timestamp}"
-        existing_drive_files = drive_list_shards(rclone_bin, shards_remote, env)
 
         prev_shards_by_id: dict[str, dict[str, Any]] = {}
         try:
