@@ -50,12 +50,16 @@ final class HS_Reader_Analytics {
 			<h1>Аналитика читателей</h1>
 			<form method="post" autocomplete="off">
 				<?php wp_nonce_field( self::PAGE, 'hs_report_nonce', false ); ?>
-				<label for="hs-report-query">Номер профиля Reader или точный ник</label>
+				<label for="hs-report-query">Поиск читателя</label>
+				<select name="mode" aria-label="Искать по">
+					<option value="number">Номер профиля</option>
+					<option value="nickname">Точный ник</option>
+				</select>
 				<div class="hs-report-search">
-					<input type="search" class="regular-text" id="hs-report-query" name="query" maxlength="81" required placeholder="Например, 123">
+					<input type="search" class="regular-text" id="hs-report-query" name="query" maxlength="80" required>
 					<button type="submit" class="button button-primary">Найти</button>
 				</div>
-				<p class="description">Номер указан в адресе профиля после /account/id. Для цифрового ника добавьте @ перед ником.</p>
+				<p class="description">Номер указан в адресе профиля после /account/id. Для поиска по нику выберите «Точный ник», даже если ник состоит из цифр.</p>
 			</form>
 			<p role="status" aria-live="polite"></p>
 			<div class="hs-report-result"></div>
@@ -71,7 +75,8 @@ final class HS_Reader_Analytics {
 		}
 		check_ajax_referer( self::PAGE, 'hs_report_nonce' );
 		$query = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? filter_var( wp_unslash( $_POST['query'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[^\p{Cc}]{1,81}\z/u' ) ) ) : '';
-		$input = self::selector( trim( (string) $query ) );
+		$mode  = isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : '';
+		$input = self::selector( trim( (string) $query ), $mode );
 		if ( ! $input ) {
 			wp_send_json_error( null, 400 );
 		}
@@ -96,10 +101,11 @@ final class HS_Reader_Analytics {
 	 * Parse a public number or exact nickname.
 	 *
 	 * @param string $query Submitted search.
+	 * @param string $mode  Explicit lookup type.
 	 * @return array<string,int|string>
 	 */
-	private static function selector( string $query ): array {
-		if ( preg_match( '/^(?:#|id)?([0-9]+)$/iD', $query, $match ) ) {
+	private static function selector( string $query, string $mode ): array {
+		if ( 'number' === $mode && preg_match( '/^([0-9]+)$/D', $query, $match ) ) {
 			$id = filter_var(
 				$match[1],
 				FILTER_VALIDATE_INT,
@@ -112,8 +118,7 @@ final class HS_Reader_Analytics {
 			);
 			return $id ? array( 'number' => $id ) : array();
 		}
-		$name = str_starts_with( $query, '@' ) ? substr( $query, 1 ) : $query;
-		return preg_match( '/^.{1,40}$/uD', $name ) ? array( 'nickname' => $name ) : array();
+		return 'nickname' === $mode && preg_match( '/^.{1,40}$/uD', $query ) ? array( 'nickname' => $query ) : array();
 	}
 
 	/**

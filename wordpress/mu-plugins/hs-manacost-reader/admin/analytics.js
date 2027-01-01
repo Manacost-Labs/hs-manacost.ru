@@ -106,13 +106,13 @@
     result.removeAttribute('aria-busy');
   }
   const empty = 'Нет доступного отчёта. Проверьте номер или ник. У читателя может быть отключён отчёт или ещё нет данных.';
-  async function search(query) {
+  async function search(query, mode = form.elements.mode.value) {
     clear();
     const controller = new AbortController();
     pending = controller;
     result.setAttribute('aria-busy', 'true');
     status.textContent = 'Ищем профиль…';
-    const body = new URLSearchParams({ action: 'hs_reader_report', query, hs_report_nonce: form.elements.hs_report_nonce.value });
+    const body = new URLSearchParams({ action: 'hs_reader_report', mode, query, hs_report_nonce: form.elements.hs_report_nonce.value });
     try {
       const response = await fetch(window.ajaxurl, { method: 'POST', body, signal: controller.signal,
         mode: 'same-origin', cache: 'no-store', redirect: 'error' });
@@ -129,13 +129,13 @@
       if (controller.signal.aborted) return;
       if (!response.ok || !payload.success) throw new Error();
       const { matches, report } = payload.data;
-      if (matches?.length === 1) return search(String(matches[0]));
+      if (matches?.length === 1) return search(String(matches[0]), 'number');
       if (matches?.length) {
         status.textContent = 'Выберите номер профиля. Показано до 10 совпадений.';
         for (const number of matches) {
           const button = node('button', '№' + number);
           button.className = 'button';
-          button.addEventListener('click', () => search(String(number)));
+          button.addEventListener('click', () => search(String(number), 'number'));
           result.append(button);
         }
       } else if (report) display(report);
@@ -151,5 +151,6 @@
     search(field.value.trim());
   });
   field.addEventListener('input', clear);
+  form.elements.mode.addEventListener('change', () => { clear(); field.value = ''; field.focus(); });
   window.addEventListener('pagehide', () => { clear(); form.reset(); });
 })();

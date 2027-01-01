@@ -26,6 +26,7 @@ try {
     assert.equal(body.get('action'), 'hs_reader_report');
     assert.equal(body.get('hs_report_nonce'), 'fixture');
     const query = body.get('query');
+    assert.equal(body.get('mode'), /^\d+$/.test(query) ? 'number' : 'nickname');
     requests.push(query);
     if (query === '43') return route.fulfill({ status: 503, json: { success: false } });
     const data = { Тест: { matches: [42, 43] }, Маг: { matches: [42] }, 42: { report } }[query] || { report: null };
@@ -34,7 +35,7 @@ try {
   await page.goto('http://localhost/');
   assert.deepEqual(requests, []);
   const field = page.getByRole('searchbox');
-  const search = async text => { await field.fill(text); await field.press('Enter'); };
+  const search = async text => { await page.getByRole('combobox').selectOption(/^\d+$/.test(text) ? 'number' : 'nickname'); await field.fill(text); await field.press('Enter'); };
   await search('Тест');
   await page.getByRole('button', { name: '№42' }).click();
   await expect(page.getByRole('heading', { name: 'Профиль №42' })).toBeVisible();
@@ -45,6 +46,7 @@ try {
     await page.setViewportSize({ width, height: 850 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
+  await page.getByRole('combobox').selectOption('number');
   await field.fill('43');
   await expect(page.locator('table')).toHaveCount(0);
   await field.press('Enter');

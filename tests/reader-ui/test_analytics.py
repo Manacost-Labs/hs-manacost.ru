@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 
-def lookup(case):
-    return subprocess.check_output(['php', str(Path(__file__).with_name('analytics-fixture.php')), case], text=True)
+def lookup(case, *args):
+    return subprocess.check_output(['php', str(Path(__file__).with_name('analytics-fixture.php')), case, *args], text=True)
 
 
 class ReaderAnalytics(unittest.TestCase):
@@ -17,7 +17,8 @@ class ReaderAnalytics(unittest.TestCase):
                 self.assertEqual(lookup(case), expected)
 
     def test_lookup_and_recommendations(self):
-        self.assertEqual(json.loads(lookup('literal')), {'matches': [51]})
+        for name in ['<Clan>42', 'id42', '#42', '@Wolf', '42', '😀' * 40]:
+            self.assertEqual(json.loads(lookup('literal', name)), {'matches': [51]})
         self.assertEqual(json.loads(lookup('nickname')), {'matches': [42, 43]})
         data = json.loads(lookup('report'))['report']
         self.assertEqual(data['number'], 42)
