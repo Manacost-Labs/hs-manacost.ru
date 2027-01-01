@@ -262,7 +262,7 @@ final class HS_Arena_Card_Tiers_Render {
 	 * @param string $page 'all', 'neutral' or a class slug.
 	 */
 	public static function head_key( string $page ): string {
-		return isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $page ] ) && 'neutral' !== $page ? 'arena-' . str_replace( '-', '', $page ) : 'arena-cards';
+		return isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $page ] ) ? 'arena-' . str_replace( '-', '', $page ) : 'arena-cards';
 	}
 
 	/**

@@ -30,7 +30,7 @@ function render(): void {
 		<div class="hs-cat td-container-wrap<?php echo $row ? '' : ' hs-tool-head'; ?>">
 			<section class="hs-cat-head hs-cat-head--own">
 				<?php if ( null !== $art ) : ?>
-					<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="260" sizes="<?php echo esc_attr( $art['sizes'] ); ?>" src="<?php echo esc_url( $art['src'] ); ?>" srcset="<?php echo esc_attr( $art['srcset'] ); ?>" width="960">
+					<img alt="" class="hs-cat-head__art" data-no-lazy="1" decoding="async" fetchpriority="high" height="260" loading="eager" sizes="<?php echo esc_attr( $art['sizes'] ); ?>" src="<?php echo esc_url( $art['src'] ); ?>" srcset="<?php echo esc_attr( $art['srcset'] ); ?>" width="960">
 				<?php endif; ?>
 				<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">
 				<?php if ( $row ) : ?>

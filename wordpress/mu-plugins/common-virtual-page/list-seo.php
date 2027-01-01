@@ -12,11 +12,11 @@ trait HS_Virtual_List_Seo {
 	/**
 	 * Register page metadata, preserving site indexing restrictions.
 	 *
-	 * @param string $title Title.
-	 * @param string $description Search description.
-	 * @param string $canonical Absolute canonical URL.
-	 * @param string $image Absolute banner URL.
-	 * @param bool   $noindex Empty or filtered.
+	 * @param string                $title Title.
+	 * @param string                $description Search description.
+	 * @param string                $canonical Absolute canonical URL.
+	 * @param string                $image Absolute banner URL.
+	 * @param bool                  $noindex Empty or filtered.
 	 * @param array{0: int, 1: int} $size Width and height of the banner file.
 	 */
 	private static function list_meta( string $title, string $description, string $canonical, string $image, bool $noindex, array $size = array( 1680, 455 ) ): void {
@@ -53,10 +53,10 @@ trait HS_Virtual_List_Seo {
 	/**
 	 * IndexPilot uses home page social tags on virtual lists. Replace only those tags.
 	 *
-	 * @param string $title Page title.
-	 * @param string $description Search description.
-	 * @param string $canonical Public URL.
-	 * @param string $image Absolute banner URL.
+	 * @param string                $title Page title.
+	 * @param string                $description Search description.
+	 * @param string                $canonical Public URL.
+	 * @param string                $image Absolute banner URL.
 	 * @param array{0: int, 1: int} $size Width and height of the banner file.
 	 */
 	private static function social( string $title, string $description, string $canonical, string $image, array $size ): void {
