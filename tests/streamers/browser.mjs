@@ -79,6 +79,16 @@ try {
     await main.getByRole('searchbox').press('Enter');
     await page.waitForURL(url + 'pocketbacon_tv/');
     await page.locator('.hs-stream-facts').getByText('2 из 163').waitFor();
+    // The numbers stand under the name, as far from the bottom as the text of any other head, and do not stretch it.
+    const size = page.viewportSize();
+    for (const [width, height, space] of [[1280, 224, 20], [768, 224, 20], [390, 176, 12]]) {
+        await page.setViewportSize({ width, height: 900 });
+        const [head, name, facts] = await Promise.all(['.hs-cat-head', '.hs-cat-head__title', '.hs-stream-facts'].map(part => page.locator(part).boundingBox()));
+        assert.equal(Math.round(head.height), height, `Head height at ${width}`);
+        assert(facts.y >= name.y + name.height, `Numbers under the name at ${width}`);
+        assert.equal(Math.round(head.y + head.height - facts.y - facts.height), space, `Space under the numbers at ${width}`);
+    }
+    await page.setViewportSize(size);
     await fits();
     await page.goto(url);
     await main.getByRole('searchbox').fill('Missing');

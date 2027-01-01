@@ -90,7 +90,7 @@ class PageHeadsTest(unittest.TestCase):
         self.assertEqual(patches, ["24px 0", "12px 0 20px", "12px 20px"])
 
     def test_phones_show_one_link_and_keep_the_face_in_view(self):
-        """The whole trail ran over the hero's face; the middle of an art in place of the head put faces off the edge."""
+        """The whole trail ran over the hero's face; an art flush with the edge of a narrow band put the face under the title."""
         for name, head in (
             ("hs-manacost-category-archive/category-archive.css", ".hs-cat .hs-cat-head"),
             ("hs-manacost-seo-audit/feed-head.css", ".hs-decks-top .hs-decks-head"),
@@ -103,7 +103,13 @@ class PageHeadsTest(unittest.TestCase):
             self.assertIn("(max-width: 767px)", css[:rule.start()].rpartition("@media")[2].partition("{")[0], name)
         css = (WORDPRESS / "mu-plugins/hs-manacost-category-archive/category-archive.css").read_text(encoding="utf-8")
         scenes = re.findall(r"\.hs-cat-head__scene \{([^}]*)\}", css)
-        self.assertEqual([("--middle: var(--x, 0.5);" in body) for body in scenes], [False, True, True], "wide, tablet, phone")
+        self.assertEqual([re.findall(r"--reach: ([^;]+);", body) for body in scenes], [["100%"], ["146px"], ["110px"]], "wide, tablet, phone")
+
+    def test_heads_are_sharp(self):
+        """The owner does not want blur in the heads."""
+        css = (WORDPRESS / "mu-plugins/hs-manacost-category-archive/category-archive.css").read_text(encoding="utf-8")
+        self.assertNotIn("blur(", css)
+        self.assertNotIn("ImageFilter", BUILDER.read_text(encoding="utf-8"))
 
     def test_remembered_pictures_are_filtered_on_every_page(self):
         loader = (WORDPRESS / "mu-plugins/hs-manacost-category-archive.php").read_text(encoding="utf-8")

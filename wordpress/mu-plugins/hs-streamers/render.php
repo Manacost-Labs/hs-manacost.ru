@@ -101,18 +101,19 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		}
 		$hero  = HS_Streamers_Parts::favourite( $view['favourites'] );
 		$desc  = null !== ( $player['followers'] ?? null ) ? HS_Streamers_Parts::followers( (int) $player['followers'] ) . ' на Twitch' : 'Twitch';
-		$image = '' === $hero ? self::list_art( 'standard' ) : self::hero_image( HS_Streamers_Parts::hero_art( $hero, $player['slug'] ) );
-		return self::masthead( $player['name'], HS_Streamers_Seo::trail(), $image, '', $desc, array(), HS_Streamers_Parts::avatar( $player, 88 ), '<dl class="hs-stream-facts">' . $list . '</dl>' );
+		$image = '' === $hero ? self::list_art( 'standard' ) : self::hero_image( $hero, HS_Streamers_Parts::hero_art( $hero, $player['slug'] ) );
+		return self::masthead( $player['name'], HS_Streamers_Seo::trail(), $image, '', $desc, array(), HS_Streamers_Parts::avatar( $player, 64 ), '<dl class="hs-stream-facts">' . $list . '</dl>' );
 	}
 
 	/**
 	 * Head art of a profile: the skin, or the class picture when the site has no skins yet.
 	 *
-	 * @param string $src Picture of the hero.
+	 * @param string $class_key Class key.
+	 * @param string $src       Picture of the hero.
 	 * @return array<string,mixed>
 	 */
-	private static function hero_image( string $src ): array {
-		$skin = 1 === preg_match( '~/512x/([A-Za-z0-9_]+)\.webp$~', $src, $found ) ? HS_Section_Masthead::hero_art( $found[1], $src ) : null;
+	private static function hero_image( string $class_key, string $src ): array {
+		$skin = 1 === preg_match( '~/512x/([A-Za-z0-9_]+)\.webp$~', $src, $found ) ? HS_Section_Masthead::hero_art( $found[1], $class_key, $src ) : null;
 		return $skin ?? array(
 			'kind'   => 'class',
 			'src'    => $src,
