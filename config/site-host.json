@@ -69,7 +69,7 @@
   "/etc/systemd/system/hs-manacost-world-monitor.service": "22ae94b4b6cc522afa3bfff437b099cc75ba9b2c132c6305eca8a8453e1b9865",
   "/opt/php84/etc/php-fpm.d/pool.d/hs-manacost.ru.conf": "cc79cb3a30eac27cc09d5a15a7555555569654b9b4c022a4ba555bf284e31005",
   "/opt/php84/etc/php.ini": "daafaf470cef57da4d106ff6edde86288d423d1a15d58bd546c3eb5a3d8e06d3",
-  "/usr/local/lib/hs-manacost/nginx_recent.py": "9ec0f9dba7739fc963118463f1f8dbf8dcabacf0d4e5fd3be91f3f0cd8860528",
+  "/usr/local/lib/hs-manacost/nginx_recent.py": "9558363bc8c63755cd8c8f85b98e53c479ae5f5ab7be284b76556e1ae3bf3147",
   "/usr/local/sbin/hs-manacost-healthcheck": "36d9feacc7e2ad0e75dd84399c7dbb78425b4730a2816bd00b0023f539c0092a",
   "hs-manacost.ru.conf/pm": "dynamic",
   "hs-manacost.ru.conf/pm.max_children": "32",

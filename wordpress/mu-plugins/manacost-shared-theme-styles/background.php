@@ -45,7 +45,13 @@ final class Manacost_Theme_Background {
 		// Redis preserves integer types inside a serialized array, including a zero miss.
 		$cached = wp_cache_get( self::key( $url ), self::GROUP );
 		$id     = is_array( $cached ) ? ( $cached['id'] ?? null ) : null;
-		if ( ! is_int( $id ) || $id < 0 || ( $id > 0 && wp_get_attachment_url( $id ) !== $url ) ) {
+		if ( ! is_int( $id ) || $id < 0 ) {
+			return null;
+		}
+
+		if ( $id > 0 && wp_get_attachment_url( $id ) !== $url ) {
+			// Free this URL so remember() can add the replacement without waiting for expiry.
+			wp_cache_delete( self::key( $url ), self::GROUP );
 			return null;
 		}
 

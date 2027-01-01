@@ -533,6 +533,51 @@ class NginxRecentTests(unittest.TestCase):
                 self.assertIn("attributed_5xx=1", result.stdout)
                 self.assertIn("fivexx=1", result.stdout)
 
+    def test_upload_error_rate_uses_only_responses_on_upload_routes(self):
+        path = "/wp-content/uploads/2026/12/private.jpg"
+        sample = (access(status=200, uri=path + "?private=1")
+                  + access(status=304, uri="https://hs-manacost.ru" + path)
+                  + access(status=404, uri="/wp-content/uploads-webpc/private.webp")
+                  + access(status=503, uri="https://hs-manacost.ru" + path)
+                  + access(status=502, uri="/wp-content/uploads-other/private.png")
+                  + access(status=500, uri="/wp-includes/js/private.js")
+                  + access(status=200, uri="/article/?img=" + path)
+                  + access(status=502, uri="/?hs_tooltip_img=private")
+                  + access("10/Sep/2026:11:54:59 +0000", status=503, uri=path))
+        result = self.run_window(sample, attributed=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("upload_responses=4 ", result.stdout)
+        self.assertIn("upload_5xx=1 ", result.stdout)
+        self.assertIn("upload_5xx_ppm=250000", result.stdout)
+        self.assertIn("media_5xx=4 ", result.stdout)
+        self.assertNotIn("private", result.stdout)
+        self.assertNotIn("hs-manacost.ru", result.stdout)
+
+    def test_no_upload_sample_is_not_a_healthy_zero(self):
+        self.assertIn("upload_5xx_ppm=na", self.run_window(access(status=200)).stdout)
+        sample = access(status=206, uri="/wp-content/uploads/a.jpg").replace("GET ", "HEAD ")
+        self.assertIn("upload_5xx_ppm=0", self.run_window(sample).stdout)
+        self.assertIn("upload_5xx_ppm=1000", self.run_window(
+            sample * 999 + access(status=504, uri="/wp-content/uploads/a.jpg")).stdout)
+
+    def test_variant_phase_counts_include_unrecovered_errors_but_not_other_upstreams(self):
+        path = "/wp-content/uploads/2026/12/private.jpg"
+        def timeout(phase, suffix=".avif"):
+            return ('2026/09/10 11:59:00 [error] 1#1: *42 upstream timed out (110: Connection timed out) '
+                    f'while {phase}, client: 127.0.0.1, server: hs-manacost.ru, '
+                    f'request: "GET {path} HTTP/2.0", upstream: "https://[::1]:443{path}{suffix}"\n')
+        errors = (timeout("connecting to upstream") + timeout("SSL handshaking to upstream") * 2
+                  + timeout("reading response header from upstream", ".webp") * 3
+                  + timeout("connecting to upstream", ""))
+        result = self.run_window("", errors)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("variant_connect_timeouts=1", result.stdout)
+        self.assertIn("variant_tls_timeouts=2", result.stdout)
+        self.assertIn("variant_header_timeouts=3", result.stdout)
+        self.assertIn("matched_variant_timeouts=0", result.stdout)
+        self.assertIn("upstream_errors=7", result.stdout)
+        self.assertNotIn("private", result.stdout)
+
     def test_optional_timeout_must_have_a_matching_recent_success(self):
         path = "/wp-content/uploads/2026/12/private.jpg"
         image = access(status=200, uri=path)
