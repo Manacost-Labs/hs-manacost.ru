@@ -1057,7 +1057,7 @@
 	}
 
 	.hs-cat .hs-cat-head__crumbs > a::before {
-		content: "‹ ";
+		content: "\2039\a0";
 	}
 
 	.hs-cat .hs-cat-head__crumbs a {

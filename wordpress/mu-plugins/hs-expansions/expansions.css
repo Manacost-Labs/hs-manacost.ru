@@ -604,7 +604,7 @@ html[data-hs-theme="dark"] #hs-expansions {
 	}
 
 	#hs-expansions .hs-exp-band__crumbs > a::before {
-		content: "‹ ";
+		content: "\2039\a0";
 	}
 
 	#hs-expansions .hs-exp-band__crumbs a {

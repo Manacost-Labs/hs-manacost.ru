@@ -2575,7 +2575,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 	}
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > a::before {
-		content: "‹ ";
+		content: "\2039\a0";
 	}
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__title {

@@ -232,7 +232,7 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__stats a {
 	}
 
 	.hs-decks-top .hs-decks-head__crumbs > a::before {
-		content: "‹ ";
+		content: "\2039\a0";
 	}
 
 	.hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading,
