@@ -84,8 +84,9 @@ class SmoothLoadingTest(unittest.TestCase):
         self.assertTrue(printed["footer"])
         for kind in ("css", "js"):
             self.assertNotIn("/*", printed[kind], "readers do not need comments")
+            self.assertNotIn("\n\t", printed[kind], "nor indents")
             self.assertNotIn("</", printed[kind], "the text stands inside a tag")
-        self.assertLess(len(printed["css"]) + len(printed["js"]), 5000, "the code is part of every page")
+        self.assertLess(len(printed["css"]) + len(printed["js"]), 6000, "the code is part of every page")
         self.assertIn('[data-hs-skeleton=""]:not(.lazyloaded, .error)', printed["css"])
 
     def test_movement_is_only_for_those_who_did_not_ask_for_less(self) -> None:
@@ -102,7 +103,7 @@ class SmoothLoadingTest(unittest.TestCase):
         self.assertIn(f"url('{address[2]}')", THEME_ICONS.read_text(encoding="utf-8"))
 
     def test_the_scripts_are_valid(self) -> None:
-        for name in ("smooth-loading.js", "failed.js"):
+        for name in ("smooth-loading.js", "failed.js", "unfold.js", "first-screen.js"):
             completed = subprocess.run(["node", "--check", str(PLUGINS / "hs-smooth-loading" / name)], capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)
 

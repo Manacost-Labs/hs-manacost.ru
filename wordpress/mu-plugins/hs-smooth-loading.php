@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: HS Smooth Loading
- * Description: Пока картинка грузится, на её месте спокойная серая заготовка того же размера, затем картинка плавно проявляется. Если список не загрузился, об этом сказано под ним. Подвал не меняет высоту страницы.
- * Version: 1.1.0
+ * Description: Пока картинка грузится, на её месте спокойная серая заготовка того же размера, затем картинка плавно проявляется. Если список не загрузился, об этом сказано под ним. Подвал не меняет высоту страницы. Страницы сменяют друг друга без пустого кадра.
+ * Version: 1.2.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
@@ -15,6 +15,8 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/hs-smooth-loading/first-screen.php';
 
 /** Skeletons and gentle appearance of late pictures. */
 final class HS_Smooth_Loading {
@@ -54,23 +56,23 @@ final class HS_Smooth_Loading {
 
 	/** Print the skeleton rules in the head, so they work from the first paint, and the fade in the footer. */
 	public static function enqueue(): void {
-		wp_register_style( 'hs-smooth-loading', false, array(), '1.1.0' );
+		wp_register_style( 'hs-smooth-loading', false, array(), '1.2.0' );
 		wp_enqueue_style( 'hs-smooth-loading' );
 		wp_add_inline_style( 'hs-smooth-loading', (string) preg_replace( '~\s+~', ' ', self::asset( 'smooth-loading.css' ) ) );
 
-		wp_register_script( 'hs-smooth-loading', false, array(), '1.1.0', array( 'in_footer' => true ) );
+		wp_register_script( 'hs-smooth-loading', false, array(), '1.2.0', array( 'in_footer' => true ) );
 		wp_enqueue_script( 'hs-smooth-loading' );
-		wp_add_inline_script( 'hs-smooth-loading', self::asset( 'smooth-loading.js' ) . "\n" . self::asset( 'failed.js' ) );
+		wp_add_inline_script( 'hs-smooth-loading', self::asset( 'smooth-loading.js' ) . "\n" . self::asset( 'failed.js' ) . "\n" . self::asset( 'unfold.js' ) );
 	}
 
 	/**
-	 * Asset text without its block comments, which readers do not need in every page.
+	 * Asset text without its block comments and indents, which readers do not need in every page.
 	 *
 	 * @param string $file File name inside the plugin folder.
 	 */
-	private static function asset( string $file ): string {
+	public static function asset( string $file ): string {
 		$text = (string) file_get_contents( __DIR__ . '/hs-smooth-loading/' . $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin file.
-		return trim( (string) preg_replace( '~/\*.*?\*/~s', '', $text ) );
+		return trim( (string) preg_replace( array( '~/\*.*?\*/~s', '~\n\s+~' ), array( '', "\n" ), $text ) );
 	}
 
 	/**
@@ -85,3 +87,4 @@ final class HS_Smooth_Loading {
 }
 
 HS_Smooth_Loading::register();
+HS_First_Screen::register();
