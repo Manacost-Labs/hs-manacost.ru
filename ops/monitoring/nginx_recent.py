@@ -38,13 +38,19 @@ GATEWAY_5XX_FAIL_AT = 3
 NON_WAF_5XX_FAIL_ABOVE = 20
 UNATTRIBUTED_5XX_FAIL_ABOVE = 2
 WAF_503_FAIL_ABOVE = 350
+VARIANT_PHASES = {
+    "connecting to upstream": "variant_connect_timeouts",
+    "SSL handshaking to upstream": "variant_tls_timeouts",
+    "reading response header from upstream": "variant_header_timeouts",
+}
+UPLOAD_ROUTE = re.compile(r"^/wp-content/(?:uploads|uploads-webpc)(?:/|$)")
 VARIANT_TIMEOUT = re.compile(
     r'^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \[error\] \d+#\d+: \*\d+ upstream timed out '
-    r'\(110: Connection timed out\) while (?:connecting to upstream|SSL handshaking to upstream|'
+    r'\(110: Connection timed out\) while (?P<phase>connecting to upstream|SSL handshaking to upstream|'
     r'reading response header from upstream), client: [^,]+, server: hs-manacost\.(?:ru|com), '
-    r'request: "GET (/wp-content/uploads/20(?:2[1-9]|[3-9]\d)/(?:0[1-9]|1[0-2])/[^"?\s]{1,512}\.(?i:jpe?g|png)) '
+    r'request: "GET (?P<path>/wp-content/uploads/20(?:2[1-9]|[3-9]\d)/(?:0[1-9]|1[0-2])/[^"?\s]{1,512}\.(?i:jpe?g|png)) '
     r'HTTP/[12]\.[01]", upstream: "(?:https://(?:[0-9.]+|\[[0-9a-f:]+\]):443|http://127\.0\.0\.1:18098)'
-    r'\1\.(?:avif|webp)"'
+    r'(?P=path)\.(?:avif|webp)"'
 )
 
 
@@ -299,6 +305,7 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                             "unattributed_5xx", "wordpress_5xx", "plausible_5xx", "views_5xx",
                             "media_fallback_5xx", "nginx_5xx", "filter_get", "min_asset_404",
                             "http_404", "http_429", "http_500", "http_502", "http_503", "http_504"), 0)
+    counts.update(dict.fromkeys((*VARIANT_PHASES.values(), "upload_responses", "upload_5xx"), 0))
     # Correlation is local to this bounded window. Do not retain client data,
     # query strings or URLs in the returned result.
     completed = Counter()
@@ -313,12 +320,19 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                 code = int(match[3])
                 # nginx logs the original request line. Include absolute-form
                 # failures, but only accept origin-form GETs as recovery evidence.
-                if code >= 400 and not target.startswith("/"):
+                upload_target = target
+                if not target.startswith("/"):
                     absolute = ABSOLUTE_TARGET.fullmatch(target)
                     if absolute:
-                        target = (absolute[1] or "/") + (absolute[2] or "")
+                        upload_target = (absolute[1] or "/") + (absolute[2] or "")
+                        if code >= 400:
+                            target = upload_target
                 uri = target.split("?", 1)[0]
                 counts["requests"] += 1
+                if UPLOAD_ROUTE.match(upload_target.partition("?")[0]):
+                    counts["upload_responses"] += 1
+                    if 500 <= code <= 599:
+                        counts["upload_5xx"] += 1
                 if code in (404, 429, 500, 502, 503, 504):
                     counts[f"http_{code}"] += 1
                 if fields and fields[0] == "GET":
@@ -361,9 +375,10 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                 counts["upstream_errors"] += 1
                 variant = VARIANT_TIMEOUT.match(line)
                 if variant:
+                    counts[VARIANT_PHASES[variant["phase"]]] += 1
                     # The access log records completion, with second precision.
                     # One successful GET can explain at most one timeout.
-                    window_keys = [(variant[1], stamp + offset) for offset in range(9)]
+                    window_keys = [(variant["path"], stamp + offset) for offset in range(9)]
                     if not failed_uploads.isdisjoint(window_keys):
                         continue
                     for key in window_keys:
@@ -394,6 +409,8 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
     except (OSError, EOFError, zlib.error) as exc:
         # Exception text can contain paths or user-controlled input.
         raise Unknown(type(exc).__name__) from exc
+    total = counts["upload_responses"]
+    counts["upload_5xx_ppm"] = counts["upload_5xx"] * 1_000_000 // total if total else "na"
     return counts
 
 

@@ -43,6 +43,20 @@ the sanitized attribution format at the same location level. The monitor reads
 that standard log as an additional input so its total and attributed counts
 remain comparable without copying analytics requests into the main access log.
 
+For the uploads SLO, use `upload_5xx` and `upload_responses` from the same
+access window. Both count the original uploads and uploads-webpc routes,
+including responses served locally. The broader `media_5xx` also includes
+scripts, styles and the tooltip proxy. The attribution log only covers
+failures and cannot supply a denominator. `upload_5xx_ppm` truncates to
+whole parts per million and reports `na` for no observations. At 1,000 ppm
+(0.1%) or above, the site operator should inspect the origin and image
+fallback. Compare disjoint windows using summed counts. Consecutive
+health checks overlap, and these observations describe the origin only.
+For optional WebP/AVIF fetches, `variant_connect_timeouts`,
+`variant_tls_timeouts` and `variant_header_timeouts` identify the phase
+reported by nginx, even if the original image then succeeded. They measure
+neither latency nor final client failures. Alert thresholds are unchanged.
+
 Return 0 means below the thresholds. It can include a logged warning. Return 1
 means at least three 502/504 responses, more than 20 attributed non-WAF 5xx,
 more than two unattributed 5xx, more than 350 likely WAF 503 responses, any
