@@ -592,8 +592,29 @@ html[data-hs-theme="dark"] #hs-expansions {
 		padding-block: 12px;
 	}
 
+	/* One line, as in category-archive.css. */
 	#hs-expansions .hs-exp-band__crumbs {
-		margin-bottom: 4px;
+		flex-wrap: nowrap;
+		margin: -6px -6px -2px;
+		padding: 6px;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	#hs-expansions .hs-exp-band__crumbs > * {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	#hs-expansions .hs-exp-band__crumbs > :is(:first-child, .hs-exp-band__sep) {
+		flex-shrink: 0;
+	}
+
+	#hs-expansions .hs-exp-band__crumbs > :last-child {
+		flex-shrink: 999;
+		min-width: 3.5em;
 	}
 
 	#hs-expansions .hs-exp-band__crumbs a {

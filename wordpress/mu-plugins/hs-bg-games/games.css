@@ -166,7 +166,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) {
 	text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
 }
 
-/* One line, the last crumb shortened: a late web font cannot wrap it and push the band down (layout shift). */
+/* One line, long crumbs shortened, the page's own name first: a late web font cannot wrap it and push the band down (layout shift). */
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs {
 	display: flex;
 	flex-wrap: nowrap;
@@ -194,14 +194,19 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) {
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > * {
-	flex: 0 0 auto;
-}
-
-:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > :last-child {
 	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > :is(:first-child, .hs-bgg-head__sep) {
+	flex-shrink: 0;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > :last-child {
+	flex-shrink: 999;
+	min-width: 3.5em;
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__title {

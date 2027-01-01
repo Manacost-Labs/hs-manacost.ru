@@ -62,7 +62,7 @@ try {
 	assert.equal(await app.locator('.gradeBar img.rank').count(), await app.locator('.gradeBar').count());
 	assert.equal(await visible.count(), 19);
 	await sizes();
-	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 192);
+	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 224);
 	for (const text of ['АПМ Мурлоки', 'APM мурлоки', 'Мурлоки в руке']) {
 		await app.locator('#query').fill(text);
 		assert.equal(await visible.getAttribute('data-key'), 'murloc-hand');
@@ -99,7 +99,7 @@ try {
 	await metadata('undead-attack.html');
 	assert.equal(await app.locator('.neighbors:visible a').last().getAttribute('href'), path + 'quilboar-keywords.html?source=fs');
 	await sizes();
-	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 240);
+	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 224);
 	assert.equal(await app.locator('#primary .cardBtn:visible').count(), 3);
 	assert.ok(await app.locator('.switch').evaluate(el => parseInt(getComputedStyle(el).borderWidth) > 0));
 	await click('[data-home]');

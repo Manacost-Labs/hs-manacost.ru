@@ -229,7 +229,7 @@ check(!(await page.locator('body').getAttribute('class')).includes('error404'), 
 check((await page.locator('.hs-cat-head__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent() === 'Герои', 'Breadcrumbs in the banner');
 check((await page.locator('.hs-cat-head__stats').textContent()).includes(`${fixture.heroes} героев`), 'Banner counts the heroes');
 check(await page.locator('.hs-cat-head__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/heads/bg-heroes-')), 'Banner shows its own picture');
-check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--own').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 192 && el.offsetHeight < 240), 'The low header of the tools sits above the content frame');
+check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--own').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight === 224), 'The header sits above the content frame');
 check(await page.locator('script[src*="category-archive.js"]').count() === 0, 'No archive listing script on a tier list');
 const crumbs = page.locator('.hs-cat-head__crumbs a');
 await crumbs.first().focus();
@@ -602,8 +602,9 @@ for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	check(spilled.length === 0, `Names stay inside their tiles at ${width}px: ${spilled.join(', ')}`);
 	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
 	check(title === (width < 768 ? '22px' : '34px'), 'Category title size at ' + width);
-	const art = await page.locator('.hs-cat-head__art').evaluate(el => [el.offsetWidth, el.parentElement.offsetWidth]);
-	check(Math.abs(art[0] - (width < 768 ? 562 : Math.min(960, art[1] * 0.83))) <= 1, 'Responsive category art at ' + width);
+	const art = await page.locator('.hs-cat-head__art').evaluate(el => [el.offsetWidth, el.parentElement.offsetWidth, el.parentElement.offsetHeight]);
+	check(Math.abs(art[0] - (width < 768 ? 650 : Math.min(960, art[1] * 0.83))) <= 1, 'Responsive category art at ' + width);
+	check(width < 360 || art[2] === (width < 768 ? 176 : 224), 'One height of the head at ' + width + ': ' + art[2]);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
 	await page.locator('.hs-bgh-card__link').first().click();
 	await windowBox.waitFor({ state: 'visible' });

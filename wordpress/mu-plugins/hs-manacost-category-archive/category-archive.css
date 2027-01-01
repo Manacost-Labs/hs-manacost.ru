@@ -969,7 +969,7 @@
 		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 	}
 
-	/* One line, the last crumb shortened; the padding keeps the focus ring inside the clipped row. */
+	/* One line, long crumbs shortened, the page's own name first; the padding keeps the focus ring inside the clipped row. */
 	.hs-cat .hs-cat-head__crumbs {
 		flex-wrap: nowrap;
 		margin: -4px -4px 0;
@@ -978,14 +978,20 @@
 		white-space: nowrap;
 	}
 
-	.hs-cat .hs-cat-head__crumbs > :not(:last-child) {
-		flex: 0 0 auto;
-	}
-
-	.hs-cat .hs-cat-head__crumbs > :last-child {
+	.hs-cat .hs-cat-head__crumbs > * {
+		flex: 0 1 auto;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.hs-cat .hs-cat-head__crumbs > :is(:first-child, .hs-cat-head__sep) {
+		flex-shrink: 0;
+	}
+
+	.hs-cat .hs-cat-head__crumbs > :last-child {
+		flex-shrink: 999;
+		min-width: 3.5em;
 	}
 
 	.hs-cat .hs-cat-head__crumbs a {
