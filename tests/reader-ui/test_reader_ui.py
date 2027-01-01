@@ -295,8 +295,8 @@ echo json_encode($out);'''
         # Text that survives an expired session and small pictures in comments (same day) took about 5 KB,
         # 2.7 KB of it the shared image-fit.js.
         # The private history tab, save action and search across bookmark pages add 6 KB to the account only.
-        # Account-only interest consent, owner checks, pending state and retry need another 2.9 KB of budget.
-        # The article sends two bounded active-reading milestones only after an opted-in history response (+0.9 KB).
+        # Account-only interest report, owner checks, pending state and retry need another 2.9 KB of budget.
+        # The article sends two bounded active-reading milestones only after a history response with reporting enabled (+0.9 KB).
         self.assertLessEqual(sum(path.stat().st_size for path in assets), 272_000)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
@@ -354,6 +354,10 @@ echo json_encode($out);'''
         for enabled in (False, True):
             setup = fixture + 'function hs_reader_comments_enabled(){return ' + ('true' if enabled else 'false') + ';} require $argv[1]; echo hs_manacost_reader_account_shell();'
             html = subprocess.run(['php', '-r', setup, str(PHP)], capture_output=True, text=True, check=True).stdout
+            history = html.split('data-reader-panel="history"', 1)[1].split('data-reader-panel="comments"', 1)[0]
+            self.assertIn('Отчёт об интересах', history)
+            self.assertNotIn('Учитывать мои интересы', html)
+            self.assertNotIn('data-reading-interests', html.split('data-reader-panel="settings"', 1)[1])
             for removed in ('Данные обсуждений', 'Профиль в комментариях', 'Профиль Манакоста не изменяет',
                             'Личная подборка', 'data-reader-publish-profile', 'data-reader-community-data',
                             'data-reader-comments-export', 'data-reader-comments-erase'):

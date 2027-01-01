@@ -76,11 +76,10 @@
 		const pause = form.querySelector( '[data-reading-paused]' );
 		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
 		const notice = form.querySelector( '[data-reading-status]' );
-		const interests = form.querySelector( '[data-reading-interests]' );
-		const interestStatus = form.querySelector( '[data-interests-status]' );
-		const checkInterest = form.querySelector( '[data-interests-retry]' );
-		const settings = form.closest( '[data-reader-panel]' );
-		let interestRequest;
+		const historyPanel = root.querySelector( '[data-reader-panel="history"]' );
+		const interests = historyPanel?.querySelector( '[data-reading-interests]' );
+		const interestStatus = historyPanel?.querySelector( '[data-interests-status]' );
+		let interestRequest, nextInterest;
 		const picker = window.hsManacostProfilePicker.create( lookPanel, { choose: chooseLook, hero } );
 		const subscriberNicks = new Set( [ ...root.querySelectorAll( '[data-reader-subscriber-nicks] [data-reader-nick]' ) ].map( node => node.dataset.readerNick ) );
 		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
@@ -284,7 +283,7 @@
 			if ( typeof nextCsrfToken !== 'string' || ! nextCsrfToken ) throw new Error( 'invalid_profile' );
 			if ( profile.id !== serverProfile?.id || csrfToken !== nextCsrfToken ) resetInterests();
 			csrfToken = nextCsrfToken;
-			if ( interests && ! settings.hidden && ! interestRequest ) syncInterests( profile.id );
+			if ( interests && ! historyPanel.hidden ) syncInterests( profile.id );
 			if ( pause ) pause.checked = paused();
 			form.hidden = false;
 			overview.hidden = false;
@@ -590,8 +589,9 @@
 			if ( ! interests ) return;
 			interestRequest?.abort();
 			interestRequest = null;
-			interests.checked = interests.indeterminate = false;
-			interests.disabled = checkInterest.hidden = true;
+			nextInterest = undefined;
+			interests.textContent = 'Проверить настройку';
+			interests.disabled = true;
 			interestStatus.textContent = '';
 		}
 
@@ -600,12 +600,10 @@
 			const writing = enabled !== undefined;
 			const request = new AbortController();
 			interestRequest = request;
-			const restoreFocus = [ interests, checkInterest ].includes( document.activeElement );
+			const restoreFocus = document.activeElement === interests;
 			const headers = { 'X-Reader-Interests': 'v1', 'X-Reader-Profile': owner };
-			interests.disabled = checkInterest.hidden = true;
-			interests.indeterminate = true;
+			interests.disabled = true;
 			if ( writing ) {
-				interests.checked = ! enabled;
 				headers[ 'Content-Type' ] = 'application/json';
 				headers[ 'X-Reader-CSRF' ] = csrfToken;
 			}
@@ -620,27 +618,28 @@
 				const data = await response.json();
 				if ( typeof data?.enabled !== 'boolean' || ( writing && data.enabled !== enabled ) ) throw new Error();
 				if ( request !== interestRequest ) return;
-				interests.checked = data.enabled;
-				interests.disabled = interests.indeterminate = false;
-				interestStatus.textContent = writing ? 'Настройка сохранена.' : '';
+				nextInterest = ! data.enabled;
+				interests.textContent = data.enabled ? 'Отключить отчёт' : 'Включить отчёт';
+				interestStatus.textContent = data.enabled ? 'Отчёт включён.' : 'Отчёт отключён.';
 			} catch {
 				if ( request !== interestRequest ) return;
-				interestStatus.textContent = 'Не удалось подтвердить настройку интересов. Проверьте её ещё раз.';
-				checkInterest.hidden = false;
+				nextInterest = undefined;
+				interests.textContent = 'Проверить настройку';
+				interestStatus.textContent = 'Не удалось подтвердить состояние отчёта. Проверьте настройку ещё раз.';
 			} finally {
 				clearTimeout( timeout );
 				if ( request === interestRequest ) {
 					interestRequest = null;
-					if ( restoreFocus && document.activeElement === document.body ) ( checkInterest.hidden ? interests : checkInterest ).focus();
+					interests.disabled = false;
+					if ( restoreFocus && document.activeElement === document.body ) interests.focus();
 				}
 			}
 		}
 
 		if ( interests ) {
-			const load = () => { if ( ! settings.hidden ) syncInterests( serverProfile?.id ); };
-			new MutationObserver( load ).observe( settings, { attributeFilter: [ 'hidden' ] } );
-			checkInterest.addEventListener( 'click', load );
-			interests.addEventListener( 'change', () => syncInterests( serverProfile?.id, interests.checked ) );
+			const load = () => { if ( ! historyPanel.hidden ) syncInterests( serverProfile?.id ); };
+			new MutationObserver( load ).observe( historyPanel, { attributeFilter: [ 'hidden' ] } );
+			interests.addEventListener( 'click', () => syncInterests( serverProfile?.id, nextInterest ) );
 		}
 
 		pause?.addEventListener( 'change', () => {
@@ -665,7 +664,7 @@
 			if ( event.target === bio ) bio.setCustomValidity( '' );
 			if ( event.target === twitch ) twitch.setCustomValidity( '' );
 			if ( event.target === youtube ) youtube.setCustomValidity( '' );
-			if ( event.target !== avatarInput && event.target !== interests ) updateDirtyState();
+			if ( event.target !== avatarInput ) updateDirtyState();
 		} );
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );
