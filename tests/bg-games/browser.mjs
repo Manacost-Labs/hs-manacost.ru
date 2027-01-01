@@ -227,7 +227,7 @@ const gameHead = await head();
 check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0] === `${base}/battleground/games/${fixture.first.slice(0, 8)}/` && gameHead.description.startsWith('Партия на Полях сражений'), 'SEO plugin prints the game canonical and description');
 check(gameHead.ogTitle.startsWith('Грибомант Флургл') && gameHead.ogDescription.startsWith('Партия на Полях сражений'), 'Social title and description of the game page');
 check((await page.locator('meta[property="og:image"]').getAttribute('content')) === `${base}/battleground/games/${fixture.first.slice(0, 8)}/share/`, 'Game page shares its picture');
-check(await page.locator('.hs-bgg-bar .hs-bgg-actions a[download]').count() === 1, 'Game page offers the picture download');
+check(await page.locator('.hs-bgg-toolbar .hs-bgg-actions a[download]').count() === 1, 'Game page offers the picture download');
 check(await page.locator('.hs-bgg-head .hs-bgg-badge--hero a[href*="?hero=TB_BaconShop_HERO_55"]').count() === 1 && await page.locator('.hs-bgg-head .hs-bgg-badge--tribe a[href*="?type=murloc"]').count() === 1, 'Game page header links to the hero and build landing pages');
 check(await page.locator('.hs-bgg-offered .hs-bgg-offer').count() === 4 && await page.locator('.hs-bgg-offer.is-chosen').count() === 1, 'Heroes offered at the start, the chosen one marked');
 check(await page.locator('.hs-bgg-power').count() === 1 && (await page.locator('.hs-bgg-chart').filter({ hasText: 'Сила героя по ходам' }).locator('.hs-bgg-cols li').count()) === 14, 'Hero power chart with a column per turn');
@@ -277,7 +277,7 @@ check((await page.locator('.hs-bgg-tier').nth(5).textContent()).includes('ход
 check(await page.locator('.hs-bgg-cards__item > a > img').count() === 3, 'Chronomal picks as rendered cards');
 check(await page.locator('.hs-bgg-tier').nth(2).locator('.hs-bgg-tile__name').textContent() === 'Хрономальный грибовед', 'Pick shown on its tier');
 check(await page.locator('.hs-bgg-tier').nth(5).locator('.hs-bgg-buy').count() > 10, 'Purchases are shown as portraits');
-check(await page.locator('.hs-bgg-bar a[href*="replays.firestoneapp.com"]').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
+check(await page.locator('.hs-bgg-toolbar a[href*="replays.firestoneapp.com"]').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
 const gameBand = await page.locator('.hs-bgg-head--game').evaluate(el => ({ width: el.getBoundingClientRect().width, content: document.querySelector('.td-main-content-wrap .td-container').getBoundingClientRect().width, title: getComputedStyle(el.querySelector('.hs-bgg-head__title')).color, art: el.querySelector('.hs-bgg-head__art').naturalWidth > 0 }));
 check(gameBand.width > gameBand.content && gameBand.title === 'rgb(255, 255, 255)' && gameBand.art, 'Game page opens with the heading band of the feed: ' + JSON.stringify(gameBand));
 check(await page.locator('.hs-bgg-section--board .hs-bgg-table').evaluate(el => getComputedStyle(el).borderTopLeftRadius) === '16px', 'The final board sits on its own surface');

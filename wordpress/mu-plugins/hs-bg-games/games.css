@@ -2217,18 +2217,18 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 }
 
 /* Under the band: links to the sections, then the picture, the replay and the shortcode. */
-:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-bar {
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-toolbar {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: 8px 16px;
 }
 
-:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-bar .hs-bgg-actions {
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-toolbar .hs-bgg-actions {
 	margin: 0;
 }
 
-:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-bar :is(.hs-bgg-button, .hs-bgg-copy) {
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-toolbar :is(.hs-bgg-button, .hs-bgg-copy) {
 	min-height: 44px;
 }
 
@@ -2607,11 +2607,11 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 		background: linear-gradient(0deg, rgba(0, 20, 36, .92) 0%, rgba(0, 20, 36, .7) 55%, rgba(0, 20, 36, .55) 100%);
 	}
 
-	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-bar :is(.hs-bgg-jump, .hs-bgg-actions) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-toolbar :is(.hs-bgg-jump, .hs-bgg-actions) {
 		flex: 1 1 100%;
 	}
 
-	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-bar .hs-bgg-button {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-toolbar .hs-bgg-button {
 		flex: 1 1 150px;
 		justify-content: center;
 		padding: 8px 10px;

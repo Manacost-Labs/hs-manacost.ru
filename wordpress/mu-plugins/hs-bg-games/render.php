@@ -314,7 +314,7 @@ final class HS_BG_Games_Render {
 		foreach ( array_filter( $jumps ) as $anchor => $label ) {
 			$nav .= '<li><a href="#' . esc_attr( $anchor ) . '">' . esc_html( $label ) . '</a></li>';
 		}
-		$html = '<div class="hs-bgg-bar"><nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>'
+		$html = '<div class="hs-bgg-toolbar"><nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>'
 			. '<p class="hs-bgg-actions">' . self::download( $game )
 			. '<a class="hs-bgg-button hs-bgg-button--quiet" href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">'
 			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
