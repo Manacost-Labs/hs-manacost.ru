@@ -59,6 +59,24 @@
   function validStatus(data) {
     return data?.favorite?.postId === postId && typeof data.favorite.saved === 'boolean' && typeof data.csrfToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(data.csrfToken);
   }
+  function followInterest({ response, data }) {
+    const key = data?.interestKey;
+    if (!response.ok || typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key)) return;
+    let sent = 0;
+    function report() {
+      const progress = window.hsArticleInterest?.();
+      if (!progress || !csrf || progress.seconds <= sent) return;
+      sent = progress.seconds;
+      void request('/reader-api/v1/reading-history', {
+        method: 'PUT', keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-Reader-CSRF': csrf, 'X-Reader-Interests': 'signal' },
+        body: JSON.stringify({ signal: { key, ...progress } }),
+      }).catch(() => {});
+      if (sent === 60) removeEventListener('hs-active-reading', report);
+    }
+    addEventListener('hs-active-reading', report);
+    report();
+  }
   function observeReading() {
     const article = document.querySelector('.td-post-content');
     if (!article) return;
@@ -76,7 +94,7 @@
       void request('/reader-api/v1/reading-history', {
         method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Reader-CSRF': csrf },
         body: JSON.stringify({ postId }), keepalive: true,
-      }).catch(() => {});
+      }).then(followInterest).catch(() => {});
     }
     function start() {
       clearTimeout(timer);

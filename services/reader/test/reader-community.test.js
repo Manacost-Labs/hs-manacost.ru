@@ -261,3 +261,92 @@ test('bookmark search finds older Russian titles across pages within the signed-
   assert.deepEqual((await (await search('ЧЕРНЫЙ')).json()).items.map(item => item.postId), [1]);
   assert.equal((await search('a'.repeat(121))).status, 400);
 });
+
+test('private interest signals require opt-in, an actual read and the current account', async t => {
+  const { call, login, profiles, community, store } = historyFixture(t);
+  const a = (await login('a')).headers, b = (await login('b')).headers;
+  const settings = { ...a, 'X-Reader-Interests': 'v1' };
+  const set = enabled => call(settings, 'PUT', { enabled });
+  const read = async () => (await call(a, 'PUT', { postId: 7 })).json();
+  const home = async headers => (await call({ ...headers, 'X-Reader-Interests': 'home' })).json();
+  const signal = (headers, key, seconds, hero = 'mage-hearthstone') => call(
+    { ...headers, 'X-Reader-Interests': 'signal' }, 'PUT',
+    { signal: { key, seconds, hero, topic: 'polya-srazhenij' } });
+  assert.deepEqual(await read(), { ok: true });
+  assert.deepEqual(await (await call(settings)).json(), { enabled: false, weights: {} });
+  assert.equal((await call({ ...settings, 'X-Reader-CSRF': 'invalid' }, 'PUT', { enabled: true })).status, 403);
+  assert.equal((await set('yes')).status, 400);
+  const stale = { ...settings, 'X-Reader-Profile': profiles.row('b').id };
+  assert.equal((await call(stale, 'PUT', { enabled: true })).status, 409);
+  assert.deepEqual(await read(), { ok: true });
+  assert.deepEqual(await (await set(true)).json(), { enabled: true, weights: {} });
+  const { interestKey } = await read();
+  assert.match(interestKey, /^[a-f0-9]{32}$/);
+  assert.equal((await signal(a, interestKey, 15, 'private-text')).status, 400);
+  assert.equal((await signal(a, interestKey, 17)).status, 400);
+  assert.equal((await signal(b, interestKey, 60)).status, 404);
+  assert.ok((await signal(a, interestKey, 15)).ok);
+  assert.equal((await home(a)).weights['mage-hearthstone'], 2);
+  assert.ok((await signal(a, interestKey, 60)).ok);
+  assert.ok((await signal(a, interestKey, 15)).ok);
+  assert.equal((await home(a)).weights['mage-hearthstone'], 4);
+  assert.deepEqual((await home(b)).weights, {});
+  const profile = profiles.row('a');
+  community.favorites.save('a', profile.id, { postId: 7, title: 'Secret', path: '/private/' });
+  const { teamReport } = await import('../reading-interests.js');
+  const report = () => teamReport(store.db, profile.public_number);
+  assert.equal(report().articles, 1);
+  assert.deepEqual(report().classes, [{ tag: 'mage-hearthstone', reads: 1, longReads: 1, saved: 1, days: 1, score: 8 }]);
+  assert.equal(report().topics[0].tag, 'polya-srazhenij');
+  assert.ok(!JSON.stringify(report()).includes('Secret'));
+  assert.equal(teamReport(store.db, profiles.row('b').public_number), null);
+  await call(a, 'DELETE');
+  assert.equal(report().articles, 0);
+  assert.equal((await signal(a, interestKey, 60)).status, 404);
+  const next = await read();
+  await signal(a, next.interestKey, 15);
+  assert.ok((await set(false)).ok);
+  assert.equal(report(), null);
+  await set(true);
+  assert.equal((await signal(a, next.interestKey, 60)).status, 404);
+  assert.deepEqual((await home(a)).weights, {});
+});
+
+test('interest report counts distinct days, decays, respects expiry and excludes older bookmarks', async t => {
+  const { call, login, profiles, community, store } = historyFixture(t);
+  const { headers } = await login('a');
+  const profile = profiles.row('a');
+  const { teamReport } = await import('../reading-interests.js');
+  const day = 86400000;
+  let now = Date.UTC(2026, 8, 1);
+  community.history.now = community.favorites.now = () => now;
+  const report = () => teamReport(store.db, profile.public_number, now);
+  community.favorites.save('a', profile.id, { postId: 7, title: 'Guide', path: '/guide/' });
+  now++;
+  const settings = { ...headers, 'X-Reader-Profile': profile.id, 'X-Reader-Interests': 'v1' };
+  const state = await call(settings);
+  assert.equal(state.headers.get('x-reader-profile'), profile.id);
+  assert.equal(state.headers.get('cache-control'), 'private, no-store');
+  await call(settings, 'PUT', { enabled: true });
+  const put = async postId => {
+    const { interestKey: key } = await (await call(headers, 'PUT', { postId })).json();
+    const result = await call({ ...headers, 'X-Reader-Interests': 'signal' }, 'PUT',
+      { signal: { key, hero: 'zhrec', topic: null, seconds: 60 } });
+    assert.ok(result.ok);
+  };
+  await put(7);
+  await put(7);
+  assert.equal(report().articles, 1);
+  assert.equal(report().classes[0].saved, 0);
+  now += 14 * day;
+  assert.equal(report().classes[0].score, 2);
+  await put(8);
+  assert.deepEqual(report().classes[0], { tag: 'zhrec', reads: 2, days: 2, longReads: 2, saved: 0, score: 6 });
+  now += 31 * day;
+  assert.equal(report().articles, 1);
+  community.history.cleanup();
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 1);
+  store.db.prepare('DELETE FROM reader_profiles WHERE id=?').run(profile.id);
+  assert.equal(report(), null);
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM reader_interest_signals').get().n, 0);
+});

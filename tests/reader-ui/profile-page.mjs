@@ -104,6 +104,7 @@ const server = createServer(async (request, response) => {
     if (meStatus) return json(meStatus, { error: 'identity_unavailable' });
     return signedIn ? json(200, { user: { displayName: own.displayName }, profile: own, csrfToken: csrf }) : json(401, { error: 'not_authenticated' });
   }
+  if (pathname === '/reader-api/v1/reading-history' && request.headers['x-reader-interests'] === 'v1') return json(200, { enabled: false, weights: {} });
   if (pathname === '/reader-api/v1/favorites') return json(200, { items: [], nextCursor: null });
   if (pathname === '/reader-api/v1/community/activity') return json(200, { totals: { comments: 0, reactions: 0 }, comments: [], replies: [] });
   if (pathname === '/reader-api/v1/community/me') {
@@ -126,6 +127,80 @@ try {
   const account = page.locator('[data-mc-reader-root]'), publicView = page.locator('[data-mc-public-profile]');
   const ownHeading = account.getByRole('heading', { level: 1 }), visitorHeading = publicView.getByRole('heading', { level: 1 });
 
+  const interests = page.getByRole('checkbox', { name: 'Учитывать мои интересы' });
+  const historyUrl = '**/reader-api/v1/reading-history';
+  const changes = [], pending = Promise.withResolvers();
+  let enabled = false, fault = 'owner';
+  await page.route(historyUrl, async route => {
+    const request = route.request(), headers = request.headers();
+    assert.equal(headers['x-reader-interests'], 'v1');
+    assert.equal(headers['x-reader-profile'], uuid);
+    if (request.method() === 'PUT') {
+      assert.equal(headers['x-reader-csrf'], csrf);
+      changes.push(request.postDataJSON());
+      await pending.promise;
+      if (fault === 'save') return route.fulfill({ status: 503 });
+      enabled = changes.at(-1).enabled;
+    }
+    await route.fulfill({ headers: { 'X-Reader-Profile': fault === 'owner' ? 'other' : uuid }, json: { enabled: fault === 'owner' || enabled, weights: {} } });
+  });
+  reset(); await remember(); await page.goto(origin + '/account/');
+  await page.getByRole('tab', { name: 'Настройки' }).click();
+  const retryInterest = page.getByRole('button', { name: 'Проверить настройку' });
+  await expect(retryInterest).toBeVisible();
+  await expect(interests).toBeDisabled();
+  await expect(interests).not.toBeChecked();
+  fault = null;
+  await retryInterest.press('Enter');
+  await expect(interests).toBeEnabled();
+  await expect(interests).not.toBeChecked();
+  await expect(interests).toHaveAccessibleDescription(/60 секунд.*закладк.*закрыт.*номер.*45 дней.*удал/);
+  assert.deepEqual(changes, []);
+  await interests.press('Space');
+  await expect(interests).toBeDisabled();
+  await expect.poll(() => changes).toEqual([{ enabled: true }]);
+  pending.resolve();
+  await expect(interests).toBeEnabled();
+  await expect(interests).toBeChecked();
+  fault = 'save';
+  await interests.press('Space');
+  await expect(retryInterest).toBeVisible();
+  await expect(interests).toBeDisabled();
+  await expect(page.getByText(/Не удалось подтвердить/)).toBeVisible();
+  fault = null;
+  await retryInterest.click();
+  await expect(interests).toBeEnabled();
+  await expect(interests).toBeChecked();
+  await interests.press('Space');
+  await expect(interests).toBeEnabled();
+  await expect(interests).not.toBeChecked();
+  assert.deepEqual(changes, [{ enabled: true }, { enabled: false }, { enabled: false }]);
+  await page.unroute(historyUrl);
+
+  // A slow write from the previous account cannot change the new owner's checkbox.
+  const lateConsent = Promise.withResolvers();
+  await page.route(historyUrl, async route => {
+    const owner = route.request().headers()['x-reader-profile'];
+    if (route.request().method() === 'PUT') {
+      await lateConsent.promise;
+      return route.fulfill({ json: { enabled: true, weights: {} } }).catch(() => {});
+    }
+    assert.equal(owner, own.id);
+    return route.fulfill({ headers: { 'X-Reader-Profile': owner }, json: { enabled: false, weights: {} } });
+  });
+  await Promise.all([page.waitForRequest(historyUrl), interests.press('Space')]);
+  own = { ...own, id: '223e4567-e89b-42d3-a456-426614174001', displayName: 'Борис' };
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await expect(ownHeading).toHaveText('Борис');
+  await expect(interests).toBeEnabled();
+  lateConsent.resolve();
+  await page.waitForLoadState('networkidle');
+  await expect(interests).not.toBeChecked();
+  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await expect(page.locator('[data-reading-interests]')).toBeDisabled();
+  await expect(page.locator('[data-reading-interests]')).not.toBeChecked();
+  await page.unroute(historyUrl);
+
   // The owner: /account/ opens at the numbered address and keeps working there.
   reset(); await remember();
   await page.goto(`${origin}/account/?from=header`); await path('/account/id12/');
@@ -140,6 +215,7 @@ try {
   const bookmark = { ...recent, id: uuid, createdAt: Date.now() };
   let saved = false;
   await page.route('**/reader-api/v1/reading-history', route => {
+    if (route.request().headers()['x-reader-interests']) return route.continue();
     assert.equal(route.request().headers()['x-reader-profile'], uuid);
     return route.fulfill({ headers: { 'X-Reader-Profile': uuid }, json: { items: [{ ...recent, saved }], nextOffset: null } });
   });

@@ -1,3 +1,4 @@
+import { interestSettings, setInterests, trackInterest } from './reading-interests.js';
 import { readControlInput } from './community-controls-http.js';
 import { ReaderCommentError, fail } from './community-errors.js';
 import { verifiedReader, verifiedWriter } from './profile-http.js';
@@ -53,22 +54,47 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     if (!store.getSession(id)) fail(401, 'not_authenticated');
     if (method !== 'GET' && !validWrite(request, id)) fail(403, 'invalid_request');
     if (url.search || method === 'DELETE' && !await noBody(request)) fail(400, 'invalid_input');
-    const postId = method === 'PUT' ? (await readControlInput(request, 'postId')).postId : null;
-    if (method === 'PUT' && (!Number.isSafeInteger(postId) || postId < 1)) fail(400, 'invalid_input');
+    const view = request.headers.get('x-reader-interests');
+    const offset = request.headers.get('x-reader-history-offset');
+    if (view !== null && (offset !== null || !(
+      (view === 'v1' && method !== 'DELETE') || (view === 'home' && method === 'GET')
+      || (view === 'signal' && method === 'PUT')
+    ))) fail(400, 'invalid_input');
+    const field = view === 'v1' ? 'enabled' : view === 'signal' ? 'signal' : 'postId';
+    const input = method === 'PUT' ? await readControlInput(request, field) : null;
+    if (field === 'enabled' && input && typeof input.enabled !== 'boolean') fail(400, 'invalid_input');
+    const postId = input?.postId;
+    if (method === 'PUT' && field === 'postId' && (!Number.isSafeInteger(postId) || postId < 1)) fail(400, 'invalid_input');
     const verified = await verifiedWriter(store, identity, id, signal);
     if (!verified) fail(401, 'not_authenticated');
     const { session } = verified;
-    const articles = method === 'PUT' ? await favoriteEditorial.get([postId], signal) : null;
+    const articles = postId ? await favoriteEditorial.get([postId], signal) : null;
     requireSameSession(store, id, session, signal);
     const profile = profiles.row(session.userId);
-    const offset = request.headers.get('x-reader-history-offset');
+    if (view === 'signal') {
+      if (!profile) fail(404, 'not_found');
+      trackInterest(history.db, profile.id, input.signal, history.now());
+      return json(200, { ok: true });
+    }
+    if (view === 'v1') {
+      if (!profile) fail(404, 'not_found');
+      const owner = request.headers.get('x-reader-profile');
+      if (owner !== null && owner !== profile.id) fail(409, 'profile_changed');
+      if (input) setInterests(history.db, profile.id, input.enabled, history.now());
+      return json(200, interestSettings(history.db, profile.id, history.now()));
+    }
     if (method === 'GET' && offset !== null) return historyPage(offset, id, session, profile, signal);
-    if (method === 'GET') return json(200, { postIds: profile ? history.list(profile.id) : [], favoriteClass: profile?.favorite_class ?? null, csrfToken: csrf(id) });
+    if (method === 'GET') {
+      const data = { postIds: profile ? history.list(profile.id) : [], favoriteClass: profile?.favorite_class ?? null, csrfToken: csrf(id) };
+      if (view === 'home') data.weights = profile ? interestSettings(history.db, profile.id, history.now()).weights : {};
+      return json(200, data);
+    }
     if (method === 'DELETE') {
       if (profile) history.clear(profile.id);
     } else {
       if (articles.get(postId)?.allowed !== true) fail(404, 'not_found');
-      history.record(profile?.id ?? profiles.getOrCreate(session.userId).id, postId);
+      const interestKey = history.record(profile?.id ?? profiles.getOrCreate(session.userId).id, postId);
+      return json(200, { ok: true, interestKey });
     }
     return json(200, { ok: true });
   }

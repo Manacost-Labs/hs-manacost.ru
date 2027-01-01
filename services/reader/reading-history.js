@@ -1,20 +1,23 @@
 import { transaction } from './community-errors.js';
+import { createInterestTables, startInterest, retentionMs } from './reading-interests.js';
 
-const retentionMs = 45 * 86400000;
 const maxPosts = 100;
 
 export class ReaderReadingHistory {
   constructor({ db, now = Date.now }) {
     this.db = db;
     this.now = now;
-    transaction(db, () => db.exec(`
-      CREATE TABLE IF NOT EXISTS reader_reading_history (
-        profile_id TEXT NOT NULL REFERENCES reader_profiles(id) ON DELETE CASCADE,
-        post_id INTEGER NOT NULL, read_at INTEGER NOT NULL,
-        UNIQUE(profile_id, post_id)
-      );
-      CREATE INDEX IF NOT EXISTS reader_history_expiry ON reader_reading_history(read_at);
-    `));
+    transaction(db, () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS reader_reading_history (
+          profile_id TEXT NOT NULL REFERENCES reader_profiles(id) ON DELETE CASCADE,
+          post_id INTEGER NOT NULL, read_at INTEGER NOT NULL,
+          UNIQUE(profile_id, post_id)
+        );
+        CREATE INDEX IF NOT EXISTS reader_history_expiry ON reader_reading_history(read_at);
+      `);
+      createInterestTables(db);
+    });
   }
 
   list(profileId) {
@@ -24,13 +27,14 @@ export class ReaderReadingHistory {
   }
 
   record(profileId, postId) {
-    transaction(this.db, () => {
+    return transaction(this.db, () => {
       // A replacement gets a fresh rowid even for rereads within the same millisecond.
       this.db.prepare('INSERT OR REPLACE INTO reader_reading_history(profile_id, post_id, read_at) VALUES (?,?,?)')
         .run(profileId, postId, this.now());
       this.db.prepare(`DELETE FROM reader_reading_history WHERE rowid IN (
         SELECT rowid FROM reader_reading_history WHERE profile_id=?
         ORDER BY read_at DESC, rowid DESC LIMIT -1 OFFSET ?)`).run(profileId, maxPosts);
+      return startInterest(this.db, profileId, postId);
     });
   }
 

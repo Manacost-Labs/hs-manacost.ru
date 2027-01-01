@@ -87,6 +87,10 @@
         sync();
     }
 
+    // The Reader client can join progress and active time in either order. No account data here.
+    let reached = 0;
+    window.hsArticleInterest = () => reached && !paused() && (hero || mode)
+        ? { seconds: reached, hero: hero || null, topic: mode || null } : null;
     const milestones = [15, 60, 180, 600];
     let last = performance.now(), idleAt = last + 45000, active = 0;
     let visible = !document.hidden && !document.prerendering;
@@ -97,7 +101,11 @@
         while (active >= milestones[0] * 1000) {
             const seconds = milestones.shift();
             if (paused()) continue;
-            if (seconds <= 60) learn(seconds === 15 ? 1 : 2);
+            if (seconds <= 60) {
+                reached = seconds;
+                learn(seconds === 15 ? 1 : 2);
+                window.dispatchEvent(new Event('hs-active-reading'));
+            }
             if (location.search || location.hash || typeof window.plausible !== 'function') continue;
             const props = { seconds: String(seconds), content_type: meta.readingKind };
             if (hero) props.hero_class = hero;

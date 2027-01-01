@@ -295,7 +295,9 @@ echo json_encode($out);'''
         # Text that survives an expired session and small pictures in comments (same day) took about 5 KB,
         # 2.7 KB of it the shared image-fit.js.
         # The private history tab, save action and search across bookmark pages add 6 KB to the account only.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 268_200)
+        # Account-only interest consent, owner checks, pending state and retry need another 2.9 KB of budget.
+        # The article sends two bounded active-reading milestones only after an opted-in history response (+0.9 KB).
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 272_000)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]

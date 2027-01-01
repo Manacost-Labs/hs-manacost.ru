@@ -165,7 +165,11 @@ function hs_manacost_reader_settings_form(): string {
 		. '<p class="mc-reader__help mc-ui-help">Для рекомендаций на главной сохраняем до 100 прочитанных статей за 45 дней. История видна только вам.</p>'
 		. '<label class="mc-reader__check"><input type="checkbox" data-reading-paused><span>Не сохранять историю на этом устройстве</span></label>'
 		. '<button type="button" class="mc-reader__text-button mc-ui-button mc-ui-button--text" data-reading-clear>' . hs_manacost_reader_account_icon( 'trash' ) . '<span>Очистить историю чтения</span></button>'
-		. '<p class="mc-ui-help" data-reading-status role="status"></p></section>'
+		. '<p class="mc-ui-help" data-reading-status role="status"></p>'
+		. '<label class="mc-reader__check"><input type="checkbox" data-reading-interests aria-describedby="mc-reader-interests-help" autocomplete="off" disabled><span>Учитывать мои интересы</span></label>'
+		. '<p class="mc-reader__help mc-ui-help" id="mc-reader-interests-help">Для рекомендаций учитываем классы и темы новых статей, чтение от 15 и 60 секунд и закладки на эти статьи. Команда видит закрытую сводку по номеру профиля и выбранный любимый класс. Учитываем до 45 дней истории. При отключении удаляем сводку.</p>'
+		. '<p class="mc-ui-help" data-interests-status role="status"></p>'
+		. '<button type="button" class="mc-ui-button mc-ui-button--secondary" data-interests-retry hidden>Проверить настройку</button></section>'
 		. '<div class="mc-reader__editor-bar"><p class="mc-reader__editor-status" data-reader-editor-status role="status" aria-live="polite"></p>'
 		. '<button class="mc-ui-button mc-ui-button--secondary" data-reader-retry-profile type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Повторить</span></button>'
 		. '<button class="mc-ui-button mc-ui-button--secondary" data-reader-reload-version type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Обновить версию</span></button></div></form>';
