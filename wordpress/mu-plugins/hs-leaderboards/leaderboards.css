@@ -1,5 +1,6 @@
 #hs-leaderboards {
 	margin-block: 14px 36px;
+	scroll-margin-top: 100px; /* Below the pinned header. */
 	color: var(--hs-tool-text);
 	font: 15px/1.45 Roboto, Arial, sans-serif;
 	overflow-wrap: anywhere;

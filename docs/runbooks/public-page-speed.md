@@ -36,11 +36,22 @@ It prints its rules inline in the head and a small script inline at the end.
   1000 px after the first scroll helped slow reading a little, but a fast
   scroll to the comments at 1.6 Mbit/s then waited 20 s for the pictures on
   the screen instead of 1 s.
+- A page of a tool prints its own pictures, so WP Rocket marks none of them.
+  Large card renders carry `data-hs-skeleton="card"` from the server: a plate in
+  the shape of a card, because the file has transparent margins. CSS alone shows
+  and hides it, and only where scripts run. Do not print it on icons.
+- A picture of the first screen has `loading="eager" data-no-lazy="1"`. Without
+  them the lazy loader takes it and it comes after the scripts.
 - The footer uses `content-visibility`; its height is reserved, so the page does
   not grow when the reader gets there. Measure it again after changing the
   footer: about 1060 px on phones, 560 px on wider screens.
 - A failed picture leaves the skeleton at once; `hs-lost-images.php` decides
   what stands in its place.
+- A failed answer never ends in silence. `window.hsLoadFailed(element, href)`
+  writes «Не удалось загрузить. Повторить» under the element that did not
+  change; `href` is the address of the same choice. It also brings back the
+  article blocks of the theme, which the theme leaves at 0.1 opacity.
+- Nothing is drawn over the old content while an answer is on its way.
 
 A page may be cached with either kind of lazy pictures, so check both. A WP
 Rocket picture leaves the skeleton in two independent ways, by this script and
@@ -55,11 +66,52 @@ links in `partner-placements.css` (none with reduced motion).
 ```sh
 python3 -m unittest tests.test_smooth_loading -v
 node tests/smooth-loading/browser.mjs
+HS_JQUERY=/path/to/jquery.min.js node tests/smooth-loading/failed.mjs
 bash ops/integration/image-frame.sh
 ```
 
+`HS_JQUERY` is not needed while the integration site exists.
+
 To switch it off, remove the MU plugin in an ordinary release: nothing is stored
 in the database.
+
+## Sizes of pictures inserted by address
+
+WordPress knows the size of a picture from the media library only. About 850
+articles, mostly guides moved from Koloda, hold pictures inserted by address, up
+to 211 in one. Without `width` and `height` the text jumped as each one came.
+
+`hs-image-sizes.php` prints both attributes while the page is rendered; the text
+in the database stays as it is. The first uncached view of such an article queues
+the cron event `hs_image_sizes_measure`. The job reads the first 128 KB of each
+file, keeps the sizes in the post meta `_hs_image_sizes` and refreshes the cached
+page of this article only. One run takes at most 40 pictures or 25 seconds, the
+rest goes to the next run. Only the hosts in `HOSTS` are asked. A lost file is
+asked for again after a month, a server that did not answer after a day.
+
+To measure one article at once:
+
+```sh
+wp cron event run hs_image_sizes_measure   # the queued ones
+wp eval 'HS_Image_Sizes::measure(123);'
+```
+
+To measure it from scratch, delete its `_hs_image_sizes`. To switch the module
+off, remove the MU plugin; the meta rows are harmless.
+
+## Smaller copies of pictures
+
+`hs-media-upload-accelerator.php` builds the smaller copies after an upload. A
+command-line import may store a picture without any: phones then load the original,
+2–2.5 MB for one deck in December 2026. Such a picture is now queued as well. For
+an older one run the same job, which never touches the original:
+
+```sh
+wp eval 'HS_Media_Upload_Accelerator::generate_deferred_subsizes(123);'
+```
+
+Restore a missing local original from S3 first, and afterwards refresh the page
+of the article.
 
 ## Selected background maintenance, 2026-10-12
 

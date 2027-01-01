@@ -234,6 +234,7 @@ final class HS_Card_Library_Render {
 		}
 		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' . $sizes )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
+			. ( $width >= 192 && $height > $width ? ' data-hs-skeleton="card"' : '' )
 			. ( $eager ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"' )
 			. ( $eager && $priority ? ' fetchpriority="high"' : '' )
 			. ' decoding="async" referrerpolicy="no-referrer"' . HS_Card_Library_Art::attributes( $fallback ) . '>';

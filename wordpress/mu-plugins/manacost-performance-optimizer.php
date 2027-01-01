@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Performance Optimizer
  * Description: Public-page performance hardening for hs-manacost.ru without delaying partner advertising.
- * Version: 1.2.3
+ * Version: 1.2.4
  * Author: Manacost
  *
  * @package Manacost
@@ -208,7 +208,31 @@ final class Manacost_Performance_Optimizer {
 			$html = self::inject_into_head( $html, '<meta name="manacost-perf-active" content="1">' . "\n" );
 		}
 
-		return self::remove_home_preload_anchor( $html );
+		return self::lead_with_viewport( self::remove_home_preload_anchor( $html ) );
+	}
+
+	/**
+	 * Put the charset and the viewport of the theme header first in the head.
+	 *
+	 * WP Rocket adds its picture preload right after the title, which both theme headers print above the
+	 * viewport. A phone that has not read the viewport yet chooses the preloaded file for a 980 px page,
+	 * then another one for the real screen, and the reader downloads the article cover twice.
+	 *
+	 * @param string $html Rendered page HTML.
+	 */
+	private static function lead_with_viewport( string $html ): string {
+		$head_end = (int) stripos( $html, '</head>' );
+		$head     = substr( $html, 0, $head_end );
+		$first    = '';
+		foreach ( array( '~<meta charset="[^"]*" />\s*~', '~<meta name="viewport" content="width=device-width, initial-scale=1\.0">\s*~' ) as $tag ) {
+			if ( 1 !== preg_match_all( $tag, $head, $found ) ) {
+				return $html;
+			}
+			$first .= $found[0][0];
+			$head   = str_replace( $found[0][0], '', $head );
+		}
+
+		return self::inject_into_head( $head . substr( $html, $head_end ), $first );
 	}
 
 	/**

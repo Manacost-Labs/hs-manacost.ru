@@ -65,6 +65,7 @@
 		image.alt = '';
 		image.width = 256;
 		image.height = 388;
+		image.dataset.hsSkeleton = 'card';
 		image.decoding = 'async';
 		image.referrerPolicy = 'no-referrer';
 		const spare = root.dataset.art + encodeURIComponent(card.id) + '.png';

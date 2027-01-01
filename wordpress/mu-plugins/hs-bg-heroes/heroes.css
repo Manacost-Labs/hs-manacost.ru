@@ -119,7 +119,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 	margin: 0;
 }
 
-#hs-bg-heroes .hs-bgh-seg :is(a, span.is-active, button) {
+#hs-bg-heroes .hs-bgh-seg :is(a, span.is-active, li > span, button) {
 	display: inline-flex;
 	gap: 6px;
 	align-items: center;
@@ -1253,7 +1253,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes .hs-bgh-tier { --bgh-tier-ink: color-mi
 		min-width: 0;
 	}
 
-	#hs-bg-heroes :is(.hs-bgh-tools, .hs-bgh-switch) .hs-bgh-seg :is(a, span.is-active, button) {
+	#hs-bg-heroes :is(.hs-bgh-tools, .hs-bgh-switch) .hs-bgh-seg :is(a, span.is-active, li > span, button) {
 		justify-content: center;
 		width: 100%;
 		padding: 6px;
@@ -1416,7 +1416,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes .hs-bgh-tier { --bgh-tier-ink: color-mi
 }
 
 @media (pointer: coarse) {
-	#hs-bg-heroes .hs-bgh-seg :is(a, span.is-active, button) {
+	#hs-bg-heroes .hs-bgh-seg :is(a, span.is-active, li > span, button) {
 		min-height: 44px;
 	}
 }

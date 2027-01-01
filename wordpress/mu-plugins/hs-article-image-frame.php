@@ -539,7 +539,7 @@ final class HS_Article_Image_Frame {
 	 * @param string $content Post content or a shortcode's enclosed content.
 	 * @param int    $depth   Nesting level already searched.
 	 */
-	private static function has_tag_in_shortcode_attributes( string $content, int $depth = 0 ): bool {
+	public static function has_tag_in_shortcode_attributes( string $content, int $depth = 0 ): bool {
 		if ( ! str_contains( $content, '[' ) || ! function_exists( 'get_shortcode_regex' ) ) {
 			return false;
 		}

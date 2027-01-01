@@ -182,7 +182,7 @@ final class HS_Assemble_Render {
 				$first = $active && '' === $date && $index < 3;
 				$own   = self::image( (string) $ref );
 				$spare = self::ART . $ref . '.png';
-				$image = '<img src="' . esc_url( '' !== $own ? $own : $spare ) . '"' . ( '' !== $own ? ' data-spare="' . esc_url( $spare ) . '"' : '' ) . ' alt="" width="256" height="388" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
+				$image = '<img src="' . esc_url( '' !== $own ? $own : $spare ) . '"' . ( '' !== $own ? ' data-spare="' . esc_url( $spare ) . '"' : '' ) . ' alt="" width="256" height="388" data-hs-skeleton="card" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
 				++$index;
 				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '">'
 					. ( $first ? $image : '<span class="hsa-cover" data-img="' . esc_url( $own ) . '"><noscript>' . $image . '</noscript></span>' )

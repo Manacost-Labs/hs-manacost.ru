@@ -875,8 +875,16 @@
 	/* ---------- Navigation ---------- */
 
 	function parse(part) {
-		var doc = new DOMParser().parseFromString(part.html, 'text/html');
-		return { next: doc.getElementById('hscl-root') };
+		var next = new DOMParser().parseFromString(part.html, 'text/html').getElementById('hscl-root');
+		var waiting = next ? next.querySelectorAll('img[data-hs-skeleton]') : [];
+		if (waiting.length) {
+			// A picture already shown has lost its loading mark; with it the same part would count as changed.
+			var shown = new Set(Array.from(root.querySelectorAll('img:not([data-hs-skeleton])'), function (image) { return image.getAttribute('src'); }));
+			waiting.forEach(function (image) {
+				if (shown.has(image.getAttribute('src'))) image.removeAttribute('data-hs-skeleton');
+			});
+		}
+		return { next: next };
 	}
 
 	// A tab can replace the whole library. Measure its anchor and restore focus after the

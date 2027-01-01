@@ -310,8 +310,8 @@ JS;
 	public static function queue_after_metadata( $metadata, int $attachment_id, string $context = 'create' ) {
 		if (
 			'create' !== $context
-			|| ! self::is_upload_request()
 			|| ! is_array( $metadata )
+			|| ( ! self::is_upload_request() && ! self::is_left_without_sizes( $metadata ) )
 			|| $attachment_id <= 0
 			|| ! function_exists( 'wp_attachment_is_image' )
 			|| ! wp_attachment_is_image( $attachment_id )
@@ -526,6 +526,16 @@ JS;
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether a picture that is larger than a preview was stored without a single smaller copy, as the command-line
+	 * imports of December 2026 left it: phones then load the original of several megabytes.
+	 *
+	 * @param array<string, mixed> $metadata Attachment metadata.
+	 */
+	private static function is_left_without_sizes( array $metadata ): bool {
+		return empty( $metadata['sizes'] ) && max( (int) ( $metadata['width'] ?? 0 ), (int) ( $metadata['height'] ?? 0 ) ) > 300;
 	}
 
 	/**

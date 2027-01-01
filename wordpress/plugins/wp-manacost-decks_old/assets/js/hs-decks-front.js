@@ -1143,6 +1143,18 @@ jQuery(document).ready(function($) {
 
             pendingFilterKey = filterKey;
             grid.addClass('hs-decks-grid-loading');
+            // The line of hs-smooth-loading: under the pages after a click there, else under the filters.
+            const say = window.hsLoadFailed;
+            [form[0], loadMore[0]].forEach(function(place) {
+                say?.clear(place);
+            });
+            const failed = function() {
+                const place = (pushHistory ? loadMore : form)[0];
+                if (place) {
+                    // The address already names the choice, and the server renders it as an ordinary page.
+                    say?.(place, window.location.href);
+                }
+            };
             serverRequest = $.ajax({
                 url: hsDecks.ajaxurl,
                 type: 'POST',
@@ -1153,6 +1165,7 @@ jQuery(document).ready(function($) {
                 }),
                 success: function(response) {
                     if (!response || !response.success || !response.data) {
+                        failed();
                         return;
                     }
                     grid.html(response.data.html || '');
@@ -1168,6 +1181,11 @@ jQuery(document).ready(function($) {
                     appliedFilterKey = filterKey;
                     if (scrollToGrid && grid.length) {
                         $('html, body').animate({ scrollTop: grid.offset().top - 150 }, 250);
+                    }
+                },
+                error: function(xhr, status) {
+                    if (status !== 'abort') {
+                        failed();
                     }
                 },
                 complete: function() {

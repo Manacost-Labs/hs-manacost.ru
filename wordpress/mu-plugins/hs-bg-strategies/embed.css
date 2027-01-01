@@ -110,6 +110,7 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	flex: none;
 	border-radius: 50%;
 	overflow: hidden;
+	background: var(--hs-skeleton);
 	box-shadow: 0 0 0 2px var(--bgs-paper), 0 0 0 3px #c5d2dd;
 }
 .hs-bgs-embed .hs-bgs-cover img {

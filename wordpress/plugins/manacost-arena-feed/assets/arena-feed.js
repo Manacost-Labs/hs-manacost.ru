@@ -137,14 +137,11 @@
         return payload;
     }
 
-    function updateUrlFromFilters(feed, pushHistory) {
-        if (!window.history || !window.history.replaceState) {
-            return;
-        }
-
+    /** The address of the chosen filters and page; the server renders the same choice there. */
+    function feedUrl(feed) {
         var form = feed.find('[data-maf-filters]');
         if (!form.length) {
-            return;
+            return window.location.href;
         }
 
         var params = new URLSearchParams(window.location.search);
@@ -163,12 +160,26 @@
         });
 
         var query = params.toString();
-        var nextUrl = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+        return window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+    }
+
+    function updateUrlFromFilters(feed, pushHistory) {
+        if (!window.history || !window.history.replaceState || !feed.find('[data-maf-filters]').length) {
+            return;
+        }
+
+        var nextUrl = feedUrl(feed);
         if (pushHistory && window.history.pushState && nextUrl !== window.location.pathname + window.location.search + window.location.hash) {
             window.history.pushState({}, '', nextUrl);
         } else {
             window.history.replaceState({}, '', nextUrl);
         }
+    }
+
+    /** A new page is read from its first deck, as in the deck feed: same place under the header. */
+    function showFromTop(feed) {
+        var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        $('html, body').animate({ scrollTop: feed.find('[data-maf-grid]').offset().top - 150 }, calm ? 0 : 250);
     }
 
     function loadFeed(feed, pushHistory) {
@@ -186,8 +197,20 @@
             existingRequest.abort();
         }
 
+        // The status line stands above the decks. After a click on a page number the reader is below them.
+        var pages = feed.find('[data-maf-pagination]');
+        function failed() {
+            setStatus(feed, (config.texts && config.texts.error) || 'Ошибка', true);
+            if (pushHistory && window.hsLoadFailed && pages.length) {
+                window.hsLoadFailed(pages[0], feedUrl(feed));
+            }
+        }
+
         feed.addClass('is-loading');
         setStatus(feed, (config.texts && config.texts.loading) || 'Загрузка...', false);
+        if (window.hsLoadFailed) {
+            window.hsLoadFailed.clear(pages[0]);
+        }
 
         var request = $.ajax({
             url: config.ajaxurl,
@@ -195,7 +218,7 @@
             data: payload
         }).done(function(response) {
             if (!response || !response.success || !response.data) {
-                setStatus(feed, (config.texts && config.texts.error) || 'Ошибка', true);
+                failed();
                 return;
             }
 
@@ -207,11 +230,13 @@
             setStatus(feed, 'Найдено: ' + total.toLocaleString('ru-RU') + ' ' + plural(total, 'колода', 'колоды', 'колод'), false);
             updateUrlFromFilters(feed, !!pushHistory);
             scheduleWarmFirstLightboxImage(feed);
-        }).fail(function(xhr, status) {
-            if (status === 'abort') {
-                return;
+            if (pushHistory) {
+                showFromTop(feed);
             }
-            setStatus(feed, (config.texts && config.texts.error) || 'Ошибка', true);
+        }).fail(function(xhr, status) {
+            if (status !== 'abort') {
+                failed();
+            }
         }).always(function() {
             if (feed.data('mafRequest') === request) {
                 feed.removeData('mafRequest');

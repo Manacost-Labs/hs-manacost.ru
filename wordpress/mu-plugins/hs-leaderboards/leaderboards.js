@@ -133,6 +133,12 @@
 		}
 	}
 	attach(document);
+	/* «Вся таблица» stands below the first rows: the full table is read from its start. Soft navigation takes the click first. */
+	document.addEventListener('click', event => {
+		if (!event.defaultPrevented || !event.target.closest('#hs-leaderboards .lb-more')) return;
+		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		document.getElementById('hs-leaderboards').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+	});
 	document.addEventListener('hs:swap', event => {
 		if (event.detail.key === 'leaderboards') attach(event.detail.element);
 	});
