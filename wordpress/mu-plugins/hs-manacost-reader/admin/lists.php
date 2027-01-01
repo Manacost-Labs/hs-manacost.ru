@@ -9,23 +9,56 @@ defined( 'ABSPATH' ) || exit;
 
 /** Keep private identifiers and unavailable article metadata out of the browser. */
 final class HS_Reader_Report_Lists {
+	/** Classes of the reader profile, in the order of the filter. */
+	public const HEROES = array(
+		'warrior'      => 'Воин',
+		'druid'        => 'Друид',
+		'priest'       => 'Жрец',
+		'mage'         => 'Маг',
+		'hunter'       => 'Охотник',
+		'demon-hunter' => 'Охотник на демонов',
+		'paladin'      => 'Паладин',
+		'rogue'        => 'Разбойник',
+		'death-knight' => 'Рыцарь смерти',
+		'warlock'      => 'Чернокнижник',
+		'shaman'       => 'Шаман',
+	);
+
+	/** Age of the latest read. Totals always cover 45 days. */
+	public const DAYS = array(
+		45 => 'Читали за 45 дней',
+		30 => 'Читали за 30 дней',
+		7  => 'Читали за 7 дней',
+		1  => 'Читали за сутки',
+	);
+
+	/** Every order is descending. The column headers offer the same choices on a wide screen. */
+	public const SORTS = array(
+		'recent'   => 'Сначала недавние',
+		'time'     => 'Больше времени на сайте',
+		'articles' => 'Больше статей',
+		'saved'    => 'Больше закладок',
+		'days'     => 'Больше дней чтения',
+	);
+
 	/**
-	 * Decode the four fixed directory controls.
+	 * Check the controls of the list.
 	 *
-	 * @param string $query Page, class, activity window and sort order.
+	 * @param array<string,string> $fields Page, class, latest read, order and search text.
 	 * @return array<string,mixed>
 	 */
-	public static function selector( string $query ): array {
-		$pattern = '/^([1-9][0-9]{0,8}):(death-knight|demon-hunter|druid|hunter|mage|paladin|priest|rogue|shaman|warlock|warrior)?:(1|7|30|45):(recent|articles|saved|days)$/D';
-		if ( ! preg_match( $pattern, $query, $parts ) ) {
+	public static function selector( array $fields ): array {
+		if ( ! preg_match( '/^[1-9][0-9]{0,8}$/D', $fields['page'] ) || ! isset( self::DAYS[ $fields['days'] ], self::SORTS[ $fields['sort'] ] )
+			|| ( '' !== $fields['hero'] && ! isset( self::HEROES[ $fields['hero'] ] ) ) ) {
 			return array();
 		}
 		return array(
 			'directory' => array(
-				'page' => (int) $parts[1],
-				'hero' => $parts[2],
-				'days' => (int) $parts[3],
-				'sort' => $parts[4],
+				'page'   => (int) $fields['page'],
+				'hero'   => $fields['hero'],
+				'days'   => (int) $fields['days'],
+				'sort'   => $fields['sort'],
+				'search' => $fields['search'],
 			),
 		);
 	}
@@ -38,22 +71,21 @@ final class HS_Reader_Report_Lists {
 	 */
 	public static function directory( array $data ): array {
 		$rows = $data['readers'] ?? null;
-		if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > 20 || ! is_bool( $data['more'] ?? null ) ) {
+		$sums = $data['sums'] ?? null;
+		if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > 20 || ! is_int( $data['total'] ?? null ) || ! is_array( $sums ) ) {
 			wp_send_json_error( null, 503 );
 		}
-		$keys = array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'days', 'saved', 'lastDate', 'activeSeconds' ) );
+		$keys = array_flip( array( 'number', 'nickname', 'avatarVersion', 'favoriteClass', 'articles', 'days', 'saved', 'lastDate', 'activeSeconds' ) );
 		foreach ( $rows as $index => $row ) {
-			if ( is_array( $row ) ) {
-				$row['activeSeconds'] ??= 0;
-			}
-			if ( ! is_array( $row ) || array_diff_key( $keys, $row ) || ! is_int( $row['activeSeconds'] ) || ! is_int( $row['number'] ) || ! is_string( $row['nickname'] ) ) {
+			if ( ! is_array( $row ) || array_diff_key( $keys, $row ) || ! is_int( $row['number'] ) || ! is_string( $row['nickname'] ) ) {
 				wp_send_json_error( null, 503 );
 			}
 			$rows[ $index ] = array_intersect_key( $row, $keys );
 		}
 		return array(
 			'readers' => $rows,
-			'more'    => $data['more'],
+			'total'   => $data['total'],
+			'sums'    => array_intersect_key( $sums, array_flip( array( 'articles', 'saved', 'activeSeconds' ) ) ),
 		);
 	}
 

@@ -474,7 +474,7 @@ test('overlapping site time spans UTC days independently of eligible reads and e
   let now = Date.UTC(2026, 0, 1, 23, 59, 57);
   history.now = () => now;
   const send = h => call({ ...h, 'X-Reader-Profile': id, 'X-Reader-Interests': 'time' }, 'PUT', { seconds: 30 });
-  const list = () => adminDirectory(db, options.issuer, { page: 1, hero: '', days: 45, sort: 'recent' }, now).readers;
+  const list = () => adminDirectory(db, options.issuer, { page: 1, hero: '', days: 45, sort: 'recent', search: '' }, now).readers;
   const report = () => adminReport(db, options.issuer, number, now);
   for (const result of await Promise.all([send(headers), send(second)])) assert.ok(result.ok);
   now += 8000;

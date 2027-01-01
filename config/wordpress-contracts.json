@@ -12120,7 +12120,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-reader/admin/analytics.php",
-        "line": 16
+        "line": 17
       },
       {
         "name": "manage_options",

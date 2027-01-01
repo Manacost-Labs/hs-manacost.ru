@@ -7,9 +7,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** A single lookup is made only after an administrator submits the search. */
+/** The list of readers, its search and one reader's report share a screen. */
 final class HS_Reader_Analytics {
-	private const PAGE = 'hs-reader-analytics';
+	private const PAGE   = 'hs-reader-analytics';
+	private const ASSETS = '2.0.0';
 
 	/** Do not extend access to custom roles that can manage site options. */
 	private static function allowed(): bool {
@@ -30,8 +31,9 @@ final class HS_Reader_Analytics {
 	/** Load assets for this screen only. */
 	public static function load(): void {
 		self::authorize();
-		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), '1.2.0' );
-		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array(), '1.2.0', true );
+		wp_enqueue_style( self::PAGE, plugins_url( 'analytics.css', __FILE__ ), array(), self::ASSETS );
+		wp_enqueue_script( self::PAGE . '-card', plugins_url( 'analytics-card.js', __FILE__ ), array(), self::ASSETS, true );
+		wp_enqueue_script( self::PAGE, plugins_url( 'analytics.js', __FILE__ ), array( self::PAGE . '-card' ), self::ASSETS, true );
 	}
 
 	/** Check both screen and direct AJAX access. */
@@ -42,44 +44,57 @@ final class HS_Reader_Analytics {
 		}
 	}
 
-	/** The form never sends a nickname through a query string, even without JavaScript. */
+	/** POST keeps a nickname out of the address even without JavaScript. */
 	public static function screen(): void {
 		self::authorize();
+		require_once __DIR__ . '/lists.php';
 		?>
-		<div class="wrap hs-report">
+		<div class="wrap hs-report" data-avatar="<?php echo esc_url( hs_manacost_reader_default_avatar_url() ); ?>" data-icons="<?php echo esc_url( plugins_url( 'class-icons/small/', __DIR__ ) ); ?>">
 			<h1>Аналитика читателей</h1>
-			<form method="post" autocomplete="off">
+			<form class="hs-report-bar" method="post" autocomplete="off" role="search">
 				<?php wp_nonce_field( self::PAGE, 'hs_report_nonce', false ); ?>
-				<label for="hs-report-query">Поиск читателя</label>
-				<select name="mode" aria-label="Искать по">
-					<option value="number">Номер профиля</option>
-					<option value="nickname">Точный ник</option>
-				</select>
-				<div class="hs-report-search">
-					<input type="search" class="regular-text" id="hs-report-query" name="query" maxlength="80" required>
-					<button type="submit" class="button button-primary">Найти</button>
-				</div>
-				<p class="description">Номер указан в адресе профиля после /account/id. Для поиска по нику выберите «Точный ник», даже если ник состоит из цифр.</p>
-				<button type="button" class="button hs-report-back" hidden>К списку читателей</button>
+				<input type="search" name="search" maxlength="80" placeholder="Ник или номер профиля" aria-label="Ник или номер профиля">
+				<?php
+				self::select( 'hero', 'Любимый класс', array( '' => 'Все классы' ) + HS_Reader_Report_Lists::HEROES );
+				self::select( 'days', 'Последнее чтение', HS_Reader_Report_Lists::DAYS );
+				self::select( 'sort', 'Сортировка', HS_Reader_Report_Lists::SORTS );
+				?>
+				<button type="reset" class="button-link" hidden>Сбросить</button>
 			</form>
-			<div class="hs-report-filters"></div>
-			<p role="status" aria-live="polite"></p>
-			<div class="hs-report-result"></div>
+			<p class="screen-reader-text" role="status"></p>
+			<div class="hs-report-result"><noscript>Для просмотра включите JavaScript.</noscript></div>
 		</div>
 		<?php
 	}
 
-	/** Verify the intent before accepting either type of selector. */
+	/**
+	 * One control of the filter bar.
+	 *
+	 * @param string                   $name    Field name.
+	 * @param string                   $label   Accessible name.
+	 * @param array<string|int,string> $choices Options by value.
+	 */
+	private static function select( string $name, string $label, array $choices ): void {
+		printf( '<select name="%s" aria-label="%s">', esc_attr( $name ), esc_attr( $label ) );
+		foreach ( $choices as $value => $text ) {
+			printf( '<option value="%s">%s</option>', esc_attr( (string) $value ), esc_html( $text ) );
+		}
+		echo '</select>';
+	}
+
+	/** Verify the intent before reading the request. */
 	public static function lookup(): void {
 		self::authorize();
 		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
 			wp_send_json_error( null, 405 );
 		}
 		check_ajax_referer( self::PAGE, 'hs_report_nonce' );
-		$query = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? filter_var( wp_unslash( $_POST['query'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[^\p{Cc}]{1,81}\z/u' ) ) ) : '';
-		$mode  = isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : '';
+		$fields = array();
+		foreach ( array( 'number', 'page', 'hero', 'days', 'sort', 'search' ) as $name ) {
+			$fields[ $name ] = isset( $_POST[ $name ] ) && is_string( $_POST[ $name ] ) ? filter_var( wp_unslash( $_POST[ $name ] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[^\p{Cc}]{0,80}\z/u' ) ) ) : '';
+		}
 		require_once __DIR__ . '/lists.php';
-		$input = 'directory' === $mode ? HS_Reader_Report_Lists::selector( (string) $query ) : self::selector( trim( (string) $query ), $mode );
+		$input = in_array( false, $fields, true ) ? array() : self::selector( $fields );
 		if ( ! $input ) {
 			wp_send_json_error( null, 400 );
 		}
@@ -87,10 +102,7 @@ final class HS_Reader_Analytics {
 		if ( isset( $input['directory'] ) ) {
 			wp_send_json_success( HS_Reader_Report_Lists::directory( $data ) );
 		}
-		if ( isset( $input['nickname'] ) && isset( $data['matches'] ) && is_array( $data['matches'] ) ) {
-			wp_send_json_success( array( 'matches' => array_slice( array_filter( $data['matches'], 'is_int' ), 0, 10 ) ) );
-		}
-		if ( ! isset( $input['number'] ) || ! array_key_exists( 'report', $data ) ) {
+		if ( ! array_key_exists( 'report', $data ) ) {
 			wp_send_json_error( null, 503 );
 		}
 		$report = $data['report'];
@@ -104,27 +116,26 @@ final class HS_Reader_Analytics {
 	}
 
 	/**
-	 * Parse a public number or exact nickname.
+	 * A public profile number opens one report, anything else is a page of the list.
 	 *
-	 * @param string $query Submitted search.
-	 * @param string $mode  Explicit lookup type.
-	 * @return array<string,int|string>
+	 * @param array<string,string> $fields Submitted controls.
+	 * @return array<string,mixed>
 	 */
-	private static function selector( string $query, string $mode ): array {
-		if ( 'number' === $mode && preg_match( '/^([0-9]+)$/D', $query, $match ) ) {
-			$id = filter_var(
-				$match[1],
-				FILTER_VALIDATE_INT,
-				array(
-					'options' => array(
-						'min_range' => 1,
-						'max_range' => 9007199254740991,
-					),
-				)
-			);
-			return $id ? array( 'number' => $id ) : array();
+	private static function selector( array $fields ): array {
+		if ( '' === $fields['number'] ) {
+			return HS_Reader_Report_Lists::selector( $fields );
 		}
-		return 'nickname' === $mode && preg_match( '/^.{1,40}$/uD', $query ) ? array( 'nickname' => $query ) : array();
+		$number = filter_var(
+			$fields['number'],
+			FILTER_VALIDATE_INT,
+			array(
+				'options' => array(
+					'min_range' => 1,
+					'max_range' => 9007199254740991,
+				),
+			)
+		);
+		return $number ? array( 'number' => $number ) : array();
 	}
 
 	/**
@@ -189,7 +200,7 @@ final class HS_Reader_Analytics {
 			}
 		}
 		require_once __DIR__ . '/suggestions.php';
-		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'nickname', 'favoriteClass', 'articles', 'classes', 'topics', 'activity', 'activeSeconds', 'activeDays' ) ) );
+		$public                    = array_intersect_key( $report, array_flip( array( 'number', 'nickname', 'avatarVersion', 'favoriteClass', 'articles', 'classes', 'topics', 'activity', 'activeSeconds', 'activeDays' ) ) );
 		$public['reading']         = HS_Reader_Report_Lists::reading( $report['reading'] );
 		$public['recommendations'] = HS_Reader_Suggestions::select( $report );
 		return $public;
