@@ -204,3 +204,60 @@ test('history retains 100 recent IDs and expires even inactive accounts after 45
   community.history.cleanup();
   assert.equal(count(), 0);
 });
+
+test('account history pages include only public articles and the owner’s bookmark state', async t => {
+  const { call, login, profiles, community } = historyFixture(t);
+  const { headers } = await login('a');
+  const profile = profiles.row('a');
+  const page = offset => call({ ...headers, 'X-Reader-Profile': profile.id, 'X-Reader-History-Offset': String(offset) });
+  for (let id = 1; id <= 21; id++) community.history.record(profile.id, id);
+  community.history.record(profile.id, 404);
+  const article = postId => ({ postId, title: 'Гайд ' + postId, path: '/guide-' + postId + '/' });
+  community.favoriteEditorial.get = async ids => new Map(ids.map(id => [id, { ...article(id), allowed: id !== 404 }]));
+  community.favorites.save('a', profile.id, article(21));
+  const result = await page(0);
+  assert.equal(result.headers.get('cache-control'), 'private, no-store');
+  const first = await result.json();
+  assert.equal(first.nextOffset, 20);
+  assert.deepEqual(first.items[0], { ...article(21), saved: true });
+  assert.equal(first.items.length, 19);
+  assert.deepEqual(await (await page(20)).json(), { items: [2, 1].map(id => ({ ...article(id), saved: false })), nextOffset: null });
+  assert.equal((await page(-1)).status, 400);
+  await call(headers, 'DELETE');
+  assert.deepEqual(await (await page(0)).json(), { items: [], nextOffset: null });
+});
+
+test('a session revoked while checking public titles receives no history', async t => {
+  const { call, login, profiles, community, store } = historyFixture(t);
+  const { headers, id } = await login('a');
+  const profile = profiles.row('a');
+  community.history.record(profile.id, 17);
+  community.favoriteEditorial.get = async () => {
+    store.revokeSession(id);
+    return new Map([[17, { postId: 17, allowed: true, title: 'Гайд', path: '/guide/' }]]);
+  };
+  const response = await call({ ...headers, 'X-Reader-Profile': profile.id, 'X-Reader-History-Offset': '0' });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'not_authenticated' });
+});
+
+test('bookmark search finds older Russian titles across pages within the signed-in profile', async t => {
+  const { call, login, profiles, community } = historyFixture(t);
+  const { headers } = await login('a');
+  const profile = profiles.row('a');
+  const articles = new Map();
+  let time = 1700000000000;
+  community.favorites.now = () => ++time;
+  for (let postId = 1; postId <= 25; postId++) {
+    const article = { postId, allowed: true, title: postId === 1 ? 'Чёрный рыцарь' : 'Гайд ' + postId, path: '/guide-' + postId + '/' };
+    articles.set(postId, article);
+    community.favorites.save('a', profile.id, article);
+  }
+  await login('b');
+  community.favorites.save('b', profiles.row('b').id, { ...articles.get(1), postId: 26 });
+  articles.set(26, { ...articles.get(1), postId: 26 });
+  community.favoriteEditorial.get = async () => articles;
+  const search = async query => call({ ...headers, 'X-Reader-Favorites-Search': encodeURIComponent(query) }, 'GET', undefined, '/reader-api/v1/favorites');
+  assert.deepEqual((await (await search('ЧЕРНЫЙ')).json()).items.map(item => item.postId), [1]);
+  assert.equal((await search('a'.repeat(121))).status, 400);
+});

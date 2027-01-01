@@ -50,6 +50,17 @@ final class Manacost_Plausible_Analytics {
 			'src'         => self::TRACKER_SRC,
 		);
 
+		// Only public article rubrics. No account data, search text or per-reader markup in cached HTML.
+		if ( ! is_search() && ! is_404() && ! ( function_exists( 'hs_manacost_reader_is_account_request' ) && hs_manacost_reader_is_account_request() ) ) {
+			$attrs['data-reading-kind'] = $props['content_type'];
+			if ( is_singular( 'post' ) && get_queried_object_id() ) {
+				$terms                        = get_the_category( get_queried_object_id() );
+				$attrs['data-reading-topics'] = implode( ' ', wp_list_pluck( $terms, 'slug' ) );
+			}
+			$reading = 'plausible-analytics/reading.js';
+			wp_enqueue_script( 'hs-reading-time', plugins_url( $reading, __FILE__ ), array(), (string) filemtime( __DIR__ . '/' . $reading ), true );
+		}
+
 		foreach ( $props as $name => $value ) {
 			if ( '' !== $value ) {
 				$attrs[ 'event-' . $name ] = $value;

@@ -23,6 +23,16 @@ history GET or favorite status response.
 | PUT | `application/json` body `{"postId":17}` | `{"ok":true}` |
 | DELETE | Empty body | `{"ok":true}` even when already empty |
 
+For the private account tab, GET with `X-Reader-History-Offset` set to 0, 20, 40, 60 or 80 returns
+`{items: [{postId, title, path, saved}], nextOffset}`. Each batch checks at most 20 editorial IDs.
+Withdrawn posts are omitted. A null offset ends pagination. Invalid offsets return 400.
+The default GET used by home remains unchanged.
+
+GET `/reader-api/v1/favorites` also accepts `X-Reader-Favorites-Search` (encodeURIComponent,
+up to 120 UTF-16 units after decoding and trimming). It filters stored titles before pagination,
+ignoring case and the difference between е and ё. Reset the cursor on query changes.
+Invalid encoding or excessive length returns 400. Never log the private search header.
+
 PUT accepts one positive safe integer and checks the signed editorial decision
 before recording it. A reread moves the ID to the front and refreshes its age.
 Invalid input returns 400, an inactive session 401, a failed write check 403,

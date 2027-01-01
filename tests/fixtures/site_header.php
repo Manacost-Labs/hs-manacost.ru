@@ -314,7 +314,7 @@ $quick = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__quick"]/li/a' ) as $a ) {
 	$quick[] = trim( $a->textContent );
 }
-check( array( 'Колоды', 'Сборки БГ', 'Стратегии БГ' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
+check( array( 'Колоды', 'Мета', 'Сборки БГ', 'Стратегии БГ' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
 check( 2 === $xp->query( '//a[contains(@href,"/account/") or contains(@href,"/p9/")]' )->length, 'Cabinet on the desktop bar and in the phone panel' );
 check( 1 === $xp->query( '//a[@href="https://t.me/manacost_ru"]' )->length && 1 === $xp->query( '//div[@data-hs-level="root"]//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram only in the phone panel: desktop has the strip under the header' );
 check( 0 === $xp->query( '//ul[@class="hs-hdr__secondary"]//*[contains(@class,"hs-hdr__i")]' )->length, 'The second row is plain words' );

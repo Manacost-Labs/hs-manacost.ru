@@ -3,6 +3,10 @@ import { validPublicArticlePath } from './community-clients.js';
 import { fail, isUUID, transaction } from './community-errors.js';
 import { decrypt, encrypt } from './core.js';
 
+function foldTitle(value) {
+  return value.toLowerCase().replaceAll('ё', 'е');
+}
+
 function validSubject(subject) {
   return typeof subject === 'string' && subject.length > 0 && subject.length <= 512;
 }
@@ -46,6 +50,7 @@ export class ReaderArticleFavorites {
       || !Buffer.isBuffer(cursorKey) || cursorKey.length !== 32) fail(500, 'configuration_error');
     this.#cursorKey = createHmac('sha256', cursorKey).update('reader-article-favorites:v1').digest();
     this.db = db;
+    db.function('reader_fold_title', { deterministic: true }, foldTitle);
     this.issuer = issuer;
     this.now = now;
     db.exec('BEGIN IMMEDIATE');
@@ -123,9 +128,10 @@ export class ReaderArticleFavorites {
     return { postId, saved: false };
   }
 
-  list(subject, profileId, { cursor = null, limit = 20 } = {}) {
+  list(subject, profileId, { cursor = null, limit = 20, search = '' } = {}) {
     this.assertReader(subject, profileId);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) fail(400, 'invalid_input');
+    if (typeof search !== 'string' || search.length > 120) fail(400, 'invalid_input');
     const scope = [this.issuer, subject, profileId];
     const owner = JSON.stringify(scope);
     let position = [];
@@ -141,7 +147,8 @@ export class ReaderArticleFavorites {
     const rows = this.db.prepare(`SELECT * FROM reader_article_favorites
       WHERE issuer=? AND subject=? AND profile_id=?
       ${position.length ? 'AND (created_at,id) < (?,?)' : ''}
-      ORDER BY created_at DESC,id DESC LIMIT ?`).all(...scope, ...position, limit + 1);
+      ${search ? 'AND instr(reader_fold_title(title), ?) > 0' : ''}
+      ORDER BY created_at DESC,id DESC LIMIT ?`).all(...scope, ...position, ...(search ? [foldTitle(search)] : []), limit + 1);
     const nextCursor = rows.length > limit ? encodeCursor(rows[limit - 1], this.#cursorKey, owner) : null;
     return { items: rows.slice(0, limit).map(dto), nextCursor };
   }

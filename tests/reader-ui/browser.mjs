@@ -517,7 +517,7 @@ try {
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
   await page.locator('[data-reader-favorites]').waitFor({ state: 'visible' });
   assert.equal(await page.getByRole('tab', { name: /Закладки/ }).getAttribute('aria-selected'), 'true', 'saved articles open first, directly under the profile');
-  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'comments', 'settings'], 'the owner chose exactly three sections');
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'history', 'comments', 'settings'], 'private reading history follows bookmarks');
   await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   assert.ok(releaseFavoriteReads.length >= 1, 'at least one favorites read is deliberately delayed');

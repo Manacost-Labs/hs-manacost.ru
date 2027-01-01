@@ -163,6 +163,51 @@ try {
 		await page.context().close();
 	}
 
+	// The editorial front stays in place even with just one matching unread guide.
+	{
+		const page = await open(390);
+		const shelf = page.locator('[data-hsh-related]');
+		const first = shelf.locator('article').first();
+		const note = shelf.locator('[data-hsh-related-note]');
+		const front = page.locator('.hsh-front').getByRole('link');
+		const headlines = await front.allTextContents();
+		assert.ok(await shelf.isHidden(), 'No fabricated interests');
+		const signal = weights => page.evaluate(values => {
+			window.hsReadingInterests = () => values;
+			window.dispatchEvent(new Event('hs-reading-interests'));
+		}, weights);
+		await signal({ 'volnyj-rezhim': 8, 'mage-hearthstone': 2 });
+		assert.ok(await shelf.isVisible(), 'Reading interests reveal recommendations');
+		assert.match(await first.getAttribute('data-tags'), /volnyj-rezhim/);
+		await signal({});
+		assert.ok(await shelf.isHidden(), 'Revoking interests restores the editorial page');
+		await page.evaluate(() => localStorage.setItem('hs-home-tastes', JSON.stringify(['wild', 'bg', 'bg'])));
+		await page.reload();
+		assert.match(await first.getAttribute('data-tags'), /^bg /, 'Repeated reading outweighs one recent visit');
+		await page.evaluate(() => localStorage.setItem('hs-home-tastes', JSON.stringify(['wild', 'bg'])));
+		await page.reload();
+		assert.match(await first.getAttribute('data-tags'), /^wild /, 'Recent reading breaks a tie');
+		const wild = await page.locator('[data-hsh-pool]').evaluate(pool =>
+			Array.from(pool.content.querySelectorAll('[data-tags~="volnyj-rezhim"]'), card => Number(card.dataset.id)));
+		await page.evaluate(() => localStorage.clear());
+		await page.context().addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
+		await page.route('**/reader-api/v1/favorites**', route => route.fulfill({ json: { items: [{ postId: fixture.ids[3], createdAt: 1 }] } }));
+		let history = [];
+		await page.route('**/reader-api/v1/reading-history', route => route.fulfill({ json: { postIds: history } }));
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.match(await first.getAttribute('data-tags'), /volnyj-rezhim/, 'Account bookmarks alone suggest similar articles');
+		history = wild.slice(1);
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.deepEqual(await shelf.locator('article').evaluateAll(cards => cards.map(c => Number(c.dataset.id))), [wild[0]]);
+		assert.match(await note.innerText(), /заклад/i);
+		await fits(page, 'recommendations');
+		await shelf.getByRole('button', { name: 'Скрыть' }).press('Enter');
+		await signal({ 'mage-hearthstone': 10 });
+		assert.ok(await shelf.isHidden());
+		assert.deepEqual(await front.allTextContents(), headlines);
+		await page.context().close();
+	}
+
 	// The same cached HTML follows the reader, including reads on another device.
 	{
 		const page = await open(390);
@@ -190,6 +235,7 @@ try {
 		await page.route('**/reader-api/v1/reading-history', route => route.fulfill({ json: { postIds: history, favoriteClass: "mage" } }));
 		await page.reload({ waitUntil: 'networkidle' });
 		assert.match(await rows.first().getAttribute('data-tags'), /mage-hearthstone/, 'Profile class even before first read');
+		assert.match(await page.locator('[data-hsh-related-note]').innerText(), /любимый класс/);
 		history = first;
 		await page.reload({ waitUntil: 'networkidle' });
 		assert.equal((await visible()).length, 4);
@@ -223,28 +269,24 @@ try {
 		const card = page.locator('.hsh-front [data-id]').first();
 		saved = Number(await card.getAttribute('data-id'));
 		const pressed = card.locator('[data-hsh-save][aria-pressed="true"]');
-		await page.waitForFunction(() => sessionStorage.getItem('hs-home-account'));
-		// The bookmark is far down the list and this tab does not know it yet: read whole, then only the newest page.
-		await page.evaluate(() => sessionStorage.removeItem('hs-home-account'));
-		reads = 0;
-		await page.reload();
-		await pressed.waitFor();
-		await page.waitForFunction(() => sessionStorage.getItem('hs-home-account'));
-		assert.equal(reads, 8, 'The whole list once');
-		reads = 0;
-		await page.reload();
-		await pressed.waitFor();
 		await page.waitForLoadState('networkidle');
-		assert.equal(reads, 1, 'Then the newest page alone');
-		// Twenty newer bookmarks pushed the known ones off the first page and the next page fails: the part read so far
-		// must not pass for the whole list.
+		reads = 0;
+		await page.reload();
+		await pressed.waitFor();
+		assert.equal(reads, 8, 'A distant bookmark is still found');
+		assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-home-account')), null, 'Account bookmarks stay in memory');
+		// A later visit may be another account, even with the same signed-in flag.
+		saved = 9000123;
+		await page.reload({ waitUntil: 'networkidle' });
+		assert.equal(await pressed.count(), 0, 'No stale account marks');
+		saved = Number(await card.getAttribute('data-id'));
 		broken = 2;
 		await page.evaluate(() => sessionStorage.setItem('hs-home-account', '{"1":5}'));
 		await page.reload();
 		await page.waitForLoadState('networkidle');
 		await page.locator('.hsh-front [data-hsh-save]').nth(1).click();
 		await page.locator('[data-hsh-toast]', { hasText: 'Добавлено в закладки' }).waitFor();
-		assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-home-account')), 'null', 'A half-read list is not kept');
+		assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-home-account')), null, 'A half-read list is not kept');
 		broken = 99;
 		await page.reload();
 		await pressed.click();
