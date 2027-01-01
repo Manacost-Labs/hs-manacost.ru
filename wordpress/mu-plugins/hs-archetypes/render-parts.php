@@ -82,12 +82,10 @@ abstract class HS_Archetypes_Render_Parts {
 		$list = '' === $class_key . $lead . $aside ? ' hs-tool-head' : '';
 		$html = '<div class="hs-cat td-container-wrap hs-arch-head' . $list . '"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
 		if ( '' !== (string) $art['src'] ) {
-			$signature = ! empty( $art['signature'] );
-			$img       = '<img' . ( $signature ? '' : ' class="hs-cat-head__art"' ) . ' src="' . esc_url( (string) $art['src'] ) . '"'
+			$html .= '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
 				. ( '' !== (string) $art['srcset'] ? ' srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '"' : '' )
-				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">';
-			$source    = ! empty( $art['avif'] ) ? '<source type="image/avif" srcset="' . esc_url( (string) $art['avif'] ) . '">' : '';
-			$html     .= $signature ? '<picture id="hs-archetypes-art" class="hs-cat-head__art">' . $source . $img . '</picture>' : $img;
+				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
+				. ( $art['hero'] ?? '' );
 		}
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . $lead . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
@@ -146,7 +144,7 @@ abstract class HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Masthead art of an archetype: its signature card; the class art until that is stored.
+	 * Masthead art of an archetype: its signature card in a scene of the class; the class art until the card is stored.
 	 *
 	 * @param string $format    Public format value.
 	 * @param string $slug      Archetype slug.
@@ -154,21 +152,9 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @return array<string, mixed>
 	 */
 	protected static function archetype_art( string $format, string $slug, string $class_key ): array {
-		$art = HS_Archetypes_Assets::art( $format, $slug );
-		if ( null === $art ) {
-			return self::class_art( $class_key, $format );
-		}
-		return array(
-			'signature' => true,
-			'kind'      => 'class',
-			'src'       => $art['webp'][512],
-			'avif'      => $art['avif'][512] ?? '',
-			'srcset'    => '',
-			'sizes'     => '',
-			'width'     => 512,
-			'height'    => 512,
-			'focus'     => 50,
-		);
+		$art  = HS_Archetypes_Assets::art( $format, $slug );
+		$head = null === $art ? null : HS_Section_Masthead::hero_art( $art['id'], $class_key, $art['webp'][512], $art['avif'][512] ?? '' );
+		return $head ?? self::class_art( $class_key, $format );
 	}
 
 	/**

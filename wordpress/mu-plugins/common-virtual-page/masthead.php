@@ -24,6 +24,12 @@ final class HS_Section_Masthead {
 	/** Head pictures, one hero per page: <key>-960.webp and <key>-1680.webp, drawn by ops/page-heads/build.py. */
 	private const HEADS = 'hs-manacost-category-archive/heads/';
 
+	/** Empty scenes for the pages of one card, three per class: <class>-<0..2>.webp, 960x260. */
+	private const SCENES = 'hs-manacost-category-archive/scenes/';
+
+	/** Cut-outs of card art and the places of their heads, made by ops/page-heads/cuts.py. */
+	private const HEROES = 'hs-manacost-category-archive/heroes/';
+
 	/** Load only the shared styles. The archive owns its pagination script. */
 	public static function enqueue_style(): void {
 		$file = dirname( __DIR__ ) . '/hs-manacost-category-archive/category-archive.css';
@@ -139,6 +145,66 @@ final class HS_Section_Masthead {
 	}
 
 	/**
+	 * Art of a page that belongs to one card or hero: its 512px picture over a scene of its class.
+	 * With a cut-out (heroes/<card>.webp, a mask drawn by ops/page-heads/cuts.py) the hero stands in the scene with the
+	 * head at the top; the picture of a newer card keeps its own ground and fades into the scene at the edges.
+	 *
+	 * @param string $card      Card id, the name of the art.
+	 * @param string $class_key Class key, or another name in scenes/.
+	 * @param string $src       The 512px picture.
+	 * @param string $avif      The same picture as AVIF, or ''.
+	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int, hero: string}|null Null without a scene.
+	 */
+	public static function hero_art( string $card, string $class_key, string $src, string $avif = '' ): ?array {
+		$folder = dirname( __DIR__ ) . '/' . self::SCENES;
+		$scene  = $class_key . '-' . ( crc32( $card ) % 3 ) . '.webp';
+		if ( 1 !== preg_match( '/^[a-z]+$/D', $class_key ) || ! is_file( $folder . $scene ) ) {
+			return null;
+		}
+		return array(
+			'kind'   => 'own',
+			'src'    => plugin_dir_url( $folder . $scene ) . $scene . '?ver=' . hs_static_asset_version( $folder . $scene, self::STYLE_VERSION ),
+			'srcset' => '',
+			'sizes'  => '',
+			'width'  => 960,
+			'height' => 260,
+			'focus'  => 50,
+			'hero'   => self::hero( $card, $src, $avif ),
+		);
+	}
+
+	/**
+	 * The hero of hero_art(). The mask goes straight into the style of the picture, without the host: a mask from
+	 * another domain of the site would hide the picture.
+	 *
+	 * @param string $card Card id.
+	 * @param string $src  The 512px picture.
+	 * @param string $avif The same picture as AVIF, or ''.
+	 */
+	private static function hero( string $card, string $src, string $avif ): string {
+		static $places = null;
+
+		$folder = dirname( __DIR__ ) . '/' . self::HEROES;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of this module, not a remote address.
+		$places ??= is_readable( $folder . 'places.json' ) ? (array) json_decode( (string) file_get_contents( $folder . 'places.json' ), true ) : array();
+		$place    = $places[ $card ] ?? null;
+		$style    = '';
+		$cut      = '';
+		if ( is_array( $place ) ) {
+			list( $x, $y, $light ) = $place;
+			$style                 = ' style="' . esc_attr( '--x:' . (float) $x . ';--y:' . (float) $y . ';--light:#' . $light ) . '"';
+			$mask                  = $folder . $card . '.webp';
+			if ( is_file( $mask ) ) {
+				$url = 'url(' . wp_make_link_relative( plugin_dir_url( $mask ) ) . $card . '.webp?ver=' . hs_static_asset_version( $mask, self::STYLE_VERSION ) . ')';
+				$cut = ' style="' . esc_attr( '-webkit-mask-image:' . $url . ';mask-image:' . $url ) . '"';
+			}
+		}
+		return '<picture class="hs-cat-head__hero"' . $style . '>'
+			. ( '' !== $avif ? '<source type="image/avif" srcset="' . esc_url( $avif ) . '">' : '' )
+			. '<img src="' . esc_url( $src ) . '"' . $cut . ' width="512" height="512" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
+	}
+
+	/**
 	 * WP Rocket remembers the main picture of every URL and preloads it even when the page no longer shows it.
 	 * On a page with its own head picture, drop such a hint for any of our pictures missing from the page body.
 	 *
@@ -147,7 +213,7 @@ final class HS_Section_Masthead {
 	 */
 	public static function drop_stale_hints( $html ) {
 		$body = is_string( $html ) ? (string) stristr( $html, '<body' ) : '';
-		if ( ! str_contains( $body, '/' . self::HEADS ) ) {
+		if ( ! str_contains( $body, '/' . self::HEADS ) && ! str_contains( $body, '/' . self::SCENES ) ) {
 			return $html;
 		}
 		return preg_replace_callback(
