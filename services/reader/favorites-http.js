@@ -31,6 +31,22 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     const profile = profiles.getOrCreate(verified.session.userId, writer ? undefined : verified.profile.displayName);
     return { session: verified.session, profile };
   }
+  // The account opts into one editorial batch. The homepage only needs IDs.
+  async function historyPage(offset, id, session, profile, signal) {
+    if (!/^(0|20|40|60|80)$/.test(offset)) fail(400, 'invalid_input');
+    const start = Number(offset);
+    const postIds = profile ? history.list(profile.id) : [];
+    const page = postIds.slice(start, start + 20);
+    const articles = page.length ? await favoriteEditorial.get(page, signal) : new Map();
+    requireSameSession(store, id, session, signal);
+    const items = [];
+    for (const postId of page) {
+      const article = articles.get(postId);
+      if (article?.allowed !== true) continue;
+      items.push({ postId, title: article.title, path: article.path, saved: favorites.status(session.userId, profile.id, postId) });
+    }
+    return json(200, { items, nextOffset: postIds.length > start + 20 ? start + 20 : null });
+  }
   async function readingHistory(request, url, id, signal) {
     const { method } = request;
     if (!['GET', 'PUT', 'DELETE'].includes(method)) return null;
@@ -45,6 +61,8 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
     const articles = method === 'PUT' ? await favoriteEditorial.get([postId], signal) : null;
     requireSameSession(store, id, session, signal);
     const profile = profiles.row(session.userId);
+    const offset = request.headers.get('x-reader-history-offset');
+    if (method === 'GET' && offset !== null) return historyPage(offset, id, session, profile, signal);
     if (method === 'GET') return json(200, { postIds: profile ? history.list(profile.id) : [], favoriteClass: profile?.favorite_class ?? null, csrfToken: csrf(id) });
     if (method === 'DELETE') {
       if (profile) history.clear(profile.id);
@@ -65,11 +83,15 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
         if (!store.getSession(id)) fail(401, 'not_authenticated');
         const { session, profile } = await reader(id, signal);
         const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
+        // Keep private search terms out of URLs and access logs.
+        let search;
+        try { search = decodeURIComponent(request.headers.get('x-reader-favorites-search') ?? '').trim(); }
+        catch { fail(400, 'invalid_input'); }
         let cursor = url.searchParams.get('cursor');
         const items = [];
         // Skip a fully withdrawn batch without letting a large list monopolize the request.
         for (let batch = 0; batch < maxEditorialBatches; batch++) {
-          const page = favorites.list(session.userId, profile.id, { cursor });
+          const page = favorites.list(session.userId, profile.id, { cursor, search });
           cursor = page.nextCursor;
           if (!page.items.length) break;
           const articles = await favoriteEditorial.get(page.items.map(item => item.postId), signal);

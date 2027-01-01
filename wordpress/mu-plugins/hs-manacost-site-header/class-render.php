@@ -77,7 +77,7 @@ final class HS_Manacost_Site_Header_Render {
 		$html .= '</ul><div class="hs-hdr__tools">'
 			. ( $vip ? '<a class="hs-hdr__vip" href="' . esc_url( self::url( (string) $vip['url'] ) ) . '">' . self::icon( 'crown' ) . esc_html( (string) $vip['label'] ) . '</a>' : '' )
 			. '<button type="button" class="hs-hdr__tool hs-hdr__scheme hs-scheme-toggle" aria-pressed="false" aria-label="Включить тёмную тему">' . self::icon( 'moon', 'hs-scheme-toggle__moon' ) . self::icon( 'sun', 'hs-scheme-toggle__sun' ) . '</button>'
-			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту">' . self::icon( 'search' ) . '</button>'
+			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту">' . self::icon( 'search' ) . '<span class="hs-hdr__search-name">Поиск</span></button>'
 			. self::account( 'hs-hdr__tool hs-hdr__account', '' )
 			. '</div></div>'
 			// The phone panel right after the bar: Shift+Tab from its first item goes back to «Меню», not behind it.

@@ -64,6 +64,11 @@
 		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
 		const search = $( '[data-reader-favorites-search]' ), numberMark = $( '[data-reader-public-number]' );
 		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
+		const historyPanel = $( '[data-reader-panel="history"]' );
+		const historyList = $( '[data-reader-history-list]' );
+		const historyStatus = $( '[data-reader-history-status]' );
+		const historyMore = $( '[data-reader-history-more]' );
+		let historyController, historyOffset, searchTimer;
 		const cards = new Map();
 		let activityController = null, activityLoaded = false;
 		// On /account/id<number>/ the same HTML also carries the public view; this script opens the owner's one.
@@ -179,6 +184,7 @@
 		}
 
 		function resetFavoritesPagination() {
+			window.clearTimeout( searchTimer );
 			cancelDeferredFavoritesLoad();
 			favoritesController?.abort();
 			favoritesController = null;
@@ -192,6 +198,7 @@
 		}
 
 		function clearAccountLists() {
+			resetHistory();
 			resetFavoritesPagination();
 			favoritesRows = [];
 			favoritesLoaded = false;
@@ -224,6 +231,7 @@
 				if ( on && focus ) tab.focus();
 			}
 			$( '[data-reader-search]' )?.toggleAttribute( 'hidden', name !== 'favorites' );
+			if ( name !== 'history' ) resetHistory();
 			if ( name === 'comments' && newReplies ) newReplies.hidden = true;
 		}
 
@@ -232,6 +240,9 @@
 			if ( name === 'settings' || ! sessionActive ) return;
 			// A profile save may have interrupted a pending session check, and a failed list gets another try.
 			if ( ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
+			else if ( name === 'history' ) {
+				if ( ! historyList.children.length ) void loadHistory();
+			}
 			else revealFavorites();
 		}
 
@@ -310,14 +321,16 @@
 			if ( ! favoritesList ) return;
 			// Hide removals without changing the order or metadata of the last server response.
 			const visible = favoritesRows.filter( item => ! removedFavoriteIds.has( item.id ) );
-			const query = search?.value.trim().toLocaleLowerCase( 'ru-RU' ) || '';
-			const shown = query ? visible.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : visible;
+			// Older services ignore the search header. Also filter locally after a title changes.
+			const fold = value => value.toLowerCase().replaceAll( 'ё', 'е' );
+			const query = fold( search?.value.trim() || '' );
+			const shown = query ? visible.filter( item => fold( item.title ).includes( query ) ) : visible;
 			favoritesList.replaceChildren( ...shown.map( favoriteRow ) );
 			if ( favoritesLoaded ) setCount( 'favorites', visible.length + ( favoritesCursor ? '+' : '' ) );
 			if ( ! favoritesLoaded || favoritesController || favoritesFailed ) return;
 			if ( favoritesStatus ) {
 				if ( shown.length ) favoritesStatus.textContent = '';
-				else if ( query ) favoritesStatus.textContent = 'Ничего не нашлось среди загруженных закладок.';
+				else if ( query ) favoritesStatus.textContent = favoritesCursor ? 'На этой странице совпадений нет.' : 'По этому запросу закладок нет.';
 				else if ( favoritesCursor ) favoritesStatus.textContent = 'В этой части списка нет доступных статей.';
 				else favoritesStatus.textContent = 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
 			}
@@ -362,6 +375,98 @@
 			return true;
 		}
 
+		function resetHistory() {
+			historyController?.abort();
+			historyController = null;
+			historyOffset = 0;
+			historyList?.replaceChildren();
+			if ( historyMore ) historyMore.hidden = true;
+			if ( historyStatus ) historyStatus.textContent = '';
+		}
+
+		async function saveRecent( item, button ) {
+			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken ) return;
+			const owner = removedFavoriteIds;
+			const ticket = generation;
+			button.disabled = true;
+			try {
+				const response = await fetch( '/reader-api/v1/favorites/' + item.postId, {
+					method: 'PUT', cache: 'no-store', signal: AbortSignal.timeout( requestTimeoutMs ),
+					headers: { 'X-Reader-CSRF': currentCsrfToken },
+				} );
+				if ( owner !== removedFavoriteIds || ! sessionActive ) return;
+				if ( response.status === 401 && ticket === generation ) {
+					guest( 'Сессия завершена. Войдите через HearthPulse снова.' );
+					return;
+				}
+				if ( ! response.ok ) throw new Error( 'save_failed' );
+				if ( button.isConnected ) {
+					historyStatus.textContent = '';
+					button.textContent = 'В закладках';
+					button.removeAttribute( 'aria-label' );
+				}
+				// Reload in server order, including any active search and concurrent saves.
+				resetFavoritesPagination();
+				void loadFavorites();
+			} catch {
+				if ( ! button.isConnected ) return;
+				button.disabled = false;
+				historyStatus.textContent = 'Не удалось сохранить статью. Повторите попытку.';
+			}
+		}
+
+		function historyRow( item ) {
+			const path = allowedArticlePath( item?.path );
+			if ( ! path || ! Number.isSafeInteger( item.postId ) || item.postId < 1 || typeof item.saved !== 'boolean'
+				|| ! text( item.title ).trim() || item.title.length > 1000 ) throw new Error( 'invalid_history' );
+			const row = element( 'li' );
+			row.dataset.postId = item.postId;
+			const link = element( 'a', '', item.title );
+			link.href = path;
+			const save = actionButton( item.saved ? 'В закладках' : 'Сохранить', 'mc-ui-button mc-ui-button--secondary' );
+			save.disabled = item.saved;
+			if ( ! item.saved ) save.setAttribute( 'aria-label', 'Сохранить «' + item.title + '» в закладки' );
+			save.addEventListener( 'click', () => { void saveRecent( item, save ); } );
+			row.append( link, save );
+			return row;
+		}
+
+		async function loadHistory() {
+			if ( ! favoritesConfirmed || ! sessionActive || historyController || historyPanel.hidden || historyOffset === null ) return;
+			const request = new AbortController();
+			historyController = request;
+			const ticket = generation;
+			const isCurrent = () => historyController === request && ticket === generation && sessionActive;
+			historyStatus.textContent = 'Загружаем историю чтения…';
+			historyMore.disabled = true;
+			try {
+				const result = await readAccount( '/reader-api/v1/reading-history', {
+					signal: AbortSignal.any( [ request.signal, AbortSignal.timeout( requestTimeoutMs ) ] ),
+					isCurrent, maxLength: 65536, headers: { 'X-Reader-History-Offset': String( historyOffset ) },
+				} );
+				if ( ! result || ! isCurrent() ) return;
+				const { items, nextOffset } = result.data;
+				if ( ! result.response.ok || ! Array.isArray( items ) || items.length > 20
+					|| ( nextOffset !== null && ( nextOffset !== historyOffset + 20 || nextOffset > 80 ) ) ) throw new Error( 'invalid_history' );
+				const seen = new Set( [ ...historyList.children ].map( row => row.dataset.postId ) );
+				historyList.append( ...items.map( historyRow ).filter( row => ! seen.has( row.dataset.postId ) ) );
+				historyOffset = nextOffset;
+				historyMore.hidden = nextOffset === null;
+				historyMore.textContent = 'Показать ещё';
+				historyStatus.textContent = historyList.children.length ? '' : 'Нет доступных статей в истории чтения.';
+			} catch {
+				if ( ! isCurrent() ) return;
+				historyStatus.textContent = 'Не удалось загрузить историю чтения.';
+				historyMore.hidden = false;
+				historyMore.textContent = 'Повторить';
+			} finally {
+				if ( historyController === request ) {
+					historyController = null;
+					historyMore.disabled = false;
+				}
+			}
+		}
+
 		async function loadFavorites() {
 			if ( ! sessionActive || favoritesController || ! favoritesStatus ) return;
 			// A focus refresh keeps the form visible, but the cookie may have changed.
@@ -387,7 +492,7 @@
 				const query = cursor ? `?cursor=${ encodeURIComponent( cursor ) }` : '';
 				const result = await readAccount( `/reader-api/v1/favorites${ query }`, {
 					signal: requestController.signal, isCurrent, maxLength: 65536,
-					headers: { 'X-Reader-Favorites-Cursor': 'v1' },
+					headers: { 'X-Reader-Favorites-Cursor': 'v1', 'X-Reader-Favorites-Search': encodeURIComponent( search?.value.trim() || '' ) },
 				} );
 				if ( ! result || ! isCurrent() ) return;
 				const { response, data } = result;
@@ -671,7 +776,10 @@
 			favoritesConfirmed = true;
 			// Text that waited for the sign-in is worth showing first.
 			if ( ! wasActive && profileEditor.isDirty() ) selectTab( 'settings' );
-			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
+			if ( historyPanel && ! historyPanel.hidden ) {
+				resetHistory();
+				void loadHistory();
+			} else if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
 			void refreshAdministrator();
 		}
 
@@ -786,7 +894,16 @@
 		} );
 		root.querySelector( '[data-reader-open-editor]' ).addEventListener( 'click', () => openTab( 'settings', true ) );
 		favoritesMore?.addEventListener( 'click', () => { void loadFavorites(); } );
-		search?.addEventListener( 'input', renderFavorites );
+		historyMore?.addEventListener( 'click', () => { void loadHistory(); } );
+		search?.addEventListener( 'input', () => {
+			resetFavoritesPagination();
+			favoritesRows = [];
+			favoritesLoaded = false;
+			favoritesList.replaceChildren();
+			favoritesMore.hidden = true;
+			favoritesStatus.textContent = 'Ищем…';
+			searchTimer = window.setTimeout( loadFavorites, 300 );
+		} );
 		for ( const tab of tabs ) {
 			tab.addEventListener( 'click', () => openTab( tab.dataset.readerTab ) );
 			tab.addEventListener( 'keydown', event => {

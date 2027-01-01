@@ -294,7 +294,8 @@ echo json_encode($out);'''
         # channel links, a repeat button, the question about unsaved text and marks that stay during a check.
         # Text that survives an expired session and small pictures in comments (same day) took about 5 KB,
         # 2.7 KB of it the shared image-fit.js.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 262_200)
+        # The private history tab, save action and search across bookmark pages add 6 KB to the account only.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 268_200)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]

@@ -133,7 +133,7 @@
 		this.id = 'hss-' + ( ++uid );
 		this.timer = 0;
 		this.serial = 0;
-		this.tab = 'posts';
+		this.tab = 'all';
 		this.data = null;
 		this.active = -1;
 		this.panel = el( 'div', 'hss' + ( this.options.dark ? ' hss--dark' : '' ) );
@@ -162,6 +162,11 @@
 		var self = this;
 		this.input.addEventListener( 'input', function () {
 			window.clearTimeout( self.timer );
+			self.serial++;
+			self.data = null;
+			self.panel.textContent = '';
+			self.active = -1;
+			self.input.removeAttribute( 'aria-activedescendant' );
 			self.timer = window.setTimeout( function () { self.run(); }, DELAY );
 		} );
 		this.input.addEventListener( 'focus', function () {
@@ -169,6 +174,9 @@
 				self.renderIdle();
 			} else if ( self.data ) {
 				self.open();
+			} else {
+				window.clearTimeout( self.timer );
+				self.run();
 			}
 		} );
 		keyHandlers.set( this.input, function ( event ) { self.onKey( event ); } );
@@ -189,6 +197,9 @@
 	};
 
 	Surface.prototype.close = function () {
+		window.clearTimeout( this.timer );
+		this.serial++;
+		this.panel.classList.remove( 'is-loading' );
 		this.panel.hidden = true;
 		this.input.setAttribute( 'aria-expanded', 'false' );
 		this.input.removeAttribute( 'aria-activedescendant' );
@@ -210,27 +221,61 @@
 			return;
 		}
 		this.panel.classList.add( 'is-loading' );
-		request( query, 'all', 0 ).then( function ( data ) {
+		this.status.textContent = 'Ищем…';
+		this.open();
+		var selected = findClass( query );
+		request( selected ? selected.name : query, 'all', 0 ).then( function ( data ) {
 			if ( serial !== self.serial ) {
 				return;
 			}
 			self.panel.classList.remove( 'is-loading' );
-			if ( ! data.ready ) {
-				self.close();
-				return;
-			}
-			self.data = data;
-			if ( 'decks' === self.tab && ! ( data.counts && data.counts.decks ) ) {
-				self.tab = 'posts';
-			}
+			self.data = data.ready ? data : { q: query, unavailable: true };
+			self.tab = 'all';
 			self.render();
 		} ).catch( function () {
 			if ( serial === self.serial ) {
 				self.panel.classList.remove( 'is-loading' );
-				self.close();
+				self.data = { q: query, unavailable: true };
+				self.render();
 			}
 		} );
 	};
+
+	// Reuse the header's translated class names and its current deck routes.
+	function findClass( query ) {
+		var key = fold( query ).replace( /[ -]/g, '' );
+		var links = document.querySelectorAll( '#hs-hdr .hs-hdr__crest[href*="/hearthstone-top-decks/"]' );
+		for ( var i = 0; i < links.length; i++ ) {
+			var icon = links[ i ].querySelector( '.hs-nav-ico' );
+			var match = icon && icon.className.match( /hs-nav-ico--cls-([a-z]+)\b/ );
+			var name = links[ i ].textContent.trim();
+			if ( match && ( key === match[ 1 ] || key === fold( name ).replace( / /g, '' ) ) ) {
+				return { id: match[ 1 ], name: name, url: links[ i ].getAttribute( 'href' ) };
+			}
+		}
+		return null;
+	}
+
+	// The article index may have corrected a card or hero name. Preserve the original in catalogues.
+	function catalogues( query ) {
+		var box = el( 'div', 'hss-chips' );
+		var encoded = encodeURIComponent( query );
+		var selected = findClass( query );
+		var routes = selected ? [
+			[ 'Колоды: ' + selected.name, selected.url ],
+			[ 'Карты: ' + selected.name, '/library/?class=' + selected.id ]
+		] : [
+			[ 'Карты', '/library/wild/?q=' + encoded ],
+			[ 'Герои БГ', '/battleground/heroes/#q=' + encoded ],
+			[ 'Существа БГ', '/library/battlegrounds/minions/?q=' + encoded ]
+		];
+		routes.forEach( function ( item ) {
+			var link = el( 'a', 'hss-chip hss-chip--section', item[ 0 ] );
+			link.href = item[ 1 ];
+			box.appendChild( link );
+		} );
+		return box;
+	}
 
 	Surface.prototype.renderIdle = function () {
 		var self = this;
@@ -273,9 +318,10 @@
 		var query = data.used || data.q;
 		this.panel.textContent = '';
 		this.active = -1;
-		if ( data.used ) {
+		this.input.removeAttribute( 'aria-activedescendant' );
+		if ( data.used || fold( query ) !== fold( this.input.value.trim() ) ) {
 			var note = el( 'p', 'hss-note', 'Показаны результаты по запросу ' );
-			note.appendChild( el( 'b', '', '«' + data.used + '»' ) );
+			note.appendChild( el( 'b', '', '«' + query + '»' ) );
 			this.panel.appendChild( note );
 		}
 		if ( data.sections && data.sections.length ) {
@@ -291,24 +337,32 @@
 			} );
 			this.panel.appendChild( sections );
 		}
+		var typed = this.input.value.trim();
 		if ( ! counts.posts && ! counts.decks ) {
-			var empty = el( 'p', 'hss-empty', 'Ничего не нашли по «' + data.q + '». Проверьте написание или откройте раздел:' );
-			this.panel.appendChild( empty );
-			this.panel.appendChild( this.shortcuts() );
-			this.status.textContent = 'Ничего не найдено';
+			var message = data.unavailable ? 'Подсказки недоступны. Попробуйте обычный поиск.' : 'Статей и колод не нашли. Проверьте другие разделы.';
+			this.panel.appendChild( el( 'p', 'hss-empty', message ) );
+			this.panel.appendChild( catalogues( typed ) );
+			if ( data.unavailable ) {
+				var fallback = el( 'a', 'hss-all', 'Искать на сайте' );
+				fallback.href = '/?s=' + encodeURIComponent( typed );
+				this.panel.appendChild( fallback );
+			}
+			this.status.textContent = message;
 			this.open();
 			return;
 		}
 		var tabs = el( 'div', 'hss-tabs' );
-		tabs.setAttribute( 'role', 'tablist' );
-		[ [ 'posts', 'Статьи' ], [ 'decks', 'Колоды' ] ].forEach( function ( tab ) {
+		tabs.setAttribute( 'role', 'group' );
+		tabs.setAttribute( 'aria-label', 'Тип результатов' );
+		[ [ 'all', 'Все' ], [ 'posts', 'Статьи' ], [ 'decks', 'Колоды' ] ].forEach( function ( tab ) {
 			var count = counts[ tab[ 0 ] ] || 0;
 			var button = el( 'button', 'hss-tab', tab[ 1 ] + ' ' );
 			button.type = 'button';
-			button.setAttribute( 'role', 'tab' );
-			button.setAttribute( 'aria-selected', String( self.tab === tab[ 0 ] ) );
-			button.appendChild( el( 'span', 'hss-count', count > 99 ? '99+' : String( count ) ) );
-			button.disabled = ! count;
+			button.setAttribute( 'aria-pressed', String( self.tab === tab[ 0 ] ) );
+			if ( 'all' !== tab[ 0 ] ) {
+				button.appendChild( el( 'span', 'hss-count', count > 99 ? '99+' : String( count ) ) );
+				button.disabled = ! count;
+			}
 			button.addEventListener( 'click', function () {
 				self.tab = tab[ 0 ];
 				self.render();
@@ -317,27 +371,39 @@
 			tabs.appendChild( button );
 		} );
 		this.panel.appendChild( tabs );
+		this.panel.appendChild( catalogues( typed ) );
 		var list = el( 'div', 'hss-list' );
 		list.setAttribute( 'role', 'listbox' );
 		list.id = this.id + '-list';
-		( data[ this.tab ] || [] ).forEach( function ( item ) {
-			list.appendChild( self.item( item, query ) );
+		var mixed = 'all' === this.tab;
+		( mixed ? [ 'posts', 'decks' ] : [ this.tab ] ).forEach( function ( type ) {
+			var items = data[ type ] || [];
+			if ( ! items.length ) {
+				return;
+			}
+			if ( mixed ) {
+				list.appendChild( el( 'p', 'hss-caption', 'posts' === type ? 'Статьи' : 'Колоды' ) );
+				items = items.slice( 0, 2 );
+			}
+			items.forEach( function ( item ) {
+				list.appendChild( self.item( item, query, type ) );
+			} );
 		} );
 		this.list = list;
 		this.panel.appendChild( list );
-		if ( 'posts' === this.tab ) {
-			var all = el( 'a', 'hss-all', 'Все результаты по «' + query + '»' );
+		if ( 'decks' !== this.tab && counts.posts ) {
+			var all = el( 'a', 'hss-all', 'Все статьи по «' + query + '»' );
 			all.href = data.used ? '/?s=' + encodeURIComponent( data.used ) : data.all_url;
 			this.panel.appendChild( all );
-		} else if ( counts.decks > ( data.decks || [] ).length ) {
+		} else if ( ! mixed && counts.decks > ( data.decks || [] ).length ) {
 			this.panel.appendChild( this.moreButton() );
 		}
 		this.status.textContent = 'Статей: ' + ( counts.posts || 0 ) + ', колод: ' + ( counts.decks || 0 );
 		this.open();
 	};
 
-	Surface.prototype.item = function ( item, query ) {
-		var link = el( 'a', 'hss-item' + ( 'decks' === this.tab ? ' hss-item--deck' : '' ) );
+	Surface.prototype.item = function ( item, query, type ) {
+		var link = el( 'a', 'hss-item' + ( 'decks' === type ? ' hss-item--deck' : '' ) );
 		link.href = item.url;
 		link.id = this.id + '-o' + ( ++uid );
 		link.setAttribute( 'role', 'option' );
@@ -376,7 +442,7 @@
 					return;
 				}
 				( data.decks || [] ).forEach( function ( item ) {
-					self.list.appendChild( self.item( item, self.data.used || self.data.q ) );
+					self.list.appendChild( self.item( item, self.data.used || self.data.q, 'decks' ) );
 				} );
 				if ( data.more ) {
 					button.disabled = false;
@@ -479,9 +545,10 @@
 			return;
 		}
 		function close() {
+			surface.close();
 			document.body.classList.remove( 'td-search-opened' );
 		}
-		new Surface( input, results, { dark: true, onEscape: close } );
+		var surface = new Surface( input, results, { dark: true, onEscape: close } );
 		if ( button ) {
 			clickHandlers.set( button, function ( event ) {
 				event.preventDefault();

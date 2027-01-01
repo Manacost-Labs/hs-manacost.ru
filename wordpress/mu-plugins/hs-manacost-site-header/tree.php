@@ -472,6 +472,10 @@ return array(
 			'url'   => '/hearthstone-top-decks/',
 		),
 		array(
+			'label' => 'Мета',
+			'url'   => $hs_header_meta ? '/meta/' : '/category/meta-game/',
+		),
+		array(
 			'label' => 'Сборки БГ',
 			'url'   => '/battleground/games/',
 		),

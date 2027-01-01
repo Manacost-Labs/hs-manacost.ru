@@ -548,7 +548,7 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 	({ context, page } = await open(`${base}/`, w, h, m));
 	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
 	if (m) {
-		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 3 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5)), `All three quick links are in view at ${w}px`);
+		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 4 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5 && a.offsetHeight >= 44)), `All four quick links are in view at ${w}px`);
 	}
 	if (!m) {
 		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the five sections must end before VIP.
@@ -575,14 +575,42 @@ await searchPhone.setContent(`<meta name="viewport" content="width=device-width,
 		.td-search-wrap-mob .td-drop-down-search { visibility: hidden; opacity: 0 }
 		.td-search-opened .td-drop-down-search { visibility: visible !important; opacity: 1; transition: all .5s ease .3s }
 	</style>
+	<nav id="hs-hdr"><a class="hs-hdr__crest" href="/hearthstone-top-decks/mag/"><span class="hs-nav-ico hs-nav-ico--cls-mage"></span>Маг</a></nav>
 	<button id="td-header-search-button-mob">Поиск</button>
 	<div class="td-search-wrap-mob"><div class="td-drop-down-search">
 		<form><input id="td-header-search-mob" type="text"><div id="td-aj-search-mob"></div></form>
 	</div></div>`);
 await searchPhone.addStyleTag({ path: 'wordpress/mu-plugins/hs-manacost-search/search.css' });
+await searchPhone.evaluate(() => { window.hsSearch = { endpoint: 'https://search.invalid/suggest' }; });
 await searchPhone.addScriptTag({ path: 'wordpress/mu-plugins/hs-manacost-search/search.js' });
 await searchPhone.locator('#td-header-search-button-mob').press('Enter');
 check(await searchPhone.evaluate(() => document.activeElement.id === 'td-header-search-mob'), 'Focus mobile search before the fade completes');
+await searchPhone.route('https://search.invalid/**', route => {
+	const q = new URL(route.request().url()).searchParams.get('q');
+	const posts = q.toLowerCase() === 'маг' ? [{ title: 'Гайд по Магу', url: '/guide/' }] : [];
+	const decks = [{ title: 'Темпо Маг', url: '/deck/' }];
+	return route.fulfill({ json: { ready: true, q, posts, decks, counts: { posts: posts.length, decks: 1 }, all_url: '/?s=mag' }, headers: { 'Access-Control-Allow-Origin': '*' } });
+});
+const field = searchPhone.getByRole('combobox');
+await field.fill('Mage');
+await searchPhone.locator('a[href="/library/?class=mage"]').waitFor({ timeout: 2000 });
+check(await searchPhone.getByText('Колоды: Маг').isVisible(), 'An English class query opens the Russian deck catalogue');
+await field.fill('маг');
+await searchPhone.getByText('Гайд по Магу').waitFor({ timeout: 3000 });
+check(await searchPhone.getByText('Темпо Маг').isVisible(), 'Both kinds of matches appear on first input');
+await searchPhone.getByRole('button', { name: /Колоды 1/ }).click();
+check(!await searchPhone.getByText('Гайд по Магу').count(), 'Only decks after filtering');
+await field.fill('Маг & лёд');
+await searchPhone.locator('a[href*="library/wild/"]').filter({ hasText: 'Карты' }).waitFor({ timeout: 3000 });
+await searchPhone.waitForFunction(() => document.querySelector('a[href*="library/wild/"]')?.getAttribute('href').endsWith(encodeURIComponent('Маг & лёд')));
+check(await searchPhone.getByText('Темпо Маг').isVisible(), 'Deck-only results stay visible');
+check((await searchPhone.getByText('Герои БГ').getAttribute('href')) === '/battleground/heroes/#q=' + encodeURIComponent('Маг & лёд'), 'Keep the typed hero query');
+await field.press('ArrowDown');
+check(await field.getAttribute('aria-activedescendant'), 'Suggestions respond to keyboard navigation');
+await searchPhone.route('https://search.invalid/**', route => route.abort());
+await field.fill('запасной поиск');
+await searchPhone.getByText('Искать на сайте').waitFor({ timeout: 2000 });
+check((await searchPhone.getByText('Искать на сайте').getAttribute('href')) === '/?s=' + encodeURIComponent('запасной поиск'), 'Full search survives a failed suggestion request');
 await searchPhone.keyboard.press('Escape');
 check(await searchPhone.evaluate(() => !document.body.classList.contains('td-search-opened')), 'Escape closes mobile search immediately');
 await searchPhone.close();

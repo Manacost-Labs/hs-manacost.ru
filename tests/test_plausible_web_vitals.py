@@ -26,6 +26,8 @@ class PlausibleWebVitalsTest(unittest.TestCase):
         function remove_action($tag, $callback, $priority = 10) {{
             $GLOBALS['removed_actions'][] = [$tag, $callback, $priority];
         }}
+        function plugins_url($path, $file) {{ return '/' . $path; }}
+        function wp_enqueue_script($handle, $url, ...$args) {{ $GLOBALS['assets'][] = $url; }}
         function is_admin() {{ return false; }}
         function is_singular($type = '') {{ return false; }}
         function is_page() {{ return false; }}
@@ -49,7 +51,7 @@ class PlausibleWebVitalsTest(unittest.TestCase):
         }}
         Manacost_Web_Vitals::render();
         $html = ob_get_clean();
-        echo json_encode(['html' => $html, 'removed' => $GLOBALS['removed_actions']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo json_encode(['assets' => $GLOBALS['assets'] ?? [], 'html' => $html, 'removed' => $GLOBALS['removed_actions']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         """
         completed = subprocess.run(
             [PHP_BINARY, "-r", script],
@@ -81,6 +83,67 @@ class PlausibleWebVitalsTest(unittest.TestCase):
         self.assertNotIn('location.href', result)
         self.assertNotIn('localStorage', result)
         self.assertNotIn('document.cookie', result)
+
+    def test_reading_time_skips_background_and_idle_and_keeps_guest_weights_local(self):
+        result = self.render(host="hs-manacost.ru", environment="production")
+        self.assertIn("/plausible-analytics/reading.js", result["assets"])
+        self.assertFalse(self.render(host="test.hs-manacost.ru", environment="staging")["assets"])
+        script = ROOT / "wordpress/mu-plugins/plausible-analytics/reading.js"
+        harness = """
+const assert = require('node:assert/strict');
+const store = new Map(), events = [];
+const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v), removeItem: k => store.delete(k)};
+function visit(cookie = '', hidden = false, home = false) {
+    const handlers = {}, listen = (k,f) => {handlers[k] = f};
+    let now = 0, tick;
+    const window = {addEventListener:listen, dispatchEvent(){}, plausible:(name, {props}) => events.push([name, props])};
+    const input = {addEventListener:listen};
+    const document = {cookie, hidden, addEventListener:listen,
+        createElement: tag => tag === 'label' ? {append(){}} : input, querySelector: s => s === 'script[data-reading-kind]' ?
+        {dataset: {readingTopics:'mage-hearthstone polya-srazhenij', readingKind:'article'}} : home ? {before(){}} : null};
+    require('node:vm').runInNewContext(require('fs').readFileSync(process.argv[1],'utf8'), {
+        window, document, navigator:{}, localStorage, location:{pathname:'/guide/',search:'',hash:''},
+        performance:{now:()=>now}, setInterval:f=>{tick=f}, clearInterval(){}, Event
+    });
+    return {input, window, handlers, document, advance(ms){now+=ms; tick?.();}};
+}
+let p = visit('', true);
+p.advance(120000);
+assert.equal(events.length,0);
+p.document.hidden = false;
+p.handlers.visibilitychange();
+p.advance(15000);
+assert.equal(events.length,1);
+assert.equal(events[0][1].hero_class, 'mage-hearthstone');
+assert.equal(events[0][1].seconds, '15');
+assert.equal(store.size,0);
+p.advance(90000);
+assert.equal(events.length,1);
+p.handlers.scroll();
+p.advance(15000);
+assert.equal(events.at(-1)[1].seconds,'60');
+assert.equal(events.length,2);
+store.set('hs-interest-opt-in','1');
+p = visit();
+p.advance(15000);
+assert.ok(p.window.hsReadingInterests()['mage-hearthstone'] > 0);
+const before = JSON.stringify([...store]);
+visit('mc_reader_signed_in=1').advance(15000);
+assert.equal(JSON.stringify([...store]),before);
+const count = events.length;
+visit('hs_reading_paused=1').advance(60000);
+assert.equal(events.length,count);
+assert.ok(!JSON.stringify(events).includes('/guide/'));
+const paused = visit('hs_reading_paused=1', false, true);
+assert.equal(paused.input.checked,true);
+assert.equal(paused.input.disabled,false);
+paused.input.checked = false;
+paused.handlers.change();
+assert.equal(paused.input.disabled,true);
+assert.equal(store.size,0);
+assert.deepEqual(Object.keys(p.window.hsReadingInterests()), []);
+"""
+        subprocess.run(["node", "-e", harness, str(script)], check=True, timeout=10)
 
     def test_observers_measure_foreground_sessions_and_flush_once(self) -> None:
         html = self.render(host="hs-manacost.ru", environment="production")["html"]

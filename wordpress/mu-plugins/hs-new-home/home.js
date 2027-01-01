@@ -16,7 +16,7 @@
 	var favoriteClass = '';
 	var missed = all( '[data-hsh-missed] [data-id]' );
 	var relatedHidden = false;
-	// Bookmarks of the account: article id → when it was added.
+	// Account marks live only for this page. False also overrides an in-flight list response.
 	var account = {};
 	var toastTimer;
 
@@ -82,29 +82,17 @@
 		count.hidden = signed || ! local.length;
 	}
 
-	// The account's list this tab has read to the end, or null.
-	function known() {
-		try {
-			return JSON.parse( w.sessionStorage.getItem( 'hs-home-account' ) );
-		} catch ( err ) {
-			return null;
-		}
-	}
-
-	function know( list ) {
-		try {
-			w.sessionStorage.setItem( 'hs-home-account', JSON.stringify( list ) );
-		} catch ( err ) {
-			// No room or not allowed: the next page reads the list again.
-		}
+	// Retire the previous tab cache. A signed-in cookie cannot identify the account.
+	try {
+		w.sessionStorage.removeItem( 'hs-home-account' );
+	} catch ( err ) {
+		// Storage may be disabled.
 	}
 
 	// The sign-in has ended: only the bookmarks of this browser are left.
 	function signedOut() {
 		signed = false;
-		account = {};
 		refreshReading();
-		know( null );
 	}
 
 	function idOf( node ) {
@@ -149,6 +137,7 @@
 	}
 
 	function toggle( button ) {
+		var version = readingVersion;
 		var id = idOf( button );
 		var card = button.closest( '[data-id]' );
 		var save = ! has( id );
@@ -163,7 +152,7 @@
 			if ( save && has( id ) ) {
 				toast( 'Добавлено в закладки' );
 			}
-			paint();
+			recommend();
 			return;
 		}
 		if ( button.getAttribute( 'aria-busy' ) === 'true' ) {
@@ -171,13 +160,16 @@
 		}
 		button.setAttribute( 'aria-busy', 'true' );
 		change( id, save ).then( function ( already ) {
-			account[ id ] = save ? Date.now() : 0;
-			if ( known() ) {
-				know( account );
+			if ( version !== readingVersion ) {
+				return;
 			}
+			account[ id ] = save;
 			drop( id );
 			toast( save ? ( already ? 'Уже в закладках' : 'Добавлено в закладки' ) : 'Убрано из закладок' );
 		} ).catch( function ( status ) {
+			if ( version !== readingVersion ) {
+				return;
+			}
 			if ( status === 401 ) {
 				signedOut();
 				if ( save || has( id ) ) {
@@ -190,58 +182,46 @@
 			toast( 'Не получилось. Попробуйте ещё раз' );
 		} ).then( function () {
 			button.removeAttribute( 'aria-busy' );
-			paint();
+			recommend();
 		} );
 	}
 
-	// The account's list, newest first: an old bookmark may be anywhere in it. A tab reads it whole once; then the
-	// first page is enough while its last bookmark is the one this tab knows. The limit leaves the reader's other
-	// requests room under the 120 a minute the service allows.
-	function load( cursor, left ) {
+	// Keep the same page limit to leave room for other Reader requests.
+	function load( cursor, left, version ) {
 		return request( cursor ? '?cursor=' + encodeURIComponent( cursor ) : '', { headers: { 'X-Reader-Favorites-Cursor': 'v1' } } ).then( function ( answer ) {
-			if ( answer.status === 401 ) {
+			if ( answer.status === 401 && version === readingVersion ) {
 				signedOut();
 			}
 			return answer.ok ? answer.json() : {};
 		} ).then( function ( page ) {
-			var items = page.items || [];
-			var last = items[ items.length - 1 ];
-			var old = cursor ? null : known();
-			var more = page.nextCursor;
-			items.forEach( function ( item ) {
-				account[ item.postId ] = item.createdAt || 1;
+			if ( version !== readingVersion || ! Array.isArray( page.items ) ) {
+				return;
+			}
+			page.items.forEach( function ( item ) {
+				if ( Number.isSafeInteger( item.postId ) && item.postId > 0 && account[ item.postId ] === undefined ) {
+					account[ item.postId ] = true;
+				}
 			} );
-			if ( more && old && last && last.createdAt && old[ last.postId ] === last.createdAt ) {
-				Object.keys( old ).forEach( function ( id ) {
-					if ( old[ id ] < last.createdAt ) {
-						account[ id ] = old[ id ];
-					}
-				} );
-				more = null;
-			} else if ( more && old ) {
-				// The known list is of no use: until this read ends, nothing may pass for a whole one.
-				know( null );
-			}
-			paint();
-			if ( more && left ) {
-				return load( more, left - 1 );
-			}
-			if ( page.items ) {
-				know( account );
+			if ( page.nextCursor && left ) {
+				paint();
+				return load( page.nextCursor, left - 1, version );
 			}
 		} );
 	}
 
 	// Bookmarks made before signing in move to the account one by one; a refused one stays here.
-	function move() {
+	function move( version ) {
 		return local.slice().reduce( function ( chain, item ) {
 			return chain.then( function () {
-				return signed ? change( item.id, true ).then( function () {
-					account[ item.id ] = Date.now();
+				return signed && version === readingVersion ? change( item.id, true ).then( function () {
+					if ( version !== readingVersion ) {
+						return;
+					}
+					account[ item.id ] = true;
 					drop( item.id );
 				} ).catch( function () {} ) : null;
 			} );
-		}, Promise.resolve() ).then( paint );
+		}, Promise.resolve() ).then( recommend );
 	}
 
 	function listSaved() {
@@ -282,27 +262,84 @@
 		} );
 	}
 
-	// Match recent reads against public card tags. Never store account history in the browser.
+	// Only public categories already present on this page can contribute.
+	var pool = root.querySelector( '[data-hsh-pool]' );
+	var articles = new Map();
+	all( '[data-tags]' ).concat( pool ? all( '[data-tags]', pool.content ) : [] ).forEach( function ( card ) {
+		articles.set( idOf( card ), card.dataset.tags.split( ' ' ) );
+	} );
+
 	function interests() {
-		if ( ! signed ) {
-			return read( 'hs-home-tastes' );
+		// Each source contributes at most ten points. An explicit class beats both combined.
+		var reading = new Map();
+		var saved = new Map();
+		function add( weights, tag, weight ) {
+			weights.set( tag, Math.min( 10, ( weights.get( tag ) || 0 ) + weight ) );
 		}
-		var tags = {};
-		var pool = root.querySelector( '[data-hsh-pool]' );
-		all( '[data-tags]' ).concat( pool ? all( '[data-tags]', pool.content ) : [] ).forEach( function ( card ) {
-			tags[ idOf( card ) ] = card.dataset.tags.split( ' ' );
+		if ( signed ) {
+			opened.forEach( function ( id, index ) {
+				( articles.get( id ) || [] ).forEach( function ( tag ) {
+					add( reading, tag, 4 / ( 1 + index / 8 ) );
+				} );
+			} );
+		} else {
+			read( 'hs-home-tastes' ).slice( 0, 12 ).forEach( function ( tag, index ) {
+				add( reading, tag, 4 / ( 1 + index / 4 ) );
+			} );
+		}
+		articles.forEach( function ( tags, id ) {
+			if ( has( id ) ) {
+				tags.forEach( function ( tag ) { add( saved, tag, 6 ); } );
+			}
 		} );
-		return opened.reduce( function ( list, id ) {
-			return list.concat( tags[ id ] || [] );
-		}, favoriteClass ? [ favoriteClass ] : [] ).slice( 0, 24 );
+		try {
+			var signals = w.hsReadingInterests ? w.hsReadingInterests() : {};
+			Object.keys( signals ).forEach( function ( tag ) {
+				var weight = signals[ tag ];
+				if ( Number.isFinite( weight ) && weight >= 1 && weight <= 10 ) {
+					add( reading, tag, weight );
+				}
+			} );
+		} catch ( err ) {
+			// Optional local interests may be unavailable.
+		}
+
+		return function ( card ) {
+			var tags = articles.get( idOf( card ) );
+			var preferred = favoriteClass && tags.includes( favoriteClass );
+			// The strongest common subject wins. Multiple labels for one mode count once.
+			function match( weights ) {
+				return Math.max.apply( null, tags.map( function ( tag, index ) {
+					return ( weights.get( tag ) || 0 ) * ( index ? 1 : 0.5 );
+				} ) );
+			}
+			var reads = match( reading );
+			var bookmarksScore = match( saved );
+			return {
+				card: card,
+				score: ( preferred ? 21 : 0 ) + reads + bookmarksScore,
+				reasons: [ preferred && 'любимый класс', bookmarksScore && 'закладки', reads && 'недавнее чтение' ].filter( Boolean ),
+			};
+		};
 	}
 
-	function fresh() {
+	function recommend() {
+		var focused = d.activeElement;
+		var rank = interests();
+		fresh( rank );
+		related( rank );
+		markOpened();
+		paint();
+		if ( focused && root.contains( focused ) && d.activeElement !== focused ) {
+			focused.focus( { preventScroll: true } );
+		}
+	}
+
+	function fresh( rank ) {
 		var box = root.querySelector( '[data-hsh-missed]' );
 		if ( ! box ) {
 			return;
 		}
-		var tastes = interests();
 		var period = Math.floor( Date.now() / 21600000 );
 		var groups = {};
 		var candidates = [];
@@ -315,10 +352,7 @@
 			var tier = ( card.hasAttribute( 'data-previous-patch' ) ? 2 : 0 ) + ( card.querySelector( '.hsh-vip' ) ? 1 : 0 );
 			var key = tier + '-' + tags[ 0 ];
 			var group = groups[ key ] || ( groups[ key ] = [] );
-			var matches = tastes.filter( function ( tag ) {
-				return tags.indexOf( tag ) !== -1;
-			} ).length;
-			group.push( { card: card, tier: tier, matches: matches, index: group.length } );
+			group.push( { card: card, tier: tier, matches: rank( card ).score, index: group.length } );
 		} );
 		// Rotate equally relevant guides within a mode, starting in weekly popularity order.
 		Object.keys( groups ).forEach( function ( key ) {
@@ -347,17 +381,27 @@
 		var version = ++readingVersion;
 		favoriteClass = '';
 		opened = signed ? [] : read( 'hs-home-opened' ).map( Number );
-		fresh();
-		related();
-		markOpened();
+		account = {};
+		recommend();
 		if ( ! signed ) {
 			return;
 		}
+		load( '', 49, version ).then( function () {
+			if ( signed && version === readingVersion ) {
+				recommend();
+				if ( local.length ) {
+					return move( version );
+				}
+			}
+		} ).catch( function () {} );
 		var controller = new AbortController();
 		var timer = w.setTimeout( function () { controller.abort(); }, 5000 );
 		w.fetch( '/reader-api/v1/reading-history', {
 			credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
 		} ).then( function ( response ) {
+			if ( response.status === 401 && version === readingVersion ) {
+				signedOut();
+			}
 			return response.ok ? response.json() : null;
 		} ).then( function ( data ) {
 			if ( version !== readingVersion || ! data || ! Array.isArray( data.postIds ) ) {
@@ -376,49 +420,38 @@
 			opened = data.postIds.slice( 0, 100 ).filter( function ( id ) {
 				return Number.isSafeInteger( id ) && id > 0;
 			} );
-			fresh();
-			related();
-			markOpened();
-			paint();
+			recommend();
 		} ).catch( function () {
 			// A temporary failure leaves the public selection available.
 		} ).finally( function () { w.clearTimeout( timer ); } );
 	}
 
-	// Articles on the subjects this reader opens here most often.
-	function related() {
+	function related( rank ) {
 		var box = root.querySelector( '[data-hsh-related]' );
-		var pool = root.querySelector( '[data-hsh-pool]' );
-		if ( ! box || ! pool ) {
-			return;
-		}
-		var tastes = interests();
-		var grid = box.querySelector( '.hsh-grid' );
-		grid.replaceChildren();
-		box.hidden = true;
-		if ( relatedHidden || ! tastes.length ) {
+		if ( ! box || ! pool || relatedHidden ) {
 			return;
 		}
 		var cards = all( '[data-id]', pool.content ).filter( function ( card ) {
-			return ! isOpened( card );
-		} ).map( function ( card, index ) {
-			var tags = card.getAttribute( 'data-tags' ).split( ' ' );
-			return { card: card, index: index, score: tastes.filter( function ( tag ) {
-				return tags.indexOf( tag ) !== -1;
-			} ).length };
-		} ).filter( function ( item ) {
+			return ! isOpened( card ) && ! articles.get( idOf( card ) ).includes( 'pot' );
+		} ).map( rank ).filter( function ( item ) {
 			return item.score > 0;
 		} ).sort( function ( a, b ) {
-			return b.score - a.score || a.index - b.index;
+			return b.score - a.score;
 		} ).slice( 0, 4 );
-		if ( cards.length < 4 ) {
-			return;
-		}
-		cards.forEach( function ( item ) {
-			grid.appendChild( d.importNode( item.card, true ) );
+		var grid = box.querySelector( '.hsh-grid' );
+		var reasons = new Set();
+		var existing = all( '[data-id]', grid );
+		var nodes = cards.map( function ( item ) {
+			item.reasons.forEach( function ( reason ) { reasons.add( reason ); } );
+			return existing.find( function ( card ) {
+				return idOf( card ) === idOf( item.card );
+			} ) || d.importNode( item.card, true );
 		} );
-		box.querySelector( '[data-hsh-related-note]' ).textContent = 'По статьям, которые вы открывали';
-		box.hidden = false;
+		if ( nodes.length !== existing.length || nodes.some( function ( node, i ) { return node !== existing[ i ]; } ) ) {
+			grid.replaceChildren.apply( grid, nodes );
+		}
+		box.querySelector( '[data-hsh-related-note]' ).textContent = 'Что учли: ' + Array.from( reasons ).join( ', ' );
+		box.hidden = ! cards.length;
 	}
 
 	/* Dialogs and tabs. */
@@ -513,10 +546,10 @@
 			another( node );
 		} else if ( node.hasAttribute( 'data-hsh-forget' ) ) {
 			relatedHidden = true;
-			if ( ! signed ) {
-				write( 'hs-home-tastes', [] );
-			}
-			node.closest( '[data-hsh-related]' ).hidden = true;
+			var shelf = node.closest( '[data-hsh-related]' );
+			shelf.hidden = true;
+			shelf.querySelector( '.hsh-grid' ).replaceChildren();
+			shelf.querySelector( '[data-hsh-related-note]' ).textContent = '';
 		} else if ( node.hasAttribute( 'data-hsh-random' ) ) {
 			var paths = JSON.parse( node.getAttribute( 'data-hsh-random' ) );
 			w.location.href = paths[ Math.floor( Math.random() * paths.length ) ];
@@ -562,7 +595,6 @@
 			local = bookmarks();
 			signed = /(?:^|;\s*)mc_reader_signed_in=1(?:;|$)/.test( d.cookie );
 			refreshReading();
-			paint();
 		}
 	} );
 
@@ -588,12 +620,9 @@
 		} );
 	}
 
-	refreshReading();
-	paint();
-	if ( signed ) {
-		load( '', 49 ).then( move ).catch( function () {} );
-	} else if ( known() ) {
-		// Signed out elsewhere: this tab forgets the account's list.
-		know( null );
+	w.addEventListener( 'hs-reading-interests', recommend );
+	if ( d.readyState === 'loading' ) {
+		d.addEventListener( 'DOMContentLoaded', recommend );
 	}
+	refreshReading();
 }( window, document ) );

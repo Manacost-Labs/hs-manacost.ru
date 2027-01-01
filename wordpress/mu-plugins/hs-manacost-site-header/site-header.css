@@ -1052,6 +1052,24 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	color: var(--hh-ico);
 }
 
+.hs-hdr .hs-hdr__search-name {
+	display: none;
+}
+
+@media (min-width: 375px) and (max-width: 1018px) {
+	.hs-hdr .hs-hdr__tools .hs-hdr__search {
+		inline-size: auto;
+		gap: 4px;
+		padding-inline: 4px 8px;
+	}
+
+	.hs-hdr .hs-hdr__search-name {
+		display: inline;
+		font-size: 15px;
+		font-weight: 700;
+	}
+}
+
 /* ---------- Phone and tablet ---------- */
 @media (max-width: 1018px) {
 	.hs-hdr .hs-hdr__home,
@@ -1169,7 +1187,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		block-size: 20px;
 	}
 
-	/* Second row: three links, always in view; on the narrowest phones it scrolls sideways inside itself. */
+	/* Second row: four links, always in view; on the narrowest phones it scrolls sideways inside itself. */
 	.hs-hdr .hs-hdr__quick {
 		display: flex;
 		box-sizing: border-box;
@@ -1210,7 +1228,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		white-space: nowrap;
 	}
 
-	/* All three stay in view down to 320px. */
+	/* All four stay in view down to 320px. */
 	@media (max-width: 359px) {
 		.hs-hdr .hs-hdr__qlink {
 			font-size: 14px;
