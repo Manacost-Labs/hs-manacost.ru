@@ -101,15 +101,27 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		}
 		$hero  = HS_Streamers_Parts::favourite( $view['favourites'] );
 		$desc  = null !== ( $player['followers'] ?? null ) ? HS_Streamers_Parts::followers( (int) $player['followers'] ) . ' на Twitch' : 'Twitch';
-		$image = '' === $hero ? self::list_art( 'standard' ) : array(
+		$image = '' === $hero ? self::list_art( 'standard' ) : self::hero_image( $hero, HS_Streamers_Parts::hero_art( $hero, $player['slug'] ) );
+		return self::masthead( $player['name'], HS_Streamers_Seo::trail(), $image, '', $desc, array(), HS_Streamers_Parts::avatar( $player, 88 ), '<dl class="hs-stream-facts">' . $list . '</dl>' );
+	}
+
+	/**
+	 * Head art of a profile: the skin in a scene of its class, or the class picture when the site has no skins yet.
+	 *
+	 * @param string $hero Class key.
+	 * @param string $src  Picture of the hero.
+	 * @return array<string,mixed>
+	 */
+	private static function hero_image( string $hero, string $src ): array {
+		$skin = 1 === preg_match( '~/512x/([A-Za-z0-9_]+)\.webp$~', $src, $found ) ? HS_Section_Masthead::hero_art( $found[1], $hero, $src ) : null;
+		return $skin ?? array(
 			'kind'   => 'class',
-			'src'    => HS_Streamers_Parts::hero_art( $hero, $player['slug'] ),
+			'src'    => $src,
 			'srcset' => '',
 			'sizes'  => '',
 			'width'  => 512,
 			'height' => 512,
 		);
-		return self::masthead( $player['name'], HS_Streamers_Seo::trail(), $image, '', $desc, array(), HS_Streamers_Parts::avatar( $player, 88 ), '<dl class="hs-stream-facts">' . $list . '</dl>' );
 	}
 
 	/**

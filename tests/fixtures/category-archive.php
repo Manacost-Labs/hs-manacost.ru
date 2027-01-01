@@ -762,6 +762,8 @@ $body = '</head><body><img src="' . $head['src'] . '"><img src="/x.webp" srcset=
 check( str_contains( $head['src'], '/heads/meta-960.webp' ), 'the meta page has its own picture' );
 $own_page = str_replace( 'https://example.test/p/heads/', 'https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/heads/', $body );
 check( $kept . $own_page === HS_Section_Masthead::drop_stale_hints( $stale . $kept . $own_page ), 'a page with its own head loses only hints for pictures it does not show' );
+$card_page = str_replace( '/heads/', '/scenes/', $own_page );
+check( $kept . $card_page === HS_Section_Masthead::drop_stale_hints( $stale . $kept . $card_page ), 'so does a page whose hero stands in a scene' );
 check( $stale . '</head><body>' === HS_Section_Masthead::drop_stale_hints( $stale . '</head><body>' ), 'other pages keep their hints' );
 check( null === HS_Section_Masthead::drop_stale_hints( null ), 'a foreign buffer value passes through' );
 

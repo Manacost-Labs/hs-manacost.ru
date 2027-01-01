@@ -1,10 +1,24 @@
 # Public navigation and image delivery
 
-The shared navigation stylesheet opts public documents into a 160 ms native
+The shared navigation stylesheet opts public documents into a 180 ms native
 cross-document fade. Links still perform ordinary document navigations; browser
 history, scroll restoration and server rendering retain their owners. Browsers
 without this API keep normal navigation. Reduced-motion preferences disable
 the fade. No speculative article rendering or analytics gating was introduced.
+
+Chromium starts the fade as soon as the new page has a body, often with the menu
+only. Until January 2027 most changes on a slow phone therefore faded into an
+empty page and the content then popped in. `hs-smooth-loading/first-screen.php`
+gives the id `hs-first-screen` to the first link after the first 340 elements
+behind the menu (the last link of a shorter page) in the page WP Rocket is about
+to store. A script in the head asks the browser to draw nothing before that link
+has arrived. It does so only for a reader who comes from a page of this site or
+for a prerendered page: a first visit, a reload and reduced motion wait for
+nothing, and after a second the wait ends in any case. On a phone slowed down four
+times 21 of 24 changes showed an empty page before and none after; the new page
+was complete about 0.1 s later. Pages that do not go through WP Rocket have no
+mark and change as before. Measure with copies of the pages without their
+speculation rules, or the prefetched original is used instead.
 
 Boosty creatives retain their original files and dimensions. The first-party
 renderer offers 400, 800 and original-width WebP files, with explicit responsive
@@ -52,6 +66,13 @@ It prints its rules inline in the head and a small script inline at the end.
   change; `href` is the address of the same choice. It also brings back the
   article blocks of the theme, which the theme leaves at 0.1 opacity.
 - Nothing is drawn over the old content while an answer is on its way.
+- A block that opens inside a page does not make the rest jump.
+  `window.hsUnfold(block, change)` lets what stands below slide to its place in
+  200 ms and fades the block in; with reduced motion it only calls `change`. Used
+  by the filters of the card library and of the deck feed.
+- `content-visibility: auto` needs the real height of the block, or the page jumps
+  when the block comes near. A short list does better without it: the twelve cards
+  of the Arena feed had 52–72 px too much.
 
 A page may be cached with either kind of lazy pictures, so check both. A WP
 Rocket picture leaves the skeleton in two independent ways, by this script and
@@ -67,6 +88,7 @@ links in `partner-placements.css` (none with reduced motion).
 python3 -m unittest tests.test_smooth_loading -v
 node tests/smooth-loading/browser.mjs
 HS_JQUERY=/path/to/jquery.min.js node tests/smooth-loading/failed.mjs
+node tests/smooth-loading/motion.mjs
 bash ops/integration/image-frame.sh
 ```
 

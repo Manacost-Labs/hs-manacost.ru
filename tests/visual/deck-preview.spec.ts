@@ -257,20 +257,26 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
     await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js' });
     await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
-    const moving = await page.getByRole('button', { name: 'Плитки' }).evaluate(button => {
+    const moving = await page.getByRole('button', { name: 'Плитки' }).evaluate(async button => {
       (button as HTMLButtonElement).click();
       const names = (element: Element) => document.getAnimations().filter(({ effect }) => (effect as KeyframeEffect).target === element);
       const mark = names(button).find(({ effect }) => (effect as KeyframeEffect).pseudoElement === '::before');
-      if (mark) { mark.pause(); mark.currentTime = 0; }
+      const tiles = names(document.querySelector('.deck-image--cards')!).map(animation => (animation as CSSAnimation).animationName);
+      if (mark) {
+        mark.pause();
+        await mark.ready;
+        mark.currentTime = 0;
+      }
       return {
         mark: getComputedStyle(button, '::before').transform,
-        tiles: names(document.querySelector('.deck-image--cards')!).map(animation => (animation as CSSAnimation).animationName),
+        tiles,
       };
     });
     if (motion === 'reduce') expect(moving).toEqual({ mark: 'none', tiles: [] });
     else {
       // It starts from the place of the previous button, on the left.
-      expect(Number(moving.mark.split(',')[4])).toBeLessThan(-20);
+      expect(moving.mark).not.toBe('none');
+      expect(await page.evaluate(transform => new DOMMatrixReadOnly(transform).m41, moving.mark)).toBeLessThan(-20);
       expect(moving.tiles).toEqual(['hs-deck-appear']);
     }
     await expect(page.locator('.is-switching')).toHaveCount(0);

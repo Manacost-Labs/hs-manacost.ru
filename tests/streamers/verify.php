@@ -215,6 +215,8 @@ check( ! str_contains( $snow_html, '>youtube.com<' ) && ! str_contains( $snow_ht
 check( str_contains( $snow_html, '>YouTube<' ) && str_contains( $snow_html, '>Telegram<' ) && str_contains( $snow_html, '>Discord<' ) && str_contains( $snow_html, '>Boosty<' ), 'Human social link labels missing' );
 check( preg_match( '/<h1[^>]*>.*Snow Ice.*<\/h1>.*class="hs-stream-facts"/s', $snow_html ) === 1, 'Profile masthead lacks the name or its numbers' );
 check( preg_match( '~hs-cat-head--class"><img class="hs-cat-head__art" src="[^"]+/art/class-[a-z]+\.webp" width="512" height="512"~', $snow_html ) === 1, 'The profile shows its own hero, not the head of the class' );
+$skin = ( new ReflectionMethod( HS_Streamers_Render::class, 'hero_image' ) )->invoke( null, 'mage', 'https://art.hearthstonejson.com/v1/512x/HERO_08c.webp' );
+check( 'own' === $skin['kind'] && str_contains( $skin['src'], '/scenes/mage-' ) && str_contains( $skin['hero'], 'src="https://art.hearthstonejson.com/v1/512x/HERO_08c.webp"' ), 'A skin stands in a scene of its class' );
 check( str_contains( $snow_html, 'id="hs-stream-decks"' ), 'Missing deck section, the target of the directory links' );
 check( preg_match( '/data-chart="rank".*?<polyline[^>]+points="([^"]+)"/s', $snow_html, $rank_match ) === 1, 'Missing date-based rank SVG chart' );
 // Verify real calendar-date spacing: 3 points at -9d, -2d, 0d -> gap1=7d (77.78%), gap2=2d (22.22%), so middle x must be ~777.8, NOT 500!

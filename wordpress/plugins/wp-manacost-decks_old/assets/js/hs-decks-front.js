@@ -1237,8 +1237,13 @@ jQuery(document).ready(function($) {
             const btn = $(this);
             const panel = $('#hs-advanced-filters');
             const expanded = btn.attr('aria-expanded') === 'true';
-            btn.attr('aria-expanded', expanded ? 'false' : 'true');
-            panel.prop('hidden', expanded);
+            const change = () => {
+                btn.attr('aria-expanded', expanded ? 'false' : 'true');
+                panel.prop('hidden', expanded);
+            };
+            // The decks below slide instead of jumping (hs-smooth-loading).
+            if (window.hsUnfold && panel.length) window.hsUnfold(panel.get(), change);
+            else change();
         });
 
         $('#hs-filter-reset').on('click', function() {
