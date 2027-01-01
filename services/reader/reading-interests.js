@@ -85,12 +85,15 @@ export function trackInterest(db, profileId, signal, now) {
 }
 
 function qualifiedReads(db, profileId, now, { table, since }) {
-  return db.prepare(`SELECT s.hero, s.topic, s.seconds, h.read_at, f.post_id IS NOT NULL AS saved
+  return db.prepare(`SELECT s.post_id, s.hero, s.topic, s.seconds, h.read_at, f.post_id IS NOT NULL AS saved
     FROM ${table} s JOIN reader_reading_history h USING(profile_id,post_id)
-    LEFT JOIN reader_article_favorites f ON f.profile_id=s.profile_id AND f.post_id=s.post_id
+    JOIN reader_profiles p ON p.id=s.profile_id
+    LEFT JOIN reader_article_favorites f ON f.issuer=p.issuer AND f.subject=p.subject
+      AND f.profile_id=s.profile_id AND f.post_id=s.post_id
       AND f.created_at>=?
-    WHERE s.profile_id=? AND s.seconds>0 AND h.read_at>? ORDER BY h.read_at DESC LIMIT 100`)
-    .all(since, profileId, now - retentionMs);
+    WHERE s.profile_id=? AND s.seconds IN (15,60) AND h.read_at>? AND h.read_at>=?
+    ORDER BY h.read_at DESC, h.rowid DESC LIMIT 100`)
+    .all(since, profileId, now - retentionMs, since);
 }
 
 function summarize(rows, now) {
@@ -149,7 +152,7 @@ function dailyActivity(rows) {
 
 // Only for the signed local endpoint. Never include IDs in CLI or account responses.
 export function adminReport(db, issuer, number, now) {
-  const profile = db.prepare('SELECT id, favorite_class FROM reader_profiles WHERE issuer=? AND public_number=?').get(issuer, number);
+  const profile = db.prepare('SELECT id, display_name, favorite_class FROM reader_profiles WHERE issuer=? AND public_number=?').get(issuer, number);
   if (!profile) return null;
   const state = reportState(db, profile.id);
   if (state.since == null) return null;
@@ -159,5 +162,31 @@ export function adminReport(db, issuer, number, now) {
   const readIds = db.prepare(`SELECT s.post_id FROM ${state.table} s JOIN reader_reading_history h USING(profile_id,post_id)
     WHERE s.profile_id=? AND h.read_at>? AND h.read_at>=? ORDER BY h.read_at DESC, h.rowid DESC LIMIT 100`)
     .all(profile.id, now - retentionMs, state.since).map(row => row.post_id);
-  return { number, favoriteClass: profile.favorite_class, ...summarize(rows, now), activity: dailyActivity(rows), readIds };
+  const reading = rows.map(row => ({ postId: row.post_id, date: new Date(row.read_at).toISOString().slice(0, 10),
+    seconds: row.seconds, saved: Boolean(row.saved) }));
+  return { number, nickname: profile.display_name, favoriteClass: profile.favorite_class,
+    ...summarize(rows, now), activity: dailyActivity(rows), readIds, reading };
+}
+
+// Apply recency after aggregation so shorter filters never shrink the 45-day totals.
+export function adminDirectory(db, issuer, { page, hero, days, sort }, now) {
+  const size = 20;
+  const rows = db.prepare(`SELECT p.public_number AS number, p.display_name AS nickname,
+      p.favorite_class AS favoriteClass, count(*) AS articles, count(f.post_id) AS saved,
+      count(DISTINCT h.read_at / 86400000) AS days, date(max(h.read_at) / 1000, 'unixepoch') AS lastDate
+    FROM reader_reading_history h JOIN reader_profiles p ON p.id=h.profile_id
+    LEFT JOIN reader_report_preferences r ON r.profile_id=p.id
+    LEFT JOIN reader_interest_consent c ON c.profile_id=p.id AND r.profile_id IS NULL
+    LEFT JOIN reader_report_signals s ON s.profile_id=p.id AND s.post_id=h.post_id AND r.started_at IS NOT NULL
+    LEFT JOIN reader_interest_signals l ON l.profile_id=p.id AND l.post_id=h.post_id AND c.granted_at IS NOT NULL
+    LEFT JOIN reader_article_favorites f ON f.issuer=p.issuer AND f.subject=p.subject
+      AND f.profile_id=p.id AND f.post_id=h.post_id AND f.created_at>=coalesce(r.started_at,c.granted_at)
+    WHERE p.issuer=? AND (?='' OR p.favorite_class=?) AND h.read_at>?
+      AND h.read_at>=coalesce(r.started_at,c.granted_at) AND coalesce(s.seconds,l.seconds) IN (15,60)
+    GROUP BY p.id HAVING max(h.read_at)>?
+    ORDER BY CASE ? WHEN 'articles' THEN count(*) WHEN 'saved' THEN count(f.post_id)
+      WHEN 'days' THEN count(DISTINCT h.read_at / 86400000) ELSE max(h.read_at) END DESC,
+      p.public_number LIMIT ? OFFSET ?`)
+    .all(issuer, hero, hero, now - retentionMs, now - days * day, sort, size + 1, (page - 1) * size);
+  return { readers: rows.slice(0, size), more: rows.length > size };
 }

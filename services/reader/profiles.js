@@ -11,6 +11,7 @@ export class ProfileConflictError extends Error {
 }
 
 const CLASSES = new Set(['death-knight', 'demon-hunter', 'druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior']);
+export const isFavoriteClass = value => CLASSES.has(value);
 const CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
 const FALLBACK_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 // Spaces, control characters and everything drawn as nothing: Hangul fillers, zero-width marks, the empty Braille cell.
@@ -175,7 +176,7 @@ export class ReaderProfiles {
     const displayName = text(input.displayName, { minimum: 2, maximum: 40, field: 'displayName' });
     if (!hasVisibleText(displayName)) throw new ProfileValidationError('displayName has no visible characters');
     const bio = text(bioText(input.bio), { minimum: 0, maximum: 280, allowNewline: true, field: 'bio' });
-    if (input.favoriteClass !== null && !CLASSES.has(input.favoriteClass)) throw new ProfileValidationError('favoriteClass invalid');
+    if (input.favoriteClass !== null && !isFavoriteClass(input.favoriteClass)) throw new ProfileValidationError('favoriteClass invalid');
     const current = this.row(subject);
     if (!current) throw new ProfileConflictError();
     const twitchUrl = includesSocials ? socialUrl(input.twitchUrl, 'twitch') : current.twitch_url;
