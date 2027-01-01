@@ -17,6 +17,7 @@ class ReaderAnalytics(unittest.TestCase):
                 self.assertEqual(lookup(case), expected)
 
     def test_lookup_and_recommendations(self):
+        self.assertEqual(json.loads(lookup('literal')), {'matches': [51]})
         self.assertEqual(json.loads(lookup('nickname')), {'matches': [42, 43]})
         data = json.loads(lookup('report'))['report']
         self.assertEqual(data['number'], 42)

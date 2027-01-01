@@ -52,7 +52,7 @@ final class HS_Reader_Analytics {
 				<?php wp_nonce_field( self::PAGE, 'hs_report_nonce', false ); ?>
 				<label for="hs-report-query">Номер профиля Reader или точный ник</label>
 				<div class="hs-report-search">
-					<input type="search" class="regular-text" id="hs-report-query" name="query" maxlength="41" required placeholder="Например, 123">
+					<input type="search" class="regular-text" id="hs-report-query" name="query" maxlength="81" required placeholder="Например, 123">
 					<button type="submit" class="button button-primary">Найти</button>
 				</div>
 				<p class="description">Номер указан в адресе профиля после /account/id. Для цифрового ника добавьте @ перед ником.</p>
@@ -70,8 +70,8 @@ final class HS_Reader_Analytics {
 			wp_send_json_error( null, 405 );
 		}
 		check_ajax_referer( self::PAGE, 'hs_report_nonce' );
-		$query = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['query'] ) ) ) : '';
-		$input = self::selector( $query );
+		$query = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? filter_var( wp_unslash( $_POST['query'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[^\p{Cc}]{1,81}\z/u' ) ) ) : '';
+		$input = self::selector( trim( (string) $query ) );
 		if ( ! $input ) {
 			wp_send_json_error( null, 400 );
 		}

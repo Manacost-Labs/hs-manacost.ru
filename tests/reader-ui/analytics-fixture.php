@@ -22,6 +22,7 @@ function wp_remote_post($url, $args) {
     if ($url !== 'http://127.0.0.1:18183/reader-internal/interest-report' || $args['redirection'] !== 0 ||
         $headers['Host'] !== 'hs-manacost.ru' || $headers['X-Reader-Signature'] !== hash_hmac('sha256', $payload, HS_MANACOST_READER_EDITORIAL_KEY)) exit('wrong transport');
     $in = json_decode($args['body'], true);
+    if ($in === ['nickname'=>'<Clan>42']) return '{"matches":[51]}';
     if ($in === ['nickname'=>'Тест']) return '{"matches":[42,43]}';
     if ($in !== ['number'=>42]) exit('wrong query');
     if ($GLOBALS['mode'] === 'invalid') return 'broken';
@@ -37,6 +38,7 @@ function hs_reader_favorite_article($id) { return ['allowed'=>$id!==11,'title'=>
 function home_url($path='') { return 'https://hs-manacost.ru'.$path; }
 $_SERVER['REQUEST_METHOD'] = $mode==='get'?'GET':'POST';
 $_POST = ['query'=>$mode==='nickname'?'Тест':($mode==='bad'?'0':'42')];
+if ($mode === "literal") $_POST["query"] = "<Clan>42";
 require __DIR__.'/../../wordpress/mu-plugins/hs-manacost-reader/admin/analytics.php';
 function wp_nonce_field($action,$key,$ref) { echo "<input type=hidden name=hs_report_nonce value=fixture>"; }
 if ($mode === "screen") { HS_Reader_Analytics::screen(); exit; }
