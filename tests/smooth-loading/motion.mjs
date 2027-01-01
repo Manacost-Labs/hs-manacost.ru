@@ -53,6 +53,8 @@ try {
     await reader.locator('h1').waitFor();
     if (engine === 'chromium') {
       assert.equal((await revealed(reader)).content, true, 'the old page stays until the first screen of the new one is there');
+      await reader.reload({ waitUntil: 'commit' });
+      assert.equal((await revealed(reader)).content, false, 'a reload waits for nothing');
       await reader.goto(`${origin}/`);
       await reader.locator('#stuck').click();
       await reader.waitForURL('**/stuck', { waitUntil: 'commit' });
@@ -63,11 +65,16 @@ try {
       const visitor = await open('no-preference', '/slow');
       const first = await revealed(visitor);
       assert.deepEqual([first.content, first.ms < SLOW], [false, true], `a first visit waits for nothing: ${first.ms}`);
+      // A page that the browser opens ahead has no page before it yet.
+      const ahead = await browser.newPage();
+      await ahead.addInitScript(() => Object.defineProperty(document, 'prerendering', { value: true }));
+      await ahead.goto(`${origin}/slow`, { waitUntil: 'commit' });
+      assert.equal((await revealed(ahead)).content, true, 'a page opened ahead waits too');
       const calm = await open('reduce', '/');
       await calm.locator('#next').click();
       await calm.waitForURL('**/slow', { waitUntil: 'commit' });
       assert.equal((await revealed(calm)).content, false, 'nothing fades with reduced motion, so nothing waits');
-      await Promise.all([visitor.close(), calm.close()]);
+      await Promise.all([visitor.close(), ahead.close(), calm.close()]);
     }
     held.splice(0).forEach(response => response.end());
     await reader.close();
@@ -96,6 +103,27 @@ try {
         assert.deepEqual(opened.ids, ['list', 'more', 'panel'], `${engine}: the page after the content stays still`);
         assert.deepEqual(opened.start, [opened.before, 2000, '0'], `${engine}: the list does not jump, the block fades in`);
         assert.deepEqual([closed.ids, closed.start[0]], [['list', 'more'], closed.before], `${engine}: and back`);
+      }
+      // A second tap while the list is still on its way: it turns back from where it is seen.
+      const turn = await tab.evaluate(() => {
+        const at = () => document.getElementById('list').getBoundingClientRect().top;
+        const panel = document.getElementById('panel');
+        const toggle = () => hsUnfold([panel], () => { panel.hidden = !panel.hidden; });
+        const hold = ms => document.getAnimations().forEach(animation => { animation.pause(); animation.currentTime = ms; });
+        const home = at();
+        toggle();
+        hold(40);
+        const seen = at();
+        toggle();
+        hold(0);
+        const turned = at();
+        document.getAnimations().forEach(animation => animation.finish());
+        return { home, seen, turned, end: at() };
+      });
+      assert.equal(turn.end, turn.home);
+      if (reducedMotion !== 'reduce') {
+        assert.ok(turn.seen > turn.home && turn.seen < turn.home + 300, `${engine}: caught on its way: ${turn.seen}`);
+        assert.ok(Math.abs(turn.turned - turn.seen) < 1, `${engine}: a quick second tap does not throw the list: ${turn.seen} -> ${turn.turned}`);
       }
       await tab.close();
     }

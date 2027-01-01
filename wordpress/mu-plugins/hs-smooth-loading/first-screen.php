@@ -27,7 +27,7 @@ final class HS_First_Screen {
 
 	/** Register hooks. */
 	public static function register(): void {
-		// Last: the page is complete and the script stays out of the delayed ones.
+		// As late as possible: the script stays out of the delayed ones. What is added to the page later does no harm.
 		add_filter( 'rocket_buffer', array( self::class, 'mark' ), PHP_INT_MAX );
 	}
 

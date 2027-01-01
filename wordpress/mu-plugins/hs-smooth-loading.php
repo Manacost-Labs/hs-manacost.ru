@@ -66,13 +66,13 @@ final class HS_Smooth_Loading {
 	}
 
 	/**
-	 * Asset text without its block comments, which readers do not need in every page.
+	 * Asset text without its block comments and indents, which readers do not need in every page.
 	 *
 	 * @param string $file File name inside the plugin folder.
 	 */
 	public static function asset( string $file ): string {
 		$text = (string) file_get_contents( __DIR__ . '/hs-smooth-loading/' . $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin file.
-		return trim( (string) preg_replace( '~/\*.*?\*/~s', '', $text ) );
+		return trim( (string) preg_replace( array( '~/\*.*?\*/~s', '~\n\s+~' ), array( '', "\n" ), $text ) );
 	}
 
 	/**

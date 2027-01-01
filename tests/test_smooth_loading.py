@@ -84,6 +84,7 @@ class SmoothLoadingTest(unittest.TestCase):
         self.assertTrue(printed["footer"])
         for kind in ("css", "js"):
             self.assertNotIn("/*", printed[kind], "readers do not need comments")
+            self.assertNotIn("\n\t", printed[kind], "nor indents")
             self.assertNotIn("</", printed[kind], "the text stands inside a tag")
         self.assertLess(len(printed["css"]) + len(printed["js"]), 6000, "the code is part of every page")
         self.assertIn('[data-hs-skeleton=""]:not(.lazyloaded, .error)', printed["css"])
