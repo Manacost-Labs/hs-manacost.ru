@@ -117,7 +117,7 @@ final class HS_Arena_Legendaries_Seo {
 		$stored = HS_Arena_Legendaries_Sync::stored();
 		$crumbs = self::breadcrumbs( $url . '#breadcrumb' );
 		$list   = self::item_list( $url . '#groups', $stored['groups'], HS_Arena_Legendaries_Page::number() );
-		$image  = explode( '?', HS_Section_Masthead::arena_art()[1319] ?? '' )[0];
+		$image  = explode( '?', HS_Section_Masthead::head_images( 'arena-legendaries' )[1680] ?? '' )[0];
 		$graph->add( $crumbs );
 		if ( null !== $list ) {
 			$graph->add( $list );
@@ -130,8 +130,8 @@ final class HS_Arena_Legendaries_Seo {
 					'@id'        => $url . '#primaryimage',
 					'url'        => $image,
 					'contentUrl' => $image,
-					'width'      => 1319,
-					'height'     => 439,
+					'width'      => 1680,
+					'height'     => 455,
 				)
 			);
 		}

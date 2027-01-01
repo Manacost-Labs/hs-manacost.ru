@@ -48,7 +48,7 @@ final class HS_Meta_Seo {
 		$canonical   = 'https://hs-manacost.ru' . HS_Meta_Page::PATHS[ $format ];
 		$title       = $wild ? 'Мета Вольного формата Hearthstone — лучшие колоды | Манакост' : 'Мета Hearthstone — лучшие колоды Стандарта | Манакост';
 		$description = 'Мета ' . ( $wild ? 'Вольного формата' : 'Стандарта' ) . ' Hearthstone по рангам и классам. Винрейт, популярность, длительность партий и набор звёзд за час по каждому архетипу.';
-		self::list_meta( $title, $description, $canonical, HS_Archetypes_Render::category_base() . 'art/' . ( $wild ? 'elise' : 'brann' ) . '-1400.webp', $filtered || ! $view['rows'] );
+		self::list_meta( $title, $description, $canonical, HS_Archetypes_Render::category_base() . 'heads/' . HS_Meta_Render::LIST_ART[ $wild ? 'wild' : 'standard' ] . '-1680.webp', $filtered || ! $view['rows'] );
 		self::schema( $view, $canonical, $title );
 	}
 

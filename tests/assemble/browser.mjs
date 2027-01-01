@@ -41,17 +41,17 @@ try {
 	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru/standard/assemble/');
 	assert.equal(await page.locator('meta[property="og:type"]').getAttribute('content'), 'website');
 	const socialArt = await page.locator('meta[property="og:image"]').getAttribute('content');
-	assert.equal(socialArt, 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp');
-	assert.equal(await page.locator('meta[property="og:image:width"]').getAttribute('content'), '1400');
-	assert.equal(await page.locator('meta[property="og:image:height"]').getAttribute('content'), '467');
+	assert.equal(socialArt, 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/heads/assemble-1680.webp');
+	assert.equal(await page.locator('meta[property="og:image:width"]').getAttribute('content'), '1680');
+	assert.equal(await page.locator('meta[property="og:image:height"]').getAttribute('content'), '455');
 	assert.equal(await page.locator('meta[name="twitter:image"]').getAttribute('content'), socialArt);
 	assert.equal(await page.locator('meta[name="twitter:image:alt"]').getAttribute('content'),
 		await page.locator('meta[property="og:image:alt"]').getAttribute('content'));
 	const banner = page.locator('.hs-cat-head__art');
-	assert.ok((await banner.getAttribute('srcset')).includes(new URL(socialArt).pathname + ' 1400w'));
-	assert.match(await banner.getAttribute('srcset'), /reign-of-the-black-empire-700\.webp 700w/);
-	assert.equal(await banner.getAttribute('width'), '700');
-	assert.equal(await banner.getAttribute('height'), '233');
+	assert.ok((await banner.getAttribute('srcset')).includes(new URL(socialArt).pathname + '?ver='));
+	assert.match(await banner.getAttribute('srcset'), /assemble-960\.webp\?ver=[0-9a-f]+ 960w/);
+	assert.equal(await banner.getAttribute('width'), '960');
+	assert.equal(await banner.getAttribute('height'), '260');
 	assert.ok(await banner.evaluate(img => img.naturalWidth > 0 && img.fetchPriority === 'high'));
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await gallery.waitFor();

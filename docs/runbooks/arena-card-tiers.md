@@ -15,7 +15,7 @@ query string.
 
 ## The page
 
-- Heading band like the other Arena pages (gurubashi art, gold+navy rule), crumbs «Главная ›
+- Heading band like the other Arena pages (own hero per class from `heads/arena-*.webp`, gold+navy rule), crumbs «Главная ›
   Арена › Тир-лист карт [› класс]», one H1 (with the class crest), a lead line, the card count,
   the statistics window («статистика за N дня») and the collection time.
 - Class switcher: «Лучшие», eleven classes and «Нейтральные» as links (the current one has

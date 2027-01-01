@@ -9,8 +9,8 @@ were collected, so the page promises no cadence. The dataset also carries the of
 and a score; they are stored but deliberately not shown (owner decision,
 2026-12-05) — `HS_Arena_Legendaries_Render::FIGURES` decides what the page prints.
 
-- Heading band like the category pages and «Игры на Полях сражений»: the Arena rubric art
-  (`hs-manacost-category-archive/art/gurubashi-*.webp`), crumbs «Главная › Арена ›
+- Heading band like the category pages and «Игры на Полях сражений»: its own head picture
+  (`hs-manacost-category-archive/heads/arena-legendaries-*.webp`), crumbs «Главная › Арена ›
   Легендарные группы», title, one line, the group count and the collection time.
 - Filters: «Все» and eleven class icons (the pressed class again returns to every class),
   a search over the legendary and its included cards («ё» = «е», any case), sorting by pick

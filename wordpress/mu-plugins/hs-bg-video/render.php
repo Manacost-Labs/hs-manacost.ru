@@ -210,7 +210,7 @@ final class HS_BG_Video_Render {
 		$head  = defined( HS_Archetypes_Render_Parts::class . '::SECTION_HEAD_HOOK' )
 			? HS_Archetypes_Render_Parts::section_head(
 				$title,
-				'battlegrounds',
+				'bg-video',
 				array( array( 'Главная', home_url( '/' ) ), array( $title, '' ) ),
 				'Партии сильных игроков с русским дубляжом и переведёнными картами.'
 			)

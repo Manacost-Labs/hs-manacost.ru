@@ -186,10 +186,12 @@ const chromium = await launchFixtureBrowser();
 	await page.goto(base + '/library/battlegrounds/minions/');
 	await page.waitForLoadState('load');
 	const golden = () => pictures.filter(url => url.includes('/golden_'));
+	const cards = page.locator('[data-minion]');
+	// The head and the controls fill the first screen; only cards in view get their golden pictures.
+	await cards.first().evaluate(card => card.scrollIntoView({ block: 'center' }));
 	assert.deepEqual(golden(), [], 'No golden picture before the reader moves the pointer');
 	await page.mouse.move(5, 5);
 	await page.mouse.move(8, 8);
-	const cards = page.locator('[data-minion]');
 	const wanted = await cards.evaluateAll(links => links.slice(0, 6).map(link => JSON.parse(link.dataset.minion).golden.url.replace('_512.', '_256.')).filter(Boolean));
 	await page.waitForFunction(count => performance.getEntriesByType('resource').filter(entry => entry.name.includes('/golden_256.')).length >= count, Math.min(3, wanted.length));
 	const before = golden().length;

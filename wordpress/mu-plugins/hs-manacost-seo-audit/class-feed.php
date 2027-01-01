@@ -94,10 +94,11 @@ final class HS_Manacost_SEO_Feed {
 		} else {
 			$trail[] = array( 'Колоды', home_url( '/hearthstone-top-decks/' ) );
 			$terms   = get_the_terms( $post, 'deck_class' );
-			$class   = is_array( $terms ) ? HS_Manacost_SEO_Decks_Routes::class_info( $terms[0]->slug ?? '' ) : null;
+			$terms   = is_array( $terms ) ? $terms : array();
+			$class   = array() !== $terms ? HS_Manacost_SEO_Decks_Routes::class_info( $terms[0]->slug ?? '' ) : null;
 			$trail[] = array( $class['name'] ?? $title, '' );
 		}
-		$head = HS_Archetypes_Render_Parts::section_head( $title, $arena ? 'gurubashi' : 'ragnaros', $trail );
+		$head = HS_Archetypes_Render_Parts::section_head( $title, $arena ? 'arena-decks' : self::art_key( $terms[0]->slug ?? '' ), $trail );
 		ob_start( static fn( string $html ): string => self::move_heading( $html, $head, $arena ) );
 	}
 
@@ -266,18 +267,26 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
-	 * Wide art of the «Подборки колод» category, faded into the banner; nothing when the category plugin is absent.
+	 * Head picture of the feed or of one class.
+	 *
+	 * @param string $slug Public class slug, '' for the whole feed.
 	 */
+	private static function art_key( string $slug ): string {
+		$class = HS_Manacost_SEO_Decks_Routes::class_info( $slug );
+		$key   = null === $class || ! class_exists( HS_Category_Archive_Data::class ) ? '' : ( HS_Category_Archive_Data::CLASSES[ $class['guide_rubric'] ] ?? '' );
+		return '' === $key ? 'top-decks' : 'decks-' . $key;
+	}
+
+	/** The picture of the banner: every class page has its own hero; nothing when the shared masthead is absent. */
 	private static function art(): void {
-		$dir = dirname( __DIR__ ) . '/hs-manacost-category-archive/';
-		if ( ! is_readable( $dir . 'art/ragnaros-700.webp' ) ) {
+		$art = class_exists( HS_Section_Masthead::class ) ? HS_Section_Masthead::head_art( self::art_key( HS_Manacost_SEO_Decks_Routes::current_class_slug() ) ) : null;
+		if ( null === $art ) {
 			return;
 		}
-		$base = plugin_dir_url( $dir . 'archive.php' ) . 'art/ragnaros-';
 		// The narrow banner uses a faded backdrop. Avoid the double-width download on high-DPR phones.
-		echo '<picture><source media="(max-width: 480px)" srcset="' . esc_url( $base . '700.webp' ) . '">';
-		echo '<img class="hs-decks-head__art" src="' . esc_url( $base . '700.webp' ) . '" srcset="' . esc_attr( $base . '700.webp 700w, ' . $base . '1400.webp 1400w' ) . '"'
-			. ' sizes="(max-width: 767px) 100vw, 78vw" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
+		echo '<picture><source media="(max-width: 480px)" srcset="' . esc_url( $art['src'] ) . '">';
+		echo '<img class="hs-decks-head__art" src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '"'
+			. ' sizes="' . esc_attr( $art['sizes'] ) . '" width="960" height="260" alt="" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
 	}
 
 	/**

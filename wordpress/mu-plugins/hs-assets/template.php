@@ -55,7 +55,7 @@ $hs_assets_link = static function ( int $page ) use ( $hs_assets_search, $hs_ass
 };
 
 get_header();
-do_action( 'hs_render_section_head', 'Ассеты Hearthstone', 'brawl', array( array( 'Главная', home_url( '/' ) ), array( 'Ассеты', '' ) ), 'Скачивайте графику с прозрачным фоном в PNG и WebP.' );
+do_action( 'hs_render_section_head', 'Ассеты Hearthstone', 'assets', array( array( 'Главная', home_url( '/' ) ), array( 'Ассеты', '' ) ), 'Скачивайте графику с прозрачным фоном в PNG и WebP.' );
 ?>
 <div class="td-main-content-wrap td-container-wrap">
 	<div class="td-container">

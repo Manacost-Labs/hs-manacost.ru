@@ -18,8 +18,11 @@ final class HS_Section_Masthead {
 	/** Layout widths of a tool banner, shared by the image and the preloads of the pages. */
 	public const SIZES = '(max-width: 767px) 100vw, 78vw';
 
-	/** Arena rubric art of the category pages, without its -700/-1400 suffix. */
-	private const ARENA_ART = 'hs-manacost-category-archive/art/gurubashi';
+	/** Width of a page's own head picture (960x260). Phones state less than they show: the small file is sharp enough there. */
+	public const HEAD_SIZES = '(max-width: 767px) 320px, 960px';
+
+	/** Head pictures, one hero per page: <key>-960.webp and <key>-1680.webp, drawn by ops/page-heads/build.py. */
+	private const HEADS = 'hs-manacost-category-archive/heads/';
 
 	/** Load only the shared styles. The archive owns its pagination script. */
 	public static function enqueue_style(): void {
@@ -47,18 +50,19 @@ final class HS_Section_Masthead {
 			);
 		}
 		$small = (int) array_key_first( $images );
+		$own   = self::is_head( $images );
 		$page  = array(
 			'title'  => $title,
 			'crumbs' => $crumbs,
 			'crest'  => $crest,
 			'art'    => array(
-				'kind'   => 'wide',
+				'kind'   => $own ? 'own' : 'wide',
 				'src'    => $images[ $small ] ?? '',
 				'srcset' => self::srcset( $images ),
-				'sizes'  => self::SIZES,
+				'sizes'  => $own ? self::HEAD_SIZES : self::SIZES,
 				'focus'  => 50,
 				'width'  => $small,
-				'height' => $height,
+				'height' => $own ? 260 : $height,
 			),
 		);
 		$html  = '<div class="hs-cat td-container-wrap hs-tool-head">' . self::heading( $page, true );
@@ -97,21 +101,72 @@ final class HS_Section_Masthead {
 	}
 
 	/**
-	 * Art of the Arena rubric for the Arena tools: file widths => URLs, empty when a file is missing.
+	 * A page's own head picture: file widths => URLs, empty when the page has none.
 	 * Addresses carry a content version: the edges keep a bare static address for hours.
 	 *
+	 * @param string $key Page key, a name in HEADS of ops/page-heads/build.py.
 	 * @return array<int, string>
 	 */
-	public static function arena_art(): array {
-		$file = dirname( __DIR__ ) . '/' . self::ARENA_ART;
-		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
+	public static function head_images( string $key ): array {
+		$file = dirname( __DIR__ ) . '/' . self::HEADS . $key;
+		if ( 1 !== preg_match( '/^[a-z-]+$/D', $key ) || ! is_file( $file . '-960.webp' ) || ! is_file( $file . '-1680.webp' ) ) {
 			return array();
 		}
-		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::ARENA_ART );
+		$base = plugin_dir_url( $file . '-960.webp' ) . $key;
 		return array(
-			700  => $base . '-700.webp?ver=' . hs_static_asset_version( $file . '-700.webp', self::STYLE_VERSION ),
-			1319 => $base . '-1400.webp?ver=' . hs_static_asset_version( $file . '-1400.webp', self::STYLE_VERSION ),
+			960  => $base . '-960.webp?ver=' . hs_static_asset_version( $file . '-960.webp', self::STYLE_VERSION ),
+			1680 => $base . '-1680.webp?ver=' . hs_static_asset_version( $file . '-1680.webp', self::STYLE_VERSION ),
 		);
+	}
+
+	/**
+	 * The same picture as the art of heading(); null when the page has none.
+	 *
+	 * @param string $key Page key.
+	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int}|null
+	 */
+	public static function head_art( string $key ): ?array {
+		$images = self::head_images( $key );
+		return array() === $images ? null : array(
+			'kind'   => 'own',
+			'src'    => $images[960],
+			'srcset' => self::srcset( $images ),
+			'sizes'  => self::HEAD_SIZES,
+			'width'  => 960,
+			'height' => 260,
+			'focus'  => 50,
+		);
+	}
+
+	/**
+	 * WP Rocket remembers the main picture of every URL and preloads it even when the page no longer shows it.
+	 * On a page with its own head picture, drop such a hint for any of our pictures missing from the page body.
+	 *
+	 * @param mixed $html Page markup in WP Rocket's buffer.
+	 * @return mixed
+	 */
+	public static function drop_stale_hints( $html ) {
+		$body = is_string( $html ) ? (string) stristr( $html, '<body' ) : '';
+		if ( ! str_contains( $body, '/' . self::HEADS ) ) {
+			return $html;
+		}
+		return preg_replace_callback(
+			'~<link\b(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*/mu-plugins/[^>]*>\s*~i',
+			static function ( array $hint ) use ( $body ): string {
+				$named = preg_match( '~\bimagesrcset=["\']([^"\']+)~i', $hint[0], $files ) || preg_match( '~\bhref=["\']([^"\']+)~i', $hint[0], $files );
+				return $named && str_contains( $body, $files[1] ) ? $hint[0] : '';
+			},
+			$html
+		) ?? $html;
+	}
+
+	/**
+	 * Whether these are a page's own head pictures rather than a banner of its section.
+	 *
+	 * @param array<int, string> $images Banner URLs keyed by width.
+	 */
+	private static function is_head( array $images ): bool {
+		return str_contains( $images[960] ?? '', '/' . self::HEADS );
 	}
 
 	/**
@@ -120,7 +175,7 @@ final class HS_Section_Masthead {
 	 * @param array<int, string> $images Banner URLs keyed by width, smallest first.
 	 */
 	public static function preload( array $images ): string {
-		return array() === $images ? '' : '<link rel="preload" as="image" href="' . esc_url( (string) reset( $images ) ) . '" imagesrcset="' . esc_attr( self::srcset( $images ) ) . '" imagesizes="' . esc_attr( self::SIZES ) . '" fetchpriority="high">' . "\n";
+		return array() === $images ? '' : '<link rel="preload" as="image" href="' . esc_url( (string) reset( $images ) ) . '" imagesrcset="' . esc_attr( self::srcset( $images ) ) . '" imagesizes="' . esc_attr( self::is_head( $images ) ? self::HEAD_SIZES : self::SIZES ) . '" fetchpriority="high">' . "\n";
 	}
 
 	/**

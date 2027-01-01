@@ -79,7 +79,7 @@ function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htm
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function wp_enqueue_style($handle, $url) { $GLOBALS['styles'][$handle] = $url; }
 function wp_enqueue_script($handle, ...$args) {}
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
@@ -357,7 +357,7 @@ $examples = HS_BG_Heroes_Page::body();
 check(!str_contains($examples, 'Финальные столы по героям') && !str_contains($examples, '?hero=BG36_HERO_000'), 'No SEO details link dump at bottom of hero tier list');
 HS_BG_Games_Sync::$tables = [];
 check(str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
-check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--own">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgh-card__name">Злой &quot;герой&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-name="Злой &quot;герой&quot; &amp; &#039;знак&#039;"'), 'Names are escaped in attributes');
 check(!str_contains($html, 'onerror') && !str_contains($html, '</script>') && str_contains($html, '&quot;n&quot;:&quot;\&quot;мин\&quot;&quot;'), 'Markup in names is dropped and key minions travel as escaped JSON');
@@ -400,7 +400,7 @@ check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, '�
 check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/heroes/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG36_HERO_000.webp" alt="" width="256" height="256"'), 'Tiles show light WebP portraits');
-check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the hero art in three sizes');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/heads/bg-heroes-960.webp?ver=') && str_contains($html, ' 1680w" sizes="' . HS_Section_Masthead::HEAD_SIZES . '" width="960" height="260"'), 'Banner shows its own picture in two sizes');
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'href="https://hs-manacost.ru/">Главная</a>') && str_contains($html, 'href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a>') && str_contains($html, '<span aria-current="page">Герои</span>'), 'Breadcrumbs lead home and to the Battlegrounds category');
 check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');

@@ -21,7 +21,7 @@ final class HS_Assemble_Seo {
 	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните условия, эффекты, частоту выбора и винрейт в Стандартном и Вольном форматах Hearthstone.';
 	private const SITE        = 'https://hs-manacost.ru';
 	private const CANONICAL   = self::SITE . HS_Assemble_Page::PATH;
-	private const IMAGE       = self::SITE . '/wp-content/mu-plugins/' . HS_Assemble_Render::BANNER . '1400.webp';
+	private const IMAGE       = self::SITE . '/wp-content/mu-plugins/' . HS_Assemble_Render::BANNER;
 
 	/** Relative paths keep the visible trail on the current host and the schema on the canonical host. */
 	public const TRAIL = array(
@@ -116,8 +116,8 @@ final class HS_Assemble_Seo {
 					'@id'    => self::CANONICAL . '#primaryimage',
 					'@type'  => 'ImageObject',
 					'url'    => self::IMAGE,
-					'width'  => 1400,
-					'height' => 467,
+					'width'  => 1680,
+					'height' => 455,
 				)
 			);
 			$page['@type']              = 'CollectionPage';
@@ -273,9 +273,9 @@ final class HS_Assemble_Seo {
 		$tags['og:type']             = 'website';
 		$tags['og:image']            = self::IMAGE;
 		$tags['og:image:secure_url'] = $tags['og:image'];
-		$tags['og:image:width']      = '1400';
-		$tags['og:image:height']     = '467';
-		$tags['og:image:alt']        = 'Hearthstone — Власть Тёмной Империи';
+		$tags['og:image:width']      = '1680';
+		$tags['og:image:height']     = '455';
+		$tags['og:image:alt']        = 'Сборка в Hearthstone';
 		$tags['twitter:image']       = $tags['og:image'];
 		$tags['twitter:image:alt']   = $tags['og:image:alt'];
 		$tags['twitter:card']        = 'summary_large_image';

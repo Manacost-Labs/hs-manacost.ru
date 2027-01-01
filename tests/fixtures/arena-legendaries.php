@@ -195,8 +195,8 @@ $html = HS_Arena_Legendaries_Render::page($groups, $read['fetched_at']);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
 check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-tool-head') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/arena/">Арена</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena overview');
-$band = HS_Section_Masthead::arena_art();
-check(str_contains($html, 'class="hs-cat-head__art" src="' . $band[700] . '" srcset="' . $band[700] . ' 700w, ' . $band[1319] . ' 1319w"'), 'The Arena art of the category pages');
+$band = HS_Section_Masthead::head_images('arena-legendaries');
+check(str_contains($html, 'class="hs-cat-head__art" src="' . $band[960] . '" srcset="' . $band[960] . ' 960w, ' . $band[1680] . ' 1680w"'), 'The page has its own head picture');
 check(!str_contains($html, 'каждый час'), 'No promise of hourly updates: the Data API refreshes the dataset twice a day');
 check(str_contains($html, '<li>7 групп</li>') && str_contains($html, 'обновлено <time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="hs-alg-group__name"') === 7, 'Seven groups, each with its name as a visible heading');
@@ -341,9 +341,9 @@ foreach (['rocket_buffer', 'rocket_performance_hints_buffer'] as $buffer) {
 }
 $rocketHead = '<head><link rel="preload" data-rocket-preload as="style" href="https://hs-manacost.ru/fonts.css" rel="preload">' . "\n"
     . '<link rel="preload" data-rocket-preload as="image" href="https://art.hearthstonejson.com/v1/256x/BE_287.jpg" fetchpriority="high">' . "\n"
-    . '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" fetchpriority="high">' . "\n</head>";
+    . '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/heads/arena-legendaries-960.webp" fetchpriority="high">' . "\n</head>";
 $dropped = HS_Arena_Legendaries_Page::drop_rocket_preloads($rocketHead);
-check(!str_contains($dropped, 'BE_287.jpg') && str_contains($dropped, 'as="style"') && str_contains($dropped, 'gurubashi-700.webp'), 'Only WP Rocket image preloads go: fonts and the page own heading art preload stay');
+check(!str_contains($dropped, 'BE_287.jpg') && str_contains($dropped, 'as="style"') && str_contains($dropped, 'arena-legendaries-960.webp'), 'Only WP Rocket image preloads go: fonts and the page own heading art preload stay');
 // WP Rocket's own lazy-load pass, in the mode the page asks for.
 require_once dirname(__DIR__, 2) . '/wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_Arena_Legendaries_Page::native_lazyload(false));
@@ -355,7 +355,7 @@ check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, '<noscri
 ob_start();
 HS_Arena_Legendaries_Page::head();
 $head = (string) ob_get_clean();
-check(str_contains($head, '<link rel="preload" as="image" href="' . $band[700] . '" imagesrcset="' . $band[700] . ' 700w, ' . $band[1319] . ' 1319w" imagesizes="' . HS_Section_Masthead::SIZES . '" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
+check(str_contains($head, '<link rel="preload" as="image" href="' . $band[960] . '" imagesrcset="' . $band[960] . ' 960w, ' . $band[1680] . ' 1680w" imagesizes="' . HS_Section_Masthead::HEAD_SIZES . '" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
 check(str_contains($head, '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>'), 'Without JavaScript the controls are hidden');
 
 // ---------- SEO ----------
@@ -368,7 +368,7 @@ check(HS_Arena_Legendaries_Seo::robots(['index' => true, 'follow' => true]) === 
 $head = '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="description" content="Лента">';
 $corrected = HS_Arena_Legendaries_Seo::social_head($head);
 check(substr_count($corrected, 'content="Легендарные группы на Арене Hearthstone — процент побед') === 2 && !str_contains($corrected, 'Главная') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Social title and description replace the home page ones');
-$art = 'https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp';
+$art = 'https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/heads/arena-legendaries-1680.webp';
 $share = 'https://fixture.invalid/wp-content/mu-plugins/hs-arena-legendaries/share.jpg';
 check(is_file($base . 'share.jpg') && getimagesize($base . 'share.jpg')[0] === 838 && getimagesize($base . 'share.jpg')[1] === 439 && getimagesize($base . 'share.jpg')['mime'] === 'image/jpeg', 'Link preview picture: JPEG, 1.91:1, the size the tags declare');
 $logo = '<meta property="og:image" content="https://hs-manacost.ru/logo.png">' . "\n" . '<meta property="og:image:width" content="512">' . "\n" . '<meta property="og:image:height" content="512">' . "\n" . '<meta name="twitter:image" content="https://hs-manacost.ru/logo.png">';
@@ -398,7 +398,7 @@ $crumbs = $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#breadcru
 check($crumbs['@type'] === 'BreadcrumbList' && array_column($crumbs['itemListElement'], 'name') === ['Главная', 'Арена', 'Легендарные группы'] && end($crumbs['itemListElement'])['item'] === 'https://hs-manacost.ru/arena/legendary-groups/', 'Breadcrumbs match the visible crumbs');
 $list = $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#groups'];
 check($list['@type'] === 'ItemList' && $list['numberOfItems'] === 7 && $list['itemListElement'][0] === ['@type' => 'ListItem', 'position' => 1, 'name' => "Г'уун"], 'The groups as listed, most picked first');
-check($webpage['primaryImageOfPage'] === ['@id' => 'https://hs-manacost.ru/arena/legendary-groups/#primaryimage'] && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['url'] === $art && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['width'] === 1319, 'Primary image is the heading art, a node of the page');
+check($webpage['primaryImageOfPage'] === ['@id' => 'https://hs-manacost.ru/arena/legendary-groups/#primaryimage'] && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['url'] === $art && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['width'] === 1680, 'Primary image is the heading art, a node of the page');
 check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://hs-manacost.ru/logo.png', "The home page's image node keeps meaning the logo");
 $references = [];
 array_walk_recursive($graph->nodes, static function ($value, $key) use (&$references) { if ($key === '@id') { $references[] = $value; } });

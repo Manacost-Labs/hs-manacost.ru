@@ -33,7 +33,7 @@ final class HS_Leaderboards_Player extends HS_Archetypes_Render_Parts {
 		$table = array( 'player' => '' ) + $args;
 		array_push( $trail, array( self::region( $args ) . ', ' . mb_strtolower( self::mode( $args ) ), HS_Leaderboards_Board::url( $table ) ), array( $name, '' ) );
 		$decks = HS_Leaderboards_Decks::section( $name, (string) $args['mode'], $face );
-		$art   = class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( 'brawl', self::category_base() ) : self::no_art();
+		$art   = class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( 'leaderboards', self::category_base() ) : self::no_art();
 		return self::masthead( $name, $trail, $art, '', self::region( $args ), array(), HS_Card_Image::avatar( (string) ( $face['avatar'] ?? '' ), $name, 72 ), '<div class="lb-facts" data-lb-facts></div>' )
 			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><main class="hs-tools" id="hs-leaderboards">'
 			. self::bar( $args, $table )

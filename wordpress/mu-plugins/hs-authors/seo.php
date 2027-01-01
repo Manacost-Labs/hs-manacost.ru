@@ -30,7 +30,7 @@ final class HS_Authors_Seo {
 	 */
 	public static function register( array $view ): void {
 		$url = self::SITE . HS_Authors_Page::PATH;
-		self::list_meta( self::TITLE, self::DESCRIPTION, $url, HS_Archetypes_Render::category_base() . 'art/cho-1400.webp', ! $view['guests'] && ! $view['staff'] );
+		self::list_meta( self::TITLE, self::DESCRIPTION, $url, HS_Archetypes_Render::category_base() . 'heads/authors-1680.webp', ! $view['guests'] && ! $view['staff'] );
 		add_action( 'indexpilot_schema_graph', static fn( $graph ) => self::graph( $graph, $view ), 20 );
 	}
 

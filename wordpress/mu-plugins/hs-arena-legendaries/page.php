@@ -224,7 +224,7 @@ final class HS_Arena_Legendaries_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		echo HS_Section_Masthead::preload( HS_Section_Masthead::arena_art() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+		echo HS_Section_Masthead::preload( HS_Section_Masthead::head_images( 'arena-legendaries' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 		echo '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>' . "\n";
 	}
 

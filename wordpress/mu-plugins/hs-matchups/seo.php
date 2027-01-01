@@ -135,14 +135,14 @@ final class HS_Matchups_Seo {
 	 * @return array{url: string, width: int, height: int}|null
 	 */
 	private static function image(): ?array {
-		$key = 'wild' === HS_Matchups_Page::format() ? 'elise' : 'brann';
+		$key = HS_Matchups_Render::LIST_ART[ 'wild' === HS_Matchups_Page::format() ? 'wild' : 'standard' ];
 		if ( ! class_exists( 'HS_Category_Archive' ) ) {
 			return null;
 		}
 		return array(
-			'url'    => HS_Archetypes_Render::category_base() . 'art/' . $key . '-1400.webp',
-			'width'  => (int) HS_Category_Archive::ARTS[ $key ][0],
-			'height' => (int) HS_Category_Archive::ARTS[ $key ][1],
+			'url'    => HS_Archetypes_Render::category_base() . 'heads/' . $key . '-1680.webp',
+			'width'  => 1680,
+			'height' => 455,
 		);
 	}
 

@@ -410,7 +410,7 @@ $GLOBALS['options'][HS_BG_Video_Sync::OPTION] = $saved_feed;
 $videos = HS_BG_Video_Sync::feed()['videos'];
 $videos[1]['title'] = 'Партия <script>alert(1)</script> & "кавычки"';
 $html = HS_BG_Video_Render::page($videos);
-check(str_contains($html, 'hs-cat-head__art') && str_contains($html, '/art/battlegrounds-') && str_contains($html, 'aria-current="page"'), 'Videos have the Battlegrounds banner and breadcrumb');
+check(str_contains($html, 'hs-cat-head__art') && str_contains($html, '/heads/bg-video-960.webp') && str_contains($html, 'aria-current="page"'), 'Videos have the Battlegrounds banner and breadcrumb');
 check(substr_count($html, '<h1') === 1 && str_contains($html, 'Видео по Полям сражений</h1>'), 'One page heading');
 check(substr_count($html, '<article class="hs-bgv-video"') === 2 && substr_count($html, ' hidden>') === 1, 'Two videos, the second waits hidden');
 check(str_contains($html, 'id="video-YnfRZP5tvXY"') && str_contains($html, 'fetchpriority="high"'), 'Newest video first with a priority cover');

@@ -20,12 +20,12 @@ final class HS_Search_Pages extends HS_Archetypes_Render_Parts {
 		if ( is_404() ) {
 			$title = 'Страница не найдена';
 			$crumb = 'Ошибка 404';
-			$art   = 'brann';
+			$art   = 'not-found';
 			$desc  = 'Проверьте адрес страницы.';
 		} elseif ( $author ) {
 			$title = $author->display_name;
 			$crumb = 'Автор';
-			$art   = 'cho';
+			$art   = 'author';
 			$posts = (int) count_user_posts( $author->ID, 'post', true );
 			$count = (int) get_comments(
 				array(
@@ -39,7 +39,7 @@ final class HS_Search_Pages extends HS_Archetypes_Render_Parts {
 		} else {
 			$title = 'Поиск по сайту';
 			$crumb = 'Поиск';
-			$art   = 'elise';
+			$art   = 'search';
 			$count = (int) $query->found_posts;
 			$desc  = $count ? self::number( $count ) . ' ' . self::plural( $count, 'результат', 'результата', 'результатов' )
 				: 'Ничего не найдено. Попробуйте другой запрос.';

@@ -161,6 +161,9 @@ if (await page.locator('#hs-hdr').count()) {
 check(await barAligned(), 'The bar slid to the chosen class');
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
+const classHtml = await (await page.request.get(page.url())).text();
+const classHint = classHtml.match(/<link rel="preload" as="image"[^>]*imagesrcset="([^"]+)"/)?.[1];
+check(classHint?.includes('/heads/arena-mage-960.webp') && classHtml.includes(` srcset="${classHint}"`), 'The class page preloads its own heading art');
 check(await rows.count() === MAGE && (await count()).trim() === `Показано: ${MAGE} из ${MAGE}`, 'Class and neutral cards of the class');
 const dual = page.locator('[data-rows] tr', { has: page.locator('a[href*="/END_022/normal_512.webp"]') });
 check(await dual.count() === 1 && await dual.locator('.hs-ctl-crest').count() === 2 && await dual.getAttribute('data-k') === 'c', 'Dual-class card: on its class page with both crests, as a class card');

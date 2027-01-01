@@ -95,11 +95,7 @@ final class HS_BG_Timewarp_Render {
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
 			$facts[] = HS_Section_Masthead::updated( (int) $slice['fetched'], self::outdated( $slice ) );
 		}
-		$images = array(
-			820  => HS_BG_Timewarp_Page::asset( 'banner-820.webp' ),
-			1640 => HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ),
-		);
-		return HS_Section_Masthead::tier_list_head( 'Хрономальные карты', HS_BG_Timewarp_Seo::trail(), $images, $facts );
+		return HS_Section_Masthead::tier_list_head( 'Хрономальные карты', HS_BG_Timewarp_Seo::trail(), HS_Section_Masthead::head_images( 'bg-timewarp' ), $facts );
 	}
 
 	/** Compact internal links to the neighbouring Battlegrounds sections. */

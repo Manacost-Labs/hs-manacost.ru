@@ -340,7 +340,11 @@ final class HS_Expansions_Page {
 			echo '<link rel="preload" as="image" href="' . esc_url( plugin_dir_url( __FILE__ ) . $cover ) . '" fetchpriority="high">' . "\n";
 			return;
 		}
-		$art = '' === $page ? null : HS_Expansions_Render::band_art( $page );
+		if ( 'patches' === $page ) {
+			$art = HS_Section_Masthead::head_art( 'patches' );
+		} else {
+			$art = '' === $page ? null : HS_Expansions_Render::band_art( $page );
+		}
 		if ( null === $art ) {
 			return;
 		}

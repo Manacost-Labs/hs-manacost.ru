@@ -18,10 +18,10 @@ abstract class HS_Archetypes_Render_Parts {
 	/** Hook available to other renderers once this version is loaded by PHP. */
 	public const SECTION_HEAD_HOOK = 'hs_render_section_head';
 
-	/** Banner art of the lists in the category masthead set. */
-	protected const LIST_ART = array(
-		'standard' => 'brann',
-		'wild'     => 'elise',
+	/** Head picture of the lists by format; every section overrides it with its own. */
+	public const LIST_ART = array(
+		'standard' => 'archetypes',
+		'wild'     => 'archetypes-wild',
 	);
 
 	/** Data older than this is flagged. */
@@ -124,7 +124,7 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @return array<string, mixed>
 	 */
 	protected static function list_art( string $format ): array {
-		$key = self::LIST_ART[ $format ];
+		$key = static::LIST_ART[ $format ];
 		if ( class_exists( 'HS_Category_Archive' ) ) {
 			return HS_Category_Archive::art( $key, self::category_base() );
 		}

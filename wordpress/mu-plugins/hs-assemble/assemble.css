@@ -231,10 +231,6 @@ html:has(#hsa-preview[open]) { overflow: hidden; overscroll-behavior: none; }
 	#hs-assemble .hsa-gallery:has(> :nth-child(60n+61):last-child) { --row: 7; }
 }
 @media (max-width: 767px) {
-	.hs-assemble-page .hs-cat .hs-cat-head__art { object-position: 76% center; }
-	.hs-assemble-page .hs-cat .hs-cat-head::before {
-		background: linear-gradient(90deg, #001424de, #00142496 54%, transparent 90%);
-	}
 	.hs-assemble-page .hs-cat .hs-cat-head__crumbs { color: #dce8f1; }
 }
 @media (max-width: 700px) {

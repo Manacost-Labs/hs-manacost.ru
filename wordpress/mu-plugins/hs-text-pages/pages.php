@@ -84,27 +84,27 @@ final class HS_Text_Pages_List {
 	public static function service(): array {
 		return array(
 			'o-nas'                      => array(
-				'art'   => 'cho',
+				'art'   => 'about',
 				'body'  => 'stored',
 				'desc'  => 'Гайды, колоды и разборы каждого патча — для тех, кто играет в рейтинге, на Арене и на Полях сражений.',
 				'facts' => array( 'HS_About_Render', 'facts' ),
 			),
 			'reklama-na-sajte'           => array(
-				'art'  => 'finley',
+				'art'  => 'partners',
 				'body' => 'stored',
 			),
 			'politika-konfidencialnosti' => array(
-				'art'  => 'arcane-intellect',
+				'art'  => 'privacy',
 				'body' => 'clean',
 			),
 			'jobs'                       => array(
-				'art'   => 'novice-engineer',
+				'art'   => 'jobs',
 				'body'  => 'stored',
 				'desc'  => 'Пишем, снимаем и рисуем про Hearthstone. Ищем людей в команду — удалённо.',
 				'facts' => array( 'HS_Jobs_List', 'facts' ),
 			),
 			'feedback'                   => array(
-				'art'  => 'leeroy',
+				'art'  => 'feedback',
 				'body' => 'stored',
 				'desc' => 'Нашли ошибку или есть идея? Каждое сообщение читает команда Манакоста.',
 			),
@@ -120,14 +120,14 @@ final class HS_Text_Pages_List {
 	public static function archive(): array {
 		return array(
 			'o-nas/nashi-kontakty'              => array(
-				'art'   => 'harrison',
+				'art'   => 'feedback',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'now'   => array( '/feedback/', 'Обратная связь' ),
 				'links' => self::PARTNERS,
 			),
 			'contacts'                          => array(
-				'art'   => 'brawl',
+				'art'   => 'feedback',
 				'body'  => 'none',
 				'year'  => 2016,
 				'now'   => array( '/feedback/', 'Обратная связь' ),
@@ -141,14 +141,14 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'o-nas/soc-set'                     => array(
-				'art'   => 'harrison',
+				'art'   => 'feedback',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'now'   => array( '/o-nas/#soczseti', 'Где нас читать' ),
 				'links' => array(),
 			),
 			'o-nas/nashi-partnery'              => array(
-				'art'   => 'harrison',
+				'art'   => 'partners',
 				'body'  => 'clean',
 				'year'  => 2017,
 				'now'   => array( '/reklama-na-sajte/', 'Реклама на сайте' ),
@@ -162,7 +162,7 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'youtube'                           => array(
-				'art'   => 'harrison',
+				'art'   => 'bg-video',
 				'body'  => 'clean',
 				'year'  => 2017,
 				'now'   => array( '/reklama-na-sajte/', 'Реклама на сайте' ),
@@ -176,7 +176,7 @@ final class HS_Text_Pages_List {
 				'links' => self::PARTNERS,
 			),
 			'hscafe'                            => array(
-				'art'   => 'harrison',
+				'art'   => 'old-pages',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'now'   => array( '/reklama-na-sajte/', 'Реклама на сайте' ),
@@ -190,7 +190,7 @@ final class HS_Text_Pages_List {
 				'links' => self::PARTNERS,
 			),
 			'design'                            => array(
-				'art'   => 'harrison',
+				'art'   => 'assets',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'now'   => array( '/reklama-na-sajte/', 'Реклама на сайте' ),
@@ -201,7 +201,7 @@ final class HS_Text_Pages_List {
 				'links' => self::PARTNERS,
 			),
 			'strimy'                            => array(
-				'art'   => 'sylvanas',
+				'art'   => 'streamers',
 				'body'  => 'none',
 				'year'  => 2019,
 				'now'   => array( '/streamers/', 'Стримеры' ),
@@ -214,7 +214,7 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'strimy/top-strimery-sng'           => array(
-				'art'   => 'sylvanas',
+				'art'   => 'streamers',
 				'body'  => 'clean',
 				'year'  => 2015,
 				'now'   => array( '/streamers/', 'Стримеры' ),
@@ -224,7 +224,7 @@ final class HS_Text_Pages_List {
 				'links' => array(),
 			),
 			'predstoyashhie-turniry'            => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'none',
 				'year'  => 2016,
 				'now'   => array( '/category/novosti/', 'Новости' ),
@@ -238,14 +238,14 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'rejting-top-kolod-hearthstone'     => array(
-				'art'   => 'harrison',
+				'art'   => 'deck-articles',
 				'body'  => 'rating',
 				'year'  => 2018,
 				'now'   => array( '/meta/', 'Мета' ),
 				'links' => self::DECKS,
 			),
 			'293745-2'                          => array(
-				'art'   => 'brann',
+				'art'   => 'newbies',
 				'body'  => 'none',
 				'links' => array(
 					'Новичкам'       => array(
@@ -268,7 +268,7 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'bazovye-kolody'                    => array(
-				'art'   => 'harrison',
+				'art'   => 'cheap',
 				'body'  => 'clean',
 				'year'  => 2015,
 				'now'   => array( '/hearthstone-top-decks/', 'Лента колод' ),
@@ -279,7 +279,7 @@ final class HS_Text_Pages_List {
 				'links' => self::DECKS,
 			),
 			'arxiv-kolod-ot-manakost-2013-2014' => array(
-				'art'   => 'harrison',
+				'art'   => 'classic',
 				'body'  => 'none',
 				'year'  => 2015,
 				'now'   => array( '/hearthstone-top-decks/', 'Лента колод' ),
@@ -287,13 +287,13 @@ final class HS_Text_Pages_List {
 				'links' => self::DECKS,
 			),
 			'pravila-turnira'                   => array(
-				'art'  => 'brawl',
+				'art'  => 'tournament',
 				'body' => 'clean',
 				'year' => 2017,
 				'now'  => array( '/tag/turnir-manacost/', 'Турниры Manacost' ),
 			),
 			'turnir-ok23'                       => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'now'   => array( '/tag/turnir-manacost/', 'Турниры Manacost' ),
@@ -305,15 +305,15 @@ final class HS_Text_Pages_List {
 			),
 			// The two adventures keep their stored heading: hs-manacost-seo-audit puts the guides in its place.
 			'cg'                                => array(
-				'art'  => 'ragnaros',
+				'art'  => 'blackrock',
 				'body' => 'stored',
 			),
 			'naxx'                              => array(
-				'art'  => 'kelthuzad',
+				'art'  => 'naxxramas',
 				'body' => 'stored',
 			),
 			'gora-1'                            => array(
-				'art'  => 'ragnaros',
+				'art'  => 'blackrock',
 				'body' => 'clean',
 				'year' => 2016,
 				'now'  => array( '/cg/', 'Боссы Черной горы' ),
@@ -322,7 +322,7 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'mhl'                               => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'none',
 				'year'  => 2015,
 				'now'   => array( '/tag/turnir-manacost/', 'Турниры Manacost' ),
@@ -330,7 +330,7 @@ final class HS_Text_Pages_List {
 				'links' => self::LEAGUE,
 			),
 			'mhl/ladder'                        => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'none',
 				'year'  => 2015,
 				'now'   => array( '/mhl/', 'О лиге' ),
@@ -338,7 +338,7 @@ final class HS_Text_Pages_List {
 				'links' => self::LEAGUE,
 			),
 			'mhl/pravila'                       => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'clean',
 				'year'  => 2015,
 				'now'   => array( '/mhl/', 'О лиге' ),
@@ -346,14 +346,14 @@ final class HS_Text_Pages_List {
 				'links' => self::LEAGUE,
 			),
 			'mhl/kalendar'                      => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'clean',
 				'year'  => 2015,
 				'now'   => array( '/mhl/', 'О лиге' ),
 				'links' => self::LEAGUE,
 			),
 			'mhl/priz'                          => array(
-				'art'   => 'brawl',
+				'art'   => 'tournament',
 				'body'  => 'clean',
 				'year'  => 2015,
 				'now'   => array( '/mhl/', 'О лиге' ),
@@ -364,7 +364,7 @@ final class HS_Text_Pages_List {
 				'links' => self::LEAGUE,
 			),
 			'star-crusade-top-kolody'           => array(
-				'art'   => 'harrison',
+				'art'   => 'old-pages',
 				'body'  => 'clean',
 				'year'  => 2016,
 				'edit'  => array( '~<h4\b.*?</h4>~s' => '' ),
@@ -378,7 +378,7 @@ final class HS_Text_Pages_List {
 				),
 			),
 			'legends-of-runeterra'              => array(
-				'art'   => 'harrison',
+				'art'   => 'old-pages',
 				'body'  => 'none',
 				'year'  => 2020,
 				'lead'  => 'Новые статьи о Legends of Runeterra больше не выходят, старые остались на сайте.',

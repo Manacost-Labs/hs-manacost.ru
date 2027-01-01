@@ -53,6 +53,9 @@ function wp_json_encode( $data, $flags = 0 ) { return json_encode( $data, $flags
 function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename( dirname( $file ) ) . '/'; }
 function hs_deck_tiles( $cards, $name ) { return ''; }
 function hs_deck_view_switch() { return ''; }
+final class HS_Category_Archive {
+	public static function art( $key, $base ) { return array( 'kind' => 'own', 'src' => "/heads/$key-960.webp", 'srcset' => "/heads/$key-960.webp 960w", 'sizes' => '960px', 'width' => 960, 'height' => 260 ); }
+}
 class HS_Soft_Nav {
 	public static function region( string $key, string $html ): string { return $html; }
 	public static function dependency(): array { return array(); }
@@ -211,6 +214,7 @@ check( ! str_contains( $snow_html, 'В таблице по нику' ), 'Nicknam
 check( ! str_contains( $snow_html, '>youtube.com<' ) && ! str_contains( $snow_html, '>t.me<' ), 'Raw domains rendered as social labels' );
 check( str_contains( $snow_html, '>YouTube<' ) && str_contains( $snow_html, '>Telegram<' ) && str_contains( $snow_html, '>Discord<' ) && str_contains( $snow_html, '>Boosty<' ), 'Human social link labels missing' );
 check( preg_match( '/<h1[^>]*>.*Snow Ice.*<\/h1>.*class="hs-stream-facts"/s', $snow_html ) === 1, 'Profile masthead lacks the name or its numbers' );
+check( preg_match( '~hs-cat-head--class"><img class="hs-cat-head__art" src="[^"]+/art/class-[a-z]+\.webp" width="512" height="512"~', $snow_html ) === 1, 'The profile shows its own hero, not the head of the class' );
 check( str_contains( $snow_html, 'id="hs-stream-decks"' ), 'Missing deck section, the target of the directory links' );
 check( preg_match( '/data-chart="rank".*?<polyline[^>]+points="([^"]+)"/s', $snow_html, $rank_match ) === 1, 'Missing date-based rank SVG chart' );
 // Verify real calendar-date spacing: 3 points at -9d, -2d, 0d -> gap1=7d (77.78%), gap2=2d (22.22%), so middle x must be ~777.8, NOT 500!
@@ -250,6 +254,7 @@ $sparse_view             = HS_Streamers_Data::view( 'sparse_player', array() );
 HS_Streamers_Page::$view = $sparse_view;
 $sparse_html             = HS_Streamers_Render::page( $sparse_view, array() );
 check( str_contains( $sparse_html, 'https://www.twitch.tv/sparse_player' ), 'Broken Twitch URL for fallback login' );
+check( str_contains( HS_Streamers_Render::page( array_merge( $sparse_view, array( 'favourites' => array() ) ), array() ), 'src="/heads/streamers-960.webp"' ), 'A profile without decks keeps the head of the section' );
 check( ! str_contains( $sparse_html, '<polyline' ), 'Fake chart line rendered for sparse profile without data' );
 check( ! str_contains( $sparse_html, 'data-chart="rank"' ), 'Rank section without ranks' );
 

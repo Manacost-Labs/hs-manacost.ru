@@ -22,14 +22,15 @@
 	outline-offset: 2px;
 }
 
-/* Header */
+/* Header. Every page head of the site has one size, 224px and 176px on phones: tests/test_page_heads.py compares the
+   stylesheets that draw them. */
 .hs-cat .hs-cat-head {
 	--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.04) 6%, rgba(0, 0, 0, 0.12) 12%, rgba(0, 0, 0, 0.25) 18%, rgba(0, 0, 0, 0.4) 24%, rgba(0, 0, 0, 0.56) 30%, rgba(0, 0, 0, 0.71) 36%, rgba(0, 0, 0, 0.84) 42%, rgba(0, 0, 0, 0.93) 48%, rgba(0, 0, 0, 0.98) 53%, #000 58%);
 	position: relative;
 	isolation: isolate;
 	display: flex;
 	align-items: flex-end;
-	min-height: 216px;
+	min-height: 224px;
 	overflow: hidden;
 	color: #fff;
 	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, var(--hs-cat-nav) 45%, var(--hs-cat-nav-2) 100%);
@@ -83,12 +84,34 @@
 	object-position: 50% 28%;
 }
 
+/* The page's own picture (heads/, 960x260): the hero stands at the right with the face at the top, so a low band cuts
+   the chest and never the head. */
+.hs-cat .hs-cat-head--own {
+	--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 10%, rgba(0, 0, 0, 0.46) 20%, rgba(0, 0, 0, 0.8) 30%, #000 42%);
+}
+
+.hs-cat .hs-cat-head--own .hs-cat-head__art {
+	width: min(960px, 83%);
+	object-position: 100% 0;
+}
+
+/* Tablets: a long title reaches the hero, so the picture steps right and the navy goes further. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	.hs-cat .hs-cat-head--own {
+		--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.3) 38%, rgba(0, 0, 0, 0.7) 54%, #000 66%);
+	}
+
+	.hs-cat .hs-cat-head--own .hs-cat-head__art {
+		right: -96px;
+	}
+}
+
 .hs-cat .hs-cat-head__in {
 	position: relative;
 	display: flex;
 	align-items: flex-end;
-	padding-top: 28px;
-	padding-bottom: 24px;
+	padding-top: 12px;
+	padding-bottom: 20px;
 }
 
 .hs-cat .hs-cat-head__titlerow {
@@ -884,7 +907,7 @@
 /* Tablet and phone */
 @media (max-width: 767px) {
 	.hs-cat .hs-cat-head {
-		min-height: 0;
+		min-height: 176px;
 	}
 
 	.hs-cat .hs-cat-head::before {
@@ -906,9 +929,29 @@
 		mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.3) 15%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
 	}
 
+	/* Title over the navy, the hero behind its end. */
+	.hs-cat .hs-cat-head--own::before {
+		background: linear-gradient(90deg, rgba(0, 20, 36, 0.85) 0%, rgba(0, 20, 36, 0.6) 40%, rgba(0, 20, 36, 0) 75%);
+	}
+
+	.hs-cat .hs-cat-head--own::after {
+		background: linear-gradient(0deg, rgba(0, 20, 36, 0.7) 0%, rgba(0, 20, 36, 0) 60%);
+	}
+
+	.hs-cat .hs-cat-head--own .hs-cat-head__art {
+		right: -76px;
+		bottom: auto;
+		left: auto;
+		width: 650px;
+		height: 176px;
+		-webkit-mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, 0.5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		mask-image: linear-gradient(90deg, transparent 8%, rgba(0, 0, 0, 0.5) 30%, #000 50%), linear-gradient(0deg, transparent 0%, #000 40%);
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
+	}
+
 	.hs-cat .hs-cat-head__in {
-		padding-top: 56px;
-		padding-bottom: 18px;
+		padding-block: 12px;
 	}
 
 	.hs-cat .hs-cat-head__titlerow {
@@ -916,8 +959,8 @@
 	}
 
 	.hs-cat .hs-cat-head__crest {
-		width: 34px;
-		height: 34px;
+		width: 30px;
+		height: 30px;
 	}
 
 	.hs-cat .hs-cat-head__crumbs,
@@ -926,23 +969,74 @@
 		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 	}
 
+	/* One line, long crumbs shortened, the page's own name first; the padding keeps the focus ring inside the clipped row. */
+	.hs-cat .hs-cat-head__crumbs {
+		flex-wrap: nowrap;
+		margin: -4px -4px 0;
+		padding: 4px;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	.hs-cat .hs-cat-head__crumbs > * {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.hs-cat .hs-cat-head__crumbs > :is(:first-child, .hs-cat-head__sep) {
+		flex-shrink: 0;
+	}
+
+	.hs-cat .hs-cat-head__crumbs > :last-child {
+		flex-shrink: 999;
+		min-width: 3.5em;
+	}
+
 	.hs-cat .hs-cat-head__crumbs a {
 		color: #c9d8e6;
 	}
 
 	.hs-cat .hs-cat-head__title {
-		font-size: 26px;
-		line-height: 31px;
+		font-size: 22px;
+		line-height: 26px;
+		text-wrap: balance;
 	}
 
 	.hs-cat .hs-cat-head__desc {
+		display: -webkit-box;
+		margin-top: 4px;
+		overflow: hidden;
 		font-size: 13px;
-		line-height: 19px;
+		line-height: 18px;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.hs-cat .hs-cat-head--own .hs-cat-head__desc {
+		max-width: 66vw;
 	}
 
 	.hs-cat .hs-cat-head__stats {
 		gap: 2px 14px;
-		margin-top: 10px;
+		margin-top: 6px;
+	}
+
+	.hs-cat .hs-cat-head__cta {
+		gap: 6px 8px;
+		margin: 10px 0 0;
+	}
+
+	.hs-cat .hs-cat-head__btn {
+		padding: 0 12px;
+		font-size: 13px;
+	}
+
+	/* The tabs under the head repeat these numbers; the button needs the room. */
+	.hs-cat .hs-cat-head__cta ~ .hs-cat-head__stats {
+		display: none;
 	}
 
 	.hs-cat .hs-cat-tabs__scroll {

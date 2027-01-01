@@ -17,6 +17,12 @@ require_once __DIR__ . '/../hs-soft-nav/controls.php';
  */
 final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 
+	/** Head picture of the page by format. */
+	public const LIST_ART = array(
+		'standard' => 'meta',
+		'wild'     => 'meta-wild',
+	);
+
 	/**
 	 * Wrap all format-dependent content in one swap region.
 	 *

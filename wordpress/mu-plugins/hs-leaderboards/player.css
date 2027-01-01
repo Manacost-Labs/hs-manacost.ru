@@ -106,13 +106,14 @@ html[data-hs-theme="dark"] #hs-leaderboards .lb-who b { color: #f0c15c; }
 	#hs-leaderboards .lb-daily + .lb-history .lb-plot { margin-top: 46px; }
 }
 @media (max-width: 1019px) {
-	.lb-page .hs-cat-head__in:has(.lb-facts) { flex-direction: column; align-items: stretch; }
-	.lb-facts { margin: 0; }
-	.lb-facts dl { justify-content: space-between; gap: 0 12px; }
+	.lb-facts dl { gap: 0 20px; }
 	.lb-facts dd { font-size: 20px; }
 }
 @media (max-width: 767px) {
-	.lb-page .hs-cat-head__titlerow .hs-avatar { width: 56px !important; height: 56px !important; font-size: 24px !important; }
+	.lb-page .hs-cat-head__in:has(.lb-facts) { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 10px; }
+	.lb-page .hs-cat-head__titlerow .hs-avatar { width: 48px !important; height: 48px !important; font-size: 22px !important; }
+	.lb-facts { min-height: 39px; margin: 0; }
+	.lb-facts dl { justify-content: space-between; gap: 0 12px; }
 	#hs-leaderboards .lb-plot { padding: 8px 8px 0 44px; }
 	#hs-leaderboards .lb-plot__grid { right: 8px; }
 	#hs-leaderboards .lb-plot__grid span::after { width: calc(100% - 44px); margin-left: 6px; }

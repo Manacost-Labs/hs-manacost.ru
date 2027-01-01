@@ -16,7 +16,7 @@ function wp_attachment_is_image( $id ) { return 7 === $id; }
 function get_term_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ] ?? ''; }
 function wp_date( $format, $time = null ) { return gmdate( $format, $time ?? time() ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
-final class HS_Category_Archive { public static function art( $key, $base ) { return array( 'src' => $base . $key . '.webp' ); } }
+final class HS_Category_Archive { public static function shared_art( $key, $base ) { return array( 'src' => $base . $key . '.webp' ); } }
 final class HS_Card_Image { public static function avatar( $url, $name, $size ) { return '<span class="hs-avatar">' . esc_url( $url ) . '</span>'; } }
 final class HS_Tool_Controls {
 	public static function cover( $image, $text, $href, $fallback, $eager ) { return '<a class="hs-cover" href="' . esc_url( $href ) . '" data-eager="' . (int) $eager . '">' . $text . '</a>'; }

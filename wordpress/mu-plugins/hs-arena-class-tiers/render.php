@@ -25,7 +25,7 @@ final class HS_Arena_Class_Tiers_Render {
 		$patches = self::released( $stored['patches'] );
 		$trail   = array( array( 'Главная', home_url( '/' ) ), array( 'Арена', home_url( '/arena/' ) ), array( 'Тир-лист классов', '' ) );
 		$facts   = self::facts( $classes, $stored['fetched_at'], $patches[0] ?? null );
-		$head    = HS_Section_Masthead::tier_list_head( 'Тир-лист классов Арены', $trail, HS_Section_Masthead::arena_art(), $facts, 233 );
+		$head    = HS_Section_Masthead::tier_list_head( 'Тир-лист классов Арены', $trail, HS_Section_Masthead::head_images( 'arena-classes' ), $facts, 233 );
 		if ( array() === $classes ) {
 			return self::frame( '<p class="hs-act-empty">Статистика классов загружается и появится здесь в течение часа. Пока можно посмотреть <a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">колоды для Арены на 12 побед</a>.</p>', $head );
 		}

@@ -63,7 +63,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -290,7 +290,7 @@ $detail = HS_BG_Games_Render::game($game);
 check(str_contains($detail, '<header class="hs-bgg-head hs-bgg-head--game">') && str_contains($detail, '<h1 class="hs-bgg-head__title">Грибомант Флургл: путь к итоговому столу</h1>'), 'Game page heading band with the title');
 check(str_contains($detail, '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="https://art.hearthstonejson.com/v1/512x/TB_BaconShop_HERO_55.webp"'), 'The band shows the game\'s own hero (base art for a skin)');
 check(str_contains($detail, '<a href="https://hs-manacost.ru/battleground/games/">Финальные столы</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Грибомант Флургл</span></nav>') && !str_contains($detail, 'hs-bgg-back'), 'Breadcrumbs lead back to the feed');
-check(str_contains($detail, 'class="hs-bgg-button hs-bgg-button--ghost" href="https://replays.firestoneapp.com/?reviewId=ba83a873-08af-4f1a-adba-b77182c76f73" rel="nofollow noopener" target="_blank"') && strpos($detail, 'hs-bgg-head--game') < strpos($detail, '<nav class="hs-bgg-jump"'), 'Replay is an action of the band; section links open the content');
+check(str_contains($detail, 'class="hs-bgg-button hs-bgg-button--quiet" href="https://replays.firestoneapp.com/?reviewId=ba83a873-08af-4f1a-adba-b77182c76f73" rel="nofollow noopener" target="_blank"') && preg_match('~</header>.*<div class="hs-bgg-toolbar"><nav class="hs-bgg-jump".*</nav><p class="hs-bgg-actions">~s', $detail) === 1, 'Section links and the actions open the content, so the band keeps the size of every other head');
 check(preg_match_all('/<li class="hs-bgg-m[ "]/', $detail) === 7 + array_sum(array_map(static fn($t) => count($t['board'] ?? []), $game['tiers'])), 'Every board minion is rendered on the game page');
 check(substr_count($detail, '<li class="hs-bgg-tier" id="tier-') === 6 && str_contains($detail, 'ходы 8–14'), 'Path has every tier with its turns');
 check(substr_count($detail, '<a href="#tier-') === 6 && str_contains($detail, 'assets/tier6.webp" alt="" width="42" height="44"'), 'Tier shields link to each tier');
@@ -507,16 +507,16 @@ check(str_contains($bar, '<span class="hs-bgg-opt__crown" aria-hidden="true"></s
 ob_start();
 HS_BG_Games_Page::preload();
 $mobile_preload = (string) ob_get_clean();
-check(str_contains($mobile_preload, 'media="(max-width: 767px)"') && str_contains($mobile_preload, '/masthead-820.webp"'), 'A cold mobile visit requests the small cover from the head');
-check(str_contains($mobile_preload, 'media="(min-width: 768px)"') && str_contains($mobile_preload, 'masthead-1640.webp 1640w" imagesizes="900px"'), 'Desktop preload uses the same candidates as its picture');
+check(1 === substr_count($mobile_preload, '<link') && str_contains($mobile_preload, '/heads/bg-games-960.webp?ver=') && str_contains($mobile_preload, ' 1680w" imagesizes="' . HS_Section_Masthead::HEAD_SIZES . '"'), 'A cold visit requests the heading picture from the head');
 $other_hints = '<link rel="preload" data-rocket-preload as="image" href="other.jpg"><link data-rocket-preload as="style" href="game.css">';
 $old_hint = '<link rel="preload" data-rocket-preload as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w">';
 $wide_hint = '<link as="image" imagesrcset="/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w" data-rocket-preload rel="preload">';
-check(HS_BG_Games_Page::drop_band_hints($other_hints . $old_hint . $wide_hint . $mobile_preload) === $other_hints . $mobile_preload, 'Only stale or duplicate WP Rocket masthead hints are removed');
+$own_hint = '<link rel="preload" data-rocket-preload as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/heads/bg-games-960.webp">';
+check(HS_BG_Games_Page::drop_band_hints($other_hints . $old_hint . $wide_hint . $own_hint . $mobile_preload) === $other_hints . $mobile_preload, 'Only stale or duplicate WP Rocket masthead hints are removed');
 $feed_page = HS_BG_Games_Render::page([$game], 1, 1, 1796480000, $pool, ['hero' => '', 'type' => '', 'rating' => 0], 3);
-check(str_contains($feed_page, '<picture><source media="(max-width: 767px)" srcset="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp">'), 'Phones use only the lighter cover, including high density devices');
-check(str_contains($feed_page, 'masthead-1640.webp 1640w') && str_contains($feed_page, 'fetchpriority="high"'), 'Desktop keeps the large cover and both sizes remain high priority');
-check(str_contains($feed_page, '<div class="td-container-wrap hs-bgg-headwrap"><header class="hs-bgg-head">') && str_contains($feed_page, 'assets/masthead-820.webp') && str_contains($feed_page, '<b>3</b> партии в ленте</li>'), 'Heading band with art and archive size, outside the content column');
+preg_match('/imagesrcset="([^"]+)" imagesizes="([^"]+)"/', $mobile_preload, $hint);
+check(str_contains($feed_page, 'srcset="' . $hint[1] . '" sizes="' . $hint[2] . '" alt="" width="960" height="260" fetchpriority="high"'), 'The picture has the candidates of its preload, so only one of them is downloaded');
+check(str_contains($feed_page, '<div class="td-container-wrap hs-bgg-headwrap"><header class="hs-bgg-head">') && str_contains($feed_page, 'hs-bgg-head__art--own') && str_contains($feed_page, '<b>3</b> партии в ленте</li>'), 'Heading band with art and archive size, outside the content column');
 check(str_contains($feed_page, '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Финальные столы</span></nav>'), 'Breadcrumbs like the category pages');
 check(str_contains($feed_page, '<h1 class="hs-bgg-head__title">Сборки и финальные столы Полей сражений</h1>') && !str_contains($feed_page, 'средний рейтинг') && !str_contains($feed_page, 'Наведите на карту'), 'Heading without the average rating or the usage hint');
 check(str_contains($bar, '<details class="hs-bgg-drop"><summary class="hs-bgg-drop__toggle" aria-describedby="hs-bgg-filter-hero"><span class="hs-bgg-drop__name">Все герои</span><span class="hs-bgg-opt__count">2</span>') && str_contains($bar, '<ul class="hs-bgg-drop__list" aria-labelledby="hs-bgg-filter-hero">'), 'Heroes are a dropdown');

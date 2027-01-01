@@ -99,7 +99,8 @@ final class HS_New_Home_Page {
 			'Свежие гайды, колоды дня, мета и новости Hearthstone на новой главной странице Манакоста.',
 			'https://hs-manacost.ru' . self::PATH,
 			self::asset( 'img/addon.webp' ),
-			true
+			true,
+			array( 800, 400 )
 		);
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_filter( 'rocket_use_native_lazyload_images', '__return_true' );
