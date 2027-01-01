@@ -104,12 +104,15 @@
 	--right: calc(min(960px, 83%) * 0.27);
 	--middle: calc((var(--l, 0.14) + var(--r, 0.86)) / 2);
 	--top: max(var(--band) - var(--b, 0.86) * var(--size), min(14px - var(--y, 0.15) * var(--size), 0px - var(--t, 0.14) * var(--size)));
+	/* The left end of the left mirror, from the right edge of the band: the picture is gone before it. */
+	--end: calc(var(--right) + (var(--middle) + var(--r, 0.86) - 2 * var(--l, 0.14)) * var(--size));
+	--fade: linear-gradient(270deg, #000 min(38%, var(--end) * 0.5), transparent min(72%, var(--end)));
 	position: absolute;
 	inset: 0;
 	z-index: -2;
 	overflow: hidden;
-	-webkit-mask-image: linear-gradient(90deg, transparent 28%, #000 62%);
-	mask-image: linear-gradient(90deg, transparent 28%, #000 62%);
+	-webkit-mask-image: var(--fade);
+	mask-image: var(--fade);
 }
 
 .hs-cat .hs-cat-head__blur {
@@ -170,6 +173,7 @@
 
 	.hs-cat .hs-cat-head__scene {
 		--right: calc(83% * 0.27 - 96px);
+		--middle: var(--x, 0.5);
 	}
 }
 
@@ -1022,8 +1026,7 @@
 		--band: 176px;
 		--right: 100px;
 		--middle: var(--x, 0.5);
-		-webkit-mask-image: none;
-		mask-image: none;
+		--fade: linear-gradient(270deg, #000 calc(var(--end) * 0.6), transparent var(--end));
 	}
 
 	.hs-cat .hs-cat-head__in {

@@ -97,9 +97,9 @@ def box(square, y: float) -> tuple[int, int, int, int]:
     return left, top, right, bottom
 
 
-def find(studio: Studio, card: str, point: tuple[float, float] | None = None) -> list[float]:
+def find(studio: Studio, card: str) -> list[float]:
     square = studio.square(card).resize((SIDE, SIDE))
-    x, y = point or head(studio, square)
+    x, y = head(studio, square)
     return [round(value, 3) for value in (x, y, *(edge / SIDE for edge in box(square, y)))]
 
 
