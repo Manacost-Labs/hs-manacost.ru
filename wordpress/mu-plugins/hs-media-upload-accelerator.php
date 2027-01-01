@@ -14,6 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// A deployment can copy the loader before the shared queue helper.
+if ( ! is_readable( __DIR__ . '/manacost-cache-purge/scheduler.php' ) ) {
+	return;
+}
+require_once __DIR__ . '/manacost-cache-purge/scheduler.php';
+
 /**
  * Moves non-critical Newspaper image generation out of the upload response.
  */
@@ -449,27 +455,16 @@ JS;
 	private static function enqueue( int $attachment_id, int $attempt, int $delay = 0 ): void {
 		$args = array( $attachment_id, $attempt );
 
-		if ( function_exists( 'as_enqueue_async_action' ) && 0 === $delay ) {
-			// Action Scheduler uniqueness ignores callback arguments in its DB
-			// store, so it must stay disabled for per-attachment burst jobs.
-			as_enqueue_async_action( self::HOOK, $args, self::GROUP, false );
-			return;
+		$scheduler = Manacost_Background_Job::schedule(
+			self::HOOK,
+			$args,
+			self::GROUP,
+			$delay,
+			static fn( int $due ): bool => true === wp_schedule_single_event( $due, self::HOOK, $args )
+		);
+		if ( null === $scheduler ) {
+			update_post_meta( $attachment_id, '_hs_media_upload_accelerator_error', 'schedule_failed' );
 		}
-
-		if ( function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + $delay, self::HOOK, $args, self::GROUP, false );
-			return;
-		}
-
-		if ( ! function_exists( 'wp_schedule_single_event' ) ) {
-			return;
-		}
-
-		if ( function_exists( 'wp_next_scheduled' ) && wp_next_scheduled( self::HOOK, $args ) ) {
-			return;
-		}
-
-		wp_schedule_single_event( time() + max( 1, $delay ), self::HOOK, $args );
 	}
 
 	/**

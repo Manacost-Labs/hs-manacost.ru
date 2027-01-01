@@ -53,8 +53,8 @@ final class HS_Search_Index {
 	}
 
 	/** Marks the index usable; set by the full rebuild. */
-	public static function mark_ready(): void {
-		update_option( self::READY, '1', true );
+	public static function mark_ready(): bool {
+		return self::ready() || update_option( self::READY, '1', true );
 	}
 
 	/** Creates or upgrades the table once per schema version. */
@@ -90,13 +90,19 @@ final class HS_Search_Index {
 	 *
 	 * @param int $post_id Post ID.
 	 */
-	public static function reindex( int $post_id ): void {
-		$post = get_post( $post_id );
+	public static function reindex( int $post_id ): bool {
+		global $wpdb;
+		// A cache hit leaves the error of an unrelated earlier SQL query untouched.
+		$before = $wpdb->num_queries;
+		$post   = get_post( $post_id );
 		if ( ! $post instanceof WP_Post || ! isset( self::KINDS[ $post->post_type ] ) ) {
-			return;
+			return $wpdb->num_queries === $before || '' === $wpdb->last_error;
 		}
 		$row = self::row_for_post( $post );
-		null === $row ? self::delete( self::KINDS[ $post->post_type ], $post_id, false ) : self::put( $row, false );
+		if ( null !== $row && $wpdb->num_queries !== $before && '' !== $wpdb->last_error ) {
+			return false;
+		}
+		return null === $row ? self::delete( self::KINDS[ $post->post_type ], $post_id, false ) : self::put( $row, false );
 	}
 
 	/**
@@ -218,8 +224,9 @@ final class HS_Search_Index {
 		);
 	}
 
-	/** Re-indexes every category; returns rows written. */
-	public static function rebuild_terms(): int {
+	/** Re-indexes every category; returns rows written or null on failure. */
+	public static function rebuild_terms(): ?int {
+		global $wpdb;
 		$count = 0;
 		$terms = get_terms(
 			array(
@@ -227,15 +234,32 @@ final class HS_Search_Index {
 				'hide_empty' => true,
 			)
 		);
-		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
-			$row = self::row_for_term( $term );
-			if ( null !== $row ) {
-				self::put( $row, false );
-				++$count;
+		if ( ! is_array( $terms ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+		foreach ( $terms as $term ) {
+			$written = self::index_category( $term );
+			if ( null === $written ) {
+				return null;
 			}
+			$count += $written;
 		}
 		self::bump();
 		return $count;
+	}
+
+	/**
+	 * Preserve the difference between a skipped category and a failed lookup or write.
+	 *
+	 * @param WP_Term $term Category.
+	 */
+	private static function index_category( WP_Term $term ): ?int {
+		global $wpdb;
+		$row = self::row_for_term( $term );
+		if ( '' !== $wpdb->last_error || ( null !== $row && ! self::put( $row, false ) ) ) {
+			return null;
+		}
+		return null === $row ? 0 : 1;
 	}
 
 	/**
@@ -243,16 +267,16 @@ final class HS_Search_Index {
 	 *
 	 * @param string $kind post|deck.
 	 */
-	public static function prune( string $kind ): int {
+	public static function prune( string $kind ): ?int {
 		global $wpdb;
 		$type = array_search( $kind, self::KINDS, true );
 		if ( false === $type ) {
 			return 0;
 		}
 		$table   = self::table();
-		$removed = (int) $wpdb->query( $wpdb->prepare( "DELETE s FROM {$table} s LEFT JOIN {$wpdb->posts} p ON p.ID = s.object_id AND p.post_type = %s AND p.post_status = 'publish' WHERE s.kind = %s AND p.ID IS NULL", $type, $kind ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- maintenance query on the plugin's own table; table names are internal.
+		$removed = $wpdb->query( $wpdb->prepare( "DELETE s FROM {$table} s LEFT JOIN {$wpdb->posts} p ON p.ID = s.object_id AND p.post_type = %s AND p.post_status = 'publish' WHERE s.kind = %s AND p.ID IS NULL", $type, $kind ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- maintenance query on the plugin's own table; table names are internal.
 		self::bump();
-		return $removed;
+		return false === $removed ? null : (int) $removed;
 	}
 
 	/**
@@ -279,12 +303,13 @@ final class HS_Search_Index {
 	 * @phpstan-param SearchRow $row
 	 * @param bool                 $bump Whether to expire cached answers now.
 	 */
-	public static function put( array $row, bool $bump = true ): void {
+	public static function put( array $row, bool $bump = true ): bool {
 		global $wpdb;
-		$wpdb->replace( self::table(), $row, array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin-owned index table.
-		if ( $bump ) {
+		$written = $wpdb->replace( self::table(), $row, array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin-owned index table.
+		if ( $written && $bump ) {
 			self::bump();
 		}
+		return false !== $written;
 	}
 
 	/**
@@ -294,7 +319,7 @@ final class HS_Search_Index {
 	 * @param int    $object_id Object ID.
 	 * @param bool   $bump      Whether to expire cached answers now.
 	 */
-	public static function delete( string $kind, int $object_id, bool $bump = true ): void {
+	public static function delete( string $kind, int $object_id, bool $bump = true ): bool {
 		global $wpdb;
 		$deleted = $wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin-owned index table.
 			self::table(),
@@ -307,6 +332,7 @@ final class HS_Search_Index {
 		if ( $deleted && $bump ) {
 			self::bump();
 		}
+		return false !== $deleted;
 	}
 
 	/** Expire cached answers. */

@@ -75,6 +75,18 @@ admin 403 can up to two events combined in five minutes result in a `WARN`.
 Keep the raw event totals, `matched_variant_timeouts` and `upload_404` in the
 aggregate log. Investigate sustained warnings alongside regional probes.
 Removing the flag restores strict thresholds. The Koloda wrapper stays strict.
+The full HS check warns the origin operator below 10% or 20 GiB available on
+`/` or `/data`, at 90% of a configured Redis memory limit, or at 4 GiB used
+when Redis is uncapped. This initial warning threshold allows investigation
+well before host exhaustion. Compare the trend with fork memory, queue growth,
+I/O pressure and backup staging needs. Defer discretionary jobs if necessary.
+Do not evict shared queues, flush Redis or prune backups in response to a warning.
+
+The full check also reads the local backup health report. It warns if the
+report is missing, invalid or older than an hour, or if database (9 h), core
+(35 h) or media (35 h) backups failed or expired. No storage access is needed.
+A warning does not mark the public site down.
+
 Quick and full HS checks also report kernel I/O pressure from `/proc/pressure/io`.
 Warn if the full-stall 60-second average reaches 5% or the reading is missing.
 Check the competing disk workloads and free space before tuning PHP workers.

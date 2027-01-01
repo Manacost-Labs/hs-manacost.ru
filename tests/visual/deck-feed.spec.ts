@@ -573,3 +573,184 @@ test('a tap on the icon or on a name of the card opens its own link', async ({ p
     expect(wrong, String(width)).toEqual([]);
   }
 });
+
+const filteredFeed = '/hearthstone-top-decks/mag/?hs_tags=aggro,control&hs_tags_mode=all&hs_page=3';
+
+async function openFilteredFeed(page: Page, address = filteredFeed) {
+  await page.route(url => url.pathname === '/hearthstone-top-decks/mag/', route => route.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    body: `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+      <form id="hs-decks-filter-form">
+        <input type="hidden" name="hs_tags" id="hs-tags-value" value="aggro,control">
+        <input type="hidden" name="hs_tags_mode" id="hs-tags-mode-value" value="all">
+        <input type="hidden" id="hs-page" value="3">
+        <label><input type="radio" name="hs_class" value="mag" checked>Маг</label>
+        <label><input type="radio" name="hs_class" value="druid">Друид</label>
+        <div id="hs-advanced-filters">
+          <button type="button" class="tag-filter-btn hs-style-chip active" data-tag="aggro">Агро</button>
+          <button type="button" class="tag-filter-btn active" data-tag="control">Контроль</button>
+          <label id="tags-logic-label"><input type="checkbox" id="tags-all-checkbox" checked>Все теги</label>
+        </div>
+        <div id="hs-active-filters"></div>
+      </form>
+      <div id="decks-grid" data-server-feed="1">Колоды мага</div>
+      <div id="hs-load-more"><nav class="hs-feed-pagination-server">
+        <a class="hs-page-btn" data-page="4" href="?hs_page=4">Далее</a>
+      </nav></div>`,
+  }));
+  await page.goto(address);
+  await page.addScriptTag({ content: 'window.hsDecks = { ajaxurl: "/fixture-deck-filter/" };' });
+  await loadDecks(page);
+}
+
+test('deck filters keep results and URL on failure and let the reader retry', async ({ page }) => {
+  const failures = [
+    { status: 503, body: 'Unavailable' },
+    { json: { success: false } },
+    { contentType: 'application/json', body: '{' },
+    { json: { success: true, data: {} } },
+  ];
+  await page.route('**/fixture-deck-filter/', route => route.fulfill(failures.shift() ?? {
+    json: { success: true, data: { html: 'Колоды друида', pagination: '', total: 1 } },
+  }));
+  await openFilteredFeed(page);
+  await page.getByLabel('Друид').check();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await expect(page.getByRole('status')).toContainText('Не удалось');
+    await expect(page).toHaveURL(filteredFeed);
+    await expect(page.locator('#decks-grid')).toHaveText('Колоды мага');
+    await expect(page.getByLabel('Друид')).toBeChecked();
+    await page.getByRole('button', { name: 'Повторить' }).press('Enter');
+  }
+  await expect(page.locator('#decks-grid')).toHaveText('Колоды друида');
+  await expect(page).toHaveURL(/\/hearthstone-top-decks\/druid\//);
+  await expect(page.getByRole('button', { name: 'Повторить' })).toBeHidden();
+});
+
+test('deck filters restore tags, logic and page when going back and forward', async ({ page }) => {
+  await page.route('**/fixture-deck-filter/', route => {
+    const params = new URLSearchParams(route.request().postData() || '');
+    const html = ['hs_tags', 'hs_tags_mode', 'hs_page'].map(key => params.get(key)).join(' ');
+    return route.fulfill({ json: { success: true, data: { html, pagination: '', total: 1 } } });
+  });
+  await openFilteredFeed(page);
+  const grid = page.locator('#decks-grid');
+  await page.getByRole('link', { name: 'Далее' }).click();
+  await expect(grid).toHaveText('aggro,control all 4');
+  await page.getByRole('button', { name: 'Контроль', exact: true }).click();
+  await expect(grid).toHaveText('aggro any 1');
+  await page.goBack();
+  await expect(grid).toHaveText('aggro,control all 3');
+  await expect(page).toHaveURL(filteredFeed);
+  await expect(page.getByLabel('Все теги')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Контроль', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await expect(grid).toHaveText('aggro any 1');
+  await expect(page.locator('#tags-all-checkbox')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Контроль', exact: true })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('deck copy toast follows clipboard success and keeps the demo independent', async ({ page }) => {
+  await page.route('**/fixture-copy/', route => route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8">' }));
+  await page.goto('/fixture-copy/');
+  await page.setContent(`<div class="deck-code-field">
+    <input class="deck-code-input" value="AAECA">
+    <button class="copy-code-btn" data-code="AAECA">Копировать</button>
+    <button class="copy-code-btn" data-code="">Пустой код</button>
+    <button class="hs-ad-trial__copy">Пример</button>
+    <div class="hs-ad--toast" role="status" hidden>Код колоды скопирован.</div>
+  </div>`);
+  await page.addScriptTag({ content: 'window.hsAdSlots = {url: "/fixture/", action: "view"};' });
+  await page.addScriptTag({ path: 'wordpress/mu-plugins/hs-manacost-ad-slots/public.js' });
+  await loadDecks(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Denied')) } });
+    document.execCommand = () => false;
+  });
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
+  const button = page.getByRole('button', { name: 'Копировать' });
+  const toast = page.locator('.hs-ad--toast');
+  await button.click();
+  await expect(page.getByRole('textbox')).toBeFocused();
+  await expect(toast).toBeHidden();
+  await page.evaluate(() => { document.execCommand = () => true; });
+  await button.click();
+  await expect(toast).toBeVisible();
+  await page.getByRole('button', { name: 'Пустой код' }).click();
+  await expect(toast).toBeHidden();
+  await page.getByRole('button', { name: 'Пример' }).click();
+  await expect(toast).toBeVisible();
+});
+
+test('deck filters ignore a superseded request and report a timeout for the latest one', async ({ page }) => {
+  const endpoint = '**/fixture-deck-filter/';
+  await page.route(endpoint, () => { /* Keep both requests in flight until the browser cancels them. */ });
+  await openFilteredFeed(page);
+  await page.clock.install();
+  const first = page.waitForRequest(endpoint);
+  await page.getByLabel('Друид').check();
+  await first;
+  const second = page.waitForRequest(endpoint);
+  await page.getByLabel('Маг').check();
+  await second;
+  await expect(page.getByRole('status')).toBeEmpty();
+  await expect(page).toHaveURL(filteredFeed);
+  await page.clock.fastForward(16000);
+  await expect(page.getByRole('status')).toContainText('Не удалось');
+  await expect(page.locator('#decks-grid')).toHaveText('Колоды мага');
+  await expect(page.locator('#decks-grid')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page).toHaveURL(filteredFeed);
+});
+
+test('deck pagination retries a failed history traversal without adding another entry', async ({ page }) => {
+  let fail = true;
+  await page.route('**/fixture-deck-filter/', route => {
+    const pageNumber = new URLSearchParams(route.request().postData() || '').get('hs_page');
+    return route.fulfill(fail ? { status: 503 } : {
+      json: { success: true, data: { html: 'Страница ' + pageNumber, pagination: '', total: 45 } },
+    });
+  });
+  await openFilteredFeed(page);
+  const grid = page.locator('#decks-grid');
+  await grid.evaluate(el => { el.style.minHeight = '300vh'; });
+  await page.getByRole('link', { name: 'Далее' }).click();
+  const retry = page.getByRole('button', { name: 'Повторить' });
+  await expect(retry).toBeInViewport();
+  await expect(page).toHaveURL(filteredFeed);
+  fail = false;
+  await retry.click();
+  await expect(grid).toHaveText('Страница 4');
+  const next = page.url();
+  await page.addScriptTag({ path: 'wordpress/mu-plugins/hs-smooth-loading/failed.js' });
+  fail = true;
+  await page.goBack();
+  await expect(page.getByRole('status')).toContainText('прежние результаты');
+  await expect(grid).toHaveText('Страница 4');
+  await expect(page).toHaveURL(filteredFeed);
+  fail = false;
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(grid).toHaveText('Страница 3');
+  await page.goForward();
+  await expect(page).toHaveURL(next);
+  await expect(grid).toHaveText('Страница 4');
+});
+
+test('removing tags clears legacy array arguments from the retry and successful URLs', async ({ page }) => {
+  let fail = true;
+  await page.route('**/fixture-deck-filter/', route => route.fulfill(fail ? { status: 503 } : {
+    json: { success: true, data: { html: 'Все колоды', pagination: '', total: 45 } },
+  }));
+  await openFilteredFeed(page, '/hearthstone-top-decks/mag/?hs_tags[]=aggro&hs_tags[1]=control&from=menu');
+  await page.addScriptTag({ path: 'wordpress/mu-plugins/hs-smooth-loading/failed.js' });
+  await page.getByRole('button', { name: 'Контроль', exact: true }).click();
+  const link = page.getByRole('link', { name: 'Повторить' });
+  await expect(link).toBeVisible();
+  const retryUrl = new URL(await link.evaluate((a: HTMLAnchorElement) => a.href));
+  expect(retryUrl.searchParams.get('hs_tags')).toBe('aggro');
+  expect([...retryUrl.searchParams.keys()].filter(k => k.startsWith('hs_tags['))).toEqual([]);
+  fail = false;
+  await page.getByRole('button', { name: 'Агро', exact: true }).click();
+  await expect(page.locator('#decks-grid')).toHaveText('Все колоды');
+  expect([...new URL(page.url()).searchParams.keys()].filter(k => /^hs_tags(?:\[|$)/.test(k))).toEqual([]);
+  expect(new URL(page.url()).searchParams.get('from')).toBe('menu');
+});

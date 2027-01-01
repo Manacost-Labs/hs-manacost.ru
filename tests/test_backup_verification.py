@@ -24,13 +24,17 @@ if tool=='rclone':
   Path(a[2]).write_bytes(b'bad' if corrupted else b'original')
 elif tool=='restic':
  now=datetime.datetime.now(datetime.timezone.utc)
+ if 'snapshots' in a and 'SNAPSHOTS' in os.environ:
+  print(os.environ['SNAPSHOTS'])
+  sys.exit(int(os.environ.get('SNAPSHOT_EXIT','0')))
  if 'snapshots' in a:print(json.dumps([{'id':'older','time':(now-datetime.timedelta(hours=24)).isoformat()},{'id':'newest','time':now.isoformat()}]))
  if 'ls' in a:print(json.dumps({'struct_type':'node','type':'file','path':'/backup/wordpress.sql.gz'}))
  if 'restore' in a:
   p=Path(a[a.index('--target')+1])/'backup/wordpress.sql.gz';p.parent.mkdir(parents=True);p.write_bytes(gzip.compress(b'-- synthetic dump'))
 elif tool=='docker':
  if 'exec' in a and '-i' in a:sys.stdin.buffer.read()
- if any('COUNT(*)' in x for x in a):print('1')
+ if any('COUNT(*)' in x for x in a):
+  print('0' if os.environ.get('NO_POSTS') and any("post_status" in x for x in a) else '1')
  # Like the real image, the bootstrap server answers ping and queries while PID 1 is still a shell.
  if any('SELECT 1' in x for x in a) and not (os.environ.get('BOOTSTRAP_ONLY') and any('/proc/1/comm' in x for x in a)):print('1')
 '''
@@ -221,6 +225,37 @@ if [[ $state == inactive ]]; then echo "ExecMainExitTimestamp=$(date -u -R)"; fi
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('WRITES_STARTED', result.stdout)
 
+    def test_invalid_snapshots_stop_before_restoring_or_importing(self) -> None:
+        for response, code, reason in [
+            ('[]', '1', 'Cannot list database snapshots'),
+            ('[]', '0', 'No matching database snapshots'),
+            ('', '0', 'Invalid database snapshot'),
+            ('not-json', '0', 'Invalid database snapshot'),
+            ('[{}]', '0', 'Invalid database snapshot'),
+            ('[{"id":"a","time":"2099-01-01T00:00:00Z"}]', '0', 'future'),
+            ('[{"id":"a","time":"2000-01-01T00:00:00Z"}]', '0', 'older'),
+        ]:
+            with self.subTest(reason=reason, response=response):
+                result = self.run_script('restore-drill.sh', SNAPSHOTS=response, SNAPSHOT_EXIT=code)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
+                self.assertFalse(any('restore' in c or 'run' in c for c in self.calls()))
+
+    def test_checks_database_and_media_timers_independently(self) -> None:
+        systemctl = self.directory / 'systemctl'
+        systemctl.write_text("""#!/bin/bash
+if [[ $1 == is-enabled ]]; then [[ $3 != server-backup-media.timer && $3 != server-backup-databases.timer ]]; exit; fi
+if [[ $1 == is-active ]]; then exit 0; fi
+echo ActiveState=inactive
+echo Result=success
+echo "ExecMainStartTimestamp=$(date -u -R)"
+echo "ExecMainExitTimestamp=$(date -u -R)"
+""")
+        systemctl.chmod(0o755)
+        result = self.run_script('audit-status.sh')
+        for job in ['databases', 'media']:
+            self.assertIn(f'server-backup-{job}.service', result.stderr)
+
     def test_restore_uses_latest_snapshot_actual_database_and_private_password_file(self) -> None:
         result = self.run_script('restore-drill.sh')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -228,7 +263,7 @@ if [[ $state == inactive ]]; then echo "ExecMainExitTimestamp=$(date -u -R)"; fi
         restore = next(c for c in calls if c[:2] == ['restic', 'restore'])
         self.assertEqual(restore[2], 'newest')
         queries = [c for c in calls if c[0] == 'docker' and any('COUNT(*)' in x for x in c)]
-        self.assertEqual(len(queries), 3)
+        self.assertEqual(len(queries), 4)
         self.assertTrue(all('expected_wp' in c for c in queries))
         run = next(c for c in calls if c[:2] == ['docker', 'run'])
         self.assertIn('--network', run)
@@ -238,6 +273,16 @@ if [[ $state == inactive ]]; then echo "ExecMainExitTimestamp=$(date -u -R)"; fi
         self.assertFalse(any('MARIADB_ROOT_PASSWORD=' in x for x in run))
         copies = [c for c in calls if c[:2] == ['rclone', 'copyto']]
         self.assertTrue(any(c[2].startswith(self.env['HS_S3_SOURCE_REMOTE']) for c in copies))
+
+    def test_restore_requires_published_content_and_records_elapsed_time(self):
+        result = self.run_script('restore-drill.sh', NO_POSTS='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertRegex(result.stderr, r'stage=content status=failed elapsed_seconds=\d+')
+        self.assertFalse(any(c[0] == 'rclone' for c in self.calls()))
+        passed = self.run_script('restore-drill.sh')
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertRegex(passed.stderr, r'stage=media status=ok elapsed_seconds=\d+')
+        self.assertNotIn('sample.png', passed.stderr)
 
     def test_restore_fails_when_backup_sample_differs_from_source(self) -> None:
         result = self.run_script('restore-drill.sh', CORRUPT_BACKUP='1')

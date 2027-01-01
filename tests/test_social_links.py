@@ -31,6 +31,7 @@ class SocialLinksTest(unittest.TestCase):
                 'github' => 'GitHub',
             ];
         }}
+        require {json.dumps(str(PLUGIN.with_name("manacost-boosty-icon.php")))};
         require {json.dumps(str(PLUGIN))};
         foreach ($actions['after_setup_theme'] ?? [] as $entry) {{
             call_user_func($entry[0]);
@@ -103,6 +104,7 @@ class SocialLinksTest(unittest.TestCase):
     def test_outputs_the_official_boosty_icon_style(self) -> None:
         styles = self.run_plugin({})["styles"]
 
+        self.assertEqual(1, styles.count('id="manacost-boosty-social-icon"'))
         self.assertIn('a[href*="boosty.to"] .td-icon-boosty', styles)
         self.assertIn('data:image/svg+xml', styles)
         self.assertIn('M87.5,163.9L120.2,51h50.1', styles)

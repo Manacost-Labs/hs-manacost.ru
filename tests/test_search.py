@@ -20,6 +20,30 @@ class SearchTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
+    def test_rebuild_recovers_from_database_failures(self):
+        for fault in ('read', 'replace', 'delete', 'post', 'prune', 'terms', 'category', 'hs_search_ready',
+                      'cursor_read', 'hs_search_cursor'):
+            with self.subTest(fault=fault):
+                self.run_fixture(fault)
+
+    def test_cached_draft_and_protected_posts_are_removed_even_after_errors(self):
+        self.run_fixture('cached')
+
+    def test_term_renames_refresh_all_labels(self):
+        for count in (300, 301, 3000):
+            with self.subTest(count=count):
+                self.run_fixture('rename', str(count))
+
+    def test_vocabulary_refresh_keeps_the_last_successful_build(self):
+        self.run_fixture('vocabulary')
+
+    def run_fixture(self, *args):
+        result = subprocess.run(['php', 'tests/fixtures/search-failures.php', *args], cwd=ROOT,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), 'PASS')
+        self.assertEqual(result.stderr, '')
+
     def test_script_builds_markup_without_html_strings(self):
         self.assertNotRegex(JS, r"\.innerHTML\s*=|insertAdjacentHTML|outerHTML\s*=|document\.write")
         node = subprocess.run(["node", "--check", str(PLUGIN / "search.js")], capture_output=True, text=True, timeout=15)

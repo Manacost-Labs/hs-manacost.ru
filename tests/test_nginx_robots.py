@@ -111,6 +111,19 @@ class RobotsEdgeTest(unittest.TestCase):
         self.assertFalse(any(p.is_file() for p in (self.root / "cache").rglob("*")),
                          "robots.txt must not create cache files, even when reads bypass the cache")
 
+    def test_llms_updates_on_both_hosts_and_has_a_bounded_browser_lifetime(self):
+        for host in ("hs-manacost.ru", "hs-manacost.com"):
+            page = self.root / host / "llms.txt"
+            page.parent.mkdir()
+            for body in (b"old", b"updated"):
+                page.write_bytes(body)
+                headers, current = self.request(host, "/llms.txt")
+                self.assertEqual(current, body)
+                self.assertEqual(["max-age=3600, must-revalidate"], headers.get_all("Cache-Control"))
+                self.assertNotIn("Expires", headers)
+                self.assertTrue(headers.get("Last-Modified"))
+                self.assertEqual("noindex, follow" if host.endswith(".com") else None, headers["X-Robots-Tag"])
+
     def test_other_txt_keeps_static_cache(self):
         host = "hs-manacost.ru"
         (self.root / host).mkdir()

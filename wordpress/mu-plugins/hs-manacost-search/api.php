@@ -63,8 +63,9 @@ final class HS_Search_Api {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public static function rest( WP_REST_Request $request ): WP_REST_Response {
-		$response = new WP_REST_Response( self::answer( (string) $request->get_param( 'q' ), (string) ( $request->get_param( 'type' ) ?? 'all' ), (int) ( $request->get_param( 'offset' ) ?? 0 ) ) );
-		foreach ( self::headers() as $name => $value ) {
+		$answer   = self::answer( (string) $request->get_param( 'q' ), (string) ( $request->get_param( 'type' ) ?? 'all' ), (int) ( $request->get_param( 'offset' ) ?? 0 ) );
+		$response = new WP_REST_Response( $answer );
+		foreach ( self::headers( true === $answer['ready'] ) as $name => $value ) {
 			$response->header( $name, $value );
 		}
 		return $response;
@@ -82,11 +83,12 @@ final class HS_Search_Api {
 		$type   = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'all';
 		$offset = isset( $_GET['offset'] ) ? absint( $_GET['offset'] ) : 0;
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$answer = self::answer( $query, $type, $offset );
 		status_header( 200 );
-		foreach ( self::headers() + array( 'X-HS-Search' => 'early' ) as $name => $value ) {
+		foreach ( self::headers( true === $answer['ready'] ) + array( 'X-HS-Search' => 'early' ) as $name => $value ) {
 			header( $name . ': ' . $value );
 		}
-		echo wp_json_encode( self::answer( $query, $type, $offset ) );
+		echo wp_json_encode( $answer );
 		exit;
 	}
 
@@ -158,14 +160,16 @@ final class HS_Search_Api {
 	}
 
 	/**
-	 * Response headers: short public caching, never indexed.
+	 * Only complete answers may be cached, never indexed.
+	 *
+	 * @param bool $ready Index readiness for this answer.
 	 *
 	 * @return array<string, string>
 	 */
-	private static function headers(): array {
+	private static function headers( bool $ready ): array {
 		return array(
 			'Content-Type'           => 'application/json; charset=UTF-8',
-			'Cache-Control'          => 'public, max-age=120',
+			'Cache-Control'          => $ready ? 'public, max-age=120' : 'no-store',
 			'X-Robots-Tag'           => 'noindex',
 			'X-Content-Type-Options' => 'nosniff',
 		);

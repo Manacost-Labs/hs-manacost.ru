@@ -164,7 +164,7 @@ final class HS_Ad_Slots_Preview {
 			. self::place( 'feed_card', '' === $card ? '' : '<div class="hs-ad-trial__deck">' . $card . '</div>' )
 			. self::place( 'collection_card', HS_Ad_Slots_Render::slot( 'collection_card' ) )
 			. self::place( 'streamer_deck', HS_Ad_Slots_Render::slot( 'streamer_deck' ) )
-			. self::place( 'copy_toast', '<p><button type="button" class="copy-code-btn hs-ad-trial__copy">Скопировать код</button> — нажмите, и внизу экрана появится подсказка партнёра.</p>' );
+			. self::place( 'copy_toast', '<p><button type="button" class="hs-ad-trial__copy">Скопировать код</button> — нажмите, и внизу экрана появится подсказка партнёра.</p>' );
 	}
 
 	/** Places of category pages, the site feed, the Arena, the home page and the menu. */

@@ -40,4 +40,21 @@ $item = HS_Search_Api::item( $row( 'Друид', '2026-07-09 12:00:00' ) );
 check( array( 'title', 'url', 'thumb', 'label', 'date' ) === array_keys( $item ) && '9.07.2026' === $item['date'], 'item shape: ' . json_encode( $item ) );
 check( '' === HS_Search_Api::item( array( 'kind' => 'term' ) + $row( 'Друид', '1970-01-01 00:00:00' ) )['date'], 'categories have no date' );
 
+// An unavailable search must be retried, even when the REST route is served by an HTTP cache.
+define( 'HOUR_IN_SECONDS', 3600 );
+require $dir . '/index.php';
+function get_option( $key, $default = false ) { return $GLOBALS['ready'] ?? $default; }
+class WP_REST_Request {
+	public function get_param( $key ) { return 'q' === $key ? 'а' : null; }
+}
+class WP_REST_Response {
+	public array $headers = array();
+	public function __construct( public array $data ) {}
+	public function header( $key, $value ) { $this->headers[ $key ] = $value; }
+}
+foreach ( array( 0 => 'no-store', 1 => 'public, max-age=120' ) as $ready => $policy ) {
+	$response = HS_Search_Api::rest( new WP_REST_Request() );
+	check( (bool) $ready === $response->data['ready'] && $policy === $response->headers['Cache-Control'], "Expected $policy" );
+}
+
 echo "PASS\n";

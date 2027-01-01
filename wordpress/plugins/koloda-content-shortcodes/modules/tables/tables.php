@@ -11,6 +11,7 @@ class KHSH_Tables {
 
     public function render_table($atts, $content = null) {
         $atts = shortcode_atts([
+            'caption' => '',
             'color' => 'default' // default, blue, green, red, purple, orange, yellow, brown
         ], $atts);
 
@@ -95,7 +96,7 @@ class KHSH_Tables {
             box-sizing: border-box;
         }
         /* Внутренние линии строк */
-        #'.$unique_id.' .mtp-table td {
+        #'.$unique_id.' .mtp-table :is(th, td) {
             padding: 15px 20px;
             font-size: 1rem;
             line-height: 1.5;
@@ -104,12 +105,13 @@ class KHSH_Tables {
             border-bottom: 1px solid rgba(139, 117, 95, 0.2); /* Тонкая внутренняя линия */
         }
         /* Убираем линию у последней строки, чтобы не конфликтовала с рамкой */
-        #'.$unique_id.' .mtp-table tr:last-child td {
+        #'.$unique_id.' .mtp-table tr:last-child :is(th, td) {
             border-bottom: none;
         }
         
         /* ЛЕВАЯ КОЛОНКА (Аналог заголовка) */
-        #'.$unique_id.' .mtp-table td:first-child {
+        #'.$unique_id.' .mtp-table th {
+            text-align: left;
             font-weight: 700;
             color: '.$colors['text'].';
             font-family: "TableFont", sans-serif;
@@ -129,7 +131,7 @@ class KHSH_Tables {
         }
 
         /* Hover-эффект для строки */
-        #'.$unique_id.' .mtp-table tr:hover td {
+        #'.$unique_id.' .mtp-table tr:hover :is(th, td) {
             background-color: rgba(255, 255, 255, 0.5);
             transition: background 0.2s ease;
         }
@@ -139,7 +141,7 @@ class KHSH_Tables {
                 padding: 0 15px;
                 margin: 20px 0;
             }
-            #'.$unique_id.' .mtp-table td {
+            #'.$unique_id.' .mtp-table :is(th, td) {
                 padding: 12px 15px;
                 font-size: 0.95rem;
             }
@@ -148,9 +150,12 @@ class KHSH_Tables {
         <div id="'.$unique_id.'" class="mtp-table-wrapper">
             <table class="mtp-table">';
         
+        if (trim($atts['caption']) !== '') {
+            $html .= '<caption>'.esc_html($atts['caption']).'</caption>';
+        }
         foreach ($rows as $row) {
             $html .= '<tr>';
-            $html .= '<td>'.esc_html($row['label']).'</td>';
+            $html .= '<th scope="row">'.esc_html($row['label']).'</th>';
             $html .= '<td>'.esc_html($row['value']).'</td>';
             $html .= '</tr>';
         }

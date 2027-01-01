@@ -23,9 +23,13 @@ $regional_config_scenario = in_array(
 );
 define(
 	'MANACOST_REVERSE_PROXY_PURGE_ENDPOINTS',
-	$regional_config_scenario
-		? 'https://57.129.183.118/purge https://186.246.28.244/purge'
-		: ( str_starts_with( $scenario, 'images' ) ? 'https://dead.fixture/purge https://edge.fixture/purge' : 'https://edge.fixture/purge' )
+	match ( true ) {
+		$regional_config_scenario => 'https://57.129.183.118/purge https://186.246.28.244/purge',
+		str_starts_with( $scenario, 'partial_' ) => 'https://dead.fixture/purge https://edge.fixture/purge https://bad.fixture/purge',
+		str_starts_with( $scenario, 'images' ) => 'https://dead.fixture/purge https://edge.fixture/purge',
+		str_starts_with( $scenario, 'edits_' ) => 'https://first.fixture/purge https://second.fixture/purge',
+		default => 'https://edge.fixture/purge',
+	}
 );
 if ( 'reverse_config_novosibirsk_maintenance' === $scenario ) {
 	putenv( 'MANACOST_SKIP_NOVOSIBIRSK=true' );
@@ -61,6 +65,7 @@ $GLOBALS['fixture'] = [
 ];
 
 function add_action( string $hook, $callback, int $priority = 10, int $accepted_args = 1 ): void {
+	$GLOBALS['callbacks'][ $hook ] = $callback;
 	$GLOBALS['fixture']['registered_actions'][] = [ $hook, $priority, $accepted_args ];
 }
 function add_filter( ...$args ): void {}
@@ -68,17 +73,55 @@ function do_action( string $action, ...$args ): void { $GLOBALS['fixture']['acti
 function wp_installing(): bool { return false; }
 function get_transient( string $key ) { return $GLOBALS['fixture']['transients'][ $key ] ?? $GLOBALS['fixture']['transient_active']; }
 function set_transient( string $key, $value, int $ttl = 0 ): bool { $GLOBALS['fixture']['transients'][ $key ] = $value; return true; }
+function delete_transient( string $key ): bool {
+	$exists = isset( $GLOBALS['fixture']['transients'][ $key ] );
+	unset( $GLOBALS['fixture']['transients'][ $key ] );
+	return $exists;
+}
 function wp_get_upload_dir(): array { return [ 'basedir' => '/srv/site/wp-content/uploads', 'baseurl' => 'https://example.test/wp-content/uploads' ]; }
-function wp_schedule_single_event( ...$args ): bool { return false; }
-function as_has_scheduled_action( ...$args ): bool { return false; }
+function wp_schedule_single_event( int $timestamp, string $hook, array $args ): bool {
+	if ( empty( $GLOBALS['fixture']['allow_cron'] ) ) {
+		return false;
+	}
+	$GLOBALS['fixture']['cron'][] = [ $timestamp - time(), $hook, $args ];
+	return true;
+}
+function as_get_scheduled_actions( array $params, string $format ): array {
+	foreach ( $GLOBALS['fixture']['scheduled_events'] as [ , $hook, $args ] ) {
+		if ( $params['hook'] === $hook && $params['args'] === $args && 'pending' === $params['status'] ) {
+			return [ 42 ];
+		}
+	}
+	return [];
+}
+function as_has_scheduled_action( $hook, $args, $group ): bool {
+	return (bool) as_get_scheduled_actions( [ 'hook' => $hook, 'args' => $args, 'status' => 'pending' ], 'ids' );
+}
+function as_enqueue_async_action( string $hook, array $args, ...$rest ): int {
+	if ( ! str_starts_with( $GLOBALS['scenario'], 'edits_' ) ) {
+		return 0;
+	}
+	$GLOBALS['fixture']['scheduled_events'][] = [ 0, $hook, $args ];
+	return 1;
+}
 function as_schedule_single_action( int $timestamp, string $hook, array $args = [], string $group = '', bool $unique = false ): int {
+	if ( 'images_exception' === $GLOBALS['scenario'] ) {
+		throw new RuntimeException( 'private scheduler error' );
+	}
 	if ( ! $GLOBALS['fixture']['allow_schedule'] ) {
 		return 0;
 	}
 	$GLOBALS['fixture']['scheduled_events'][] = [ $timestamp - time(), $hook, $args ];
 	return 1;
 }
-function wp_next_scheduled( ...$args ): bool { return false; }
+function wp_next_scheduled( $hook, $args ): int|false {
+	foreach ( $GLOBALS['fixture']['cron'] ?? [] as [ $delay, $event, $arguments ] ) {
+		if ( $hook === $event && $args === $arguments ) {
+			return time() + $delay;
+		}
+	}
+	return false;
+}
 function sanitize_key( string $value ): string { return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', $value ) ?? '' ); }
 function wp_is_post_revision( int $post_id ): bool { return false; }
 function wp_is_post_autosave( int $post_id ): bool { return false; }
@@ -88,6 +131,7 @@ function update_option( string $key, $value, bool $autoload = false ): bool { $G
 function home_url( string $path = '' ): string { return 'https://example.test' . $path; }
 function wp_parse_url( string $url, int $component = -1 ) { return parse_url( $url, $component ); }
 function trailingslashit( string $path ): string { return rtrim( $path, '/' ) . '/'; }
+function esc_html( string $text ): string { return htmlspecialchars( $text ); }
 function esc_url_raw( string $url ): string { return $url; }
 function wp_json_encode( $value ): string { return json_encode( $value, JSON_THROW_ON_ERROR ); }
 function wp_cache_flush(): bool { $GLOBALS['fixture']['object_cache']++; return true; }
@@ -102,7 +146,10 @@ function wp_remote_post( string $url, array $args ): array {
 	if ( str_contains( $url, 'cloudflare.com' ) ) {
 		return [ 'code' => 200, 'body' => '{"success":true}' ];
 	}
-	if ( $GLOBALS['fixture']['reverse_should_fail'] ) {
+	if ( isset( $GLOBALS['revision'] ) ) {
+		$GLOBALS['fixture']['updates'][ $url ][] = $GLOBALS['revision'];
+	}
+	if ( $GLOBALS['fixture']['reverse_should_fail'] || ( $GLOBALS['fixture']['dead_edge'] && str_contains( $url, 'bad.fixture' ) ) ) {
 		return [ 'code' => 502, 'body' => '{"ok":false,"error":"fixture failure"}' ];
 	}
 	if ( $GLOBALS['fixture']['dead_edge'] && str_contains( $url, 'dead.fixture' ) ) {
@@ -139,6 +186,75 @@ switch ( $scenario ) {
 		break;
 	case 'deck_update':
 		Manacost_Cache_Purge::purge_after_post_update( 21, new WP_Post( 'hs_deck', 'publish' ), new WP_Post( 'hs_deck', 'publish' ) );
+		break;
+	case 'partial_recovered':
+	case 'partial_exhausted':
+	case 'partial_content':
+	case 'partial_assets':
+		$GLOBALS['fixture']['dead_edge'] = true;
+		$GLOBALS['fixture']['allow_schedule'] = true;
+		if ( 'partial_assets' === $scenario ) {
+			define( 'WP_CLI', true );
+			try {
+				Manacost_Cache_Purge::ci_assets( base64_encode( '["/pwa-icons/a.svg"]' ) );
+			} catch ( RuntimeException $error ) {
+				$GLOBALS['fixture']['ci_assets_error'] = $error->getMessage();
+			}
+		} else {
+			Manacost_Cache_Purge::run_async_purge( 'content_post' );
+			if ( 'partial_content' !== $scenario ) {
+				$GLOBALS['fixture']['dead_edge'] = 'partial_exhausted' === $scenario;
+				for ( $i = 0; $i < 5; ++$i ) {
+					$event = $GLOBALS['fixture']['scheduled_events'][ $i ] ?? null;
+					if ( ! $event ) {
+						break;
+					}
+					[ , $hook, $args ] = $event;
+					$callback = $GLOBALS['callbacks'][ $hook ];
+					$callback( ...$args );
+				}
+			}
+		}
+		break;
+	case 'edits_2':
+	case 'edits_10':
+		$GLOBALS['fixture']['allow_schedule'] = true;
+		$revision = 1;
+		Manacost_Cache_Purge::purge_after_post_update( 11, $published_post, $published_post );
+		Manacost_Cache_Purge::purge_after_content_change( 11, $published_post, true );
+		[ , $hook, $args ] = array_shift( $GLOBALS['fixture']['scheduled_events'] );
+		$GLOBALS['callbacks'][ $hook ]( ...$args );
+		// The first job finished. A reader warmed both edges ten seconds before this edit.
+		$GLOBALS['fixture']['transients']['manacost_cache_auto_purge_throttle']['until'] = time() + 20;
+		$last_edit = 'edits_2' === $scenario ? 2 : 10;
+		while ( $revision < $last_edit ) {
+			++$revision;
+			Manacost_Cache_Purge::purge_after_post_update( 11, $published_post, $published_post );
+		}
+		foreach ( $GLOBALS['fixture']['scheduled_events'] as [ , $hook, $args ] ) {
+			$GLOBALS['callbacks'][ $hook ]( ...$args );
+		}
+		break;
+	case 'burst_posts':
+	case 'burst_cron':
+	case 'burst_menu':
+	case 'burst_mixed':
+		Manacost_Cache_Purge::purge_after_content_change( 11, $published_post, true );
+		file_put_contents( WP_CONTENT_DIR . '/cache/wp-rocket/marker', 'older text' );
+		$GLOBALS['fixture']['allow_schedule'] = 'burst_cron' !== $scenario;
+		$GLOBALS['fixture']['allow_cron'] = true;
+		for ( $i = 1; $i < 10; ++$i ) {
+			if ( 'burst_menu' === $scenario ) {
+				Manacost_Cache_Purge::purge_after_menu_change();
+			} elseif ( 'burst_mixed' === $scenario && 5 === $i ) {
+				Manacost_Cache_Purge::purge_after_newspaper_options_change( 'a', 'b' );
+			} else {
+				Manacost_Cache_Purge::purge_after_post_update( 11, $published_post, $published_post );
+			}
+		}
+		foreach ( array_merge( $GLOBALS['fixture']['scheduled_events'], $GLOBALS['fixture']['cron'] ?? [] ) as [ , $hook, $args ] ) {
+			Manacost_Cache_Purge::run_async_purge_hook( ...$args );
+		}
 		break;
 	case 'content_post':
 		Manacost_Cache_Purge::purge_after_content_change( 11, $published_post, true );
@@ -269,6 +385,16 @@ switch ( $scenario ) {
 			$GLOBALS['fixture']['ci_assets_error'] = $error->getMessage();
 		}
 		break;
+	case 'images_zero':
+	case 'images_exception':
+	case 'images_lost':
+		$GLOBALS['fixture']['allow_cron'] = 'images_lost' !== $scenario;
+		try {
+			Manacost_Cache_Purge::schedule_image_purge( 42, [ '/srv/site/wp-content/uploads/2027/a.jpg' ] );
+		} catch ( Throwable $error ) {
+			$GLOBALS['fixture']['exception'] = 'exception escaped';
+		}
+		break;
 	case 'images_ready':
 		$GLOBALS['fixture']['allow_schedule'] = true;
 		$uploads = '/srv/site/wp-content/uploads/2026/12/';
@@ -318,6 +444,10 @@ echo json_encode( [
 	'remote_posts' => $GLOBALS['fixture']['remote_posts'],
 	'remote_post_args' => $GLOBALS['fixture']['remote_post_args'],
 	'result_names' => array_column( $results, 'name' ),
+	'results' => $results,
+	'updates' => $GLOBALS['fixture']['updates'] ?? [],
+	'cron' => $GLOBALS['fixture']['cron'] ?? [],
+	'exception' => $GLOBALS['fixture']['exception'] ?? null,
 	'failed' => $last['failed'] ?? 0,
 	'direct_failed' => is_array( $direct_results )
 		? count( array_filter( $direct_results, static fn( array $result ): bool => ( $result['status'] ?? '' ) !== 'ok' ) )

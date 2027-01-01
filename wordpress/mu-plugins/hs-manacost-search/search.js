@@ -7,7 +7,9 @@
 	var RECENT_KEY = 'hs-search-recent';
 	var MIN_LENGTH = 2;
 	var DELAY = 130;
+	var CACHE_TTL = 120000;
 	var responses = new Map();
+	var responseExpiry = new WeakMap();
 	// The theme's tdAjaxSearch (where it is still on the page) binds keydown/click on the same elements with jQuery.
 	// Capture-phase listeners on document run first and stop the event there, so only this script reacts.
 	var keyHandlers = new Map();
@@ -105,10 +107,28 @@
 		return span;
 	}
 
+	function validItems( items ) {
+		return Array.isArray( items ) && items.every( function ( item ) {
+			return item && 'string' === typeof item.title && 'string' === typeof item.url;
+		} );
+	}
+
+	function readyResponse( data, type ) {
+		if ( ! data || true !== data.ready || 'string' !== typeof data.q || ( data.used && 'string' !== typeof data.used ) ) {
+			return false;
+		}
+		if ( 'all' !== type ) {
+			return validItems( data[ type ] ) && 'boolean' === typeof data.more;
+		}
+		return data.counts && Number.isInteger( data.counts.posts ) && Number.isInteger( data.counts.decks ) &&
+			validItems( data.posts ) && validItems( data.decks ) && ( ! data.sections || validItems( data.sections ) );
+	}
+
 	function request( query, type, offset ) {
 		var key = type + '|' + offset + '|' + query.toLowerCase();
-		if ( responses.has( key ) ) {
-			return Promise.resolve( responses.get( key ) );
+		var cached = responses.get( key );
+		if ( cached && responseExpiry.get( cached ) > Date.now() ) {
+			return Promise.resolve( cached );
 		}
 		var url = endpoint + '?q=' + encodeURIComponent( query ) + '&type=' + type + ( offset > 0 ? '&offset=' + offset : '' );
 		return fetch( url, { credentials: 'omit', headers: { Accept: 'application/json' } } ).then( function ( response ) {
@@ -117,9 +137,13 @@
 			}
 			return response.json();
 		} ).then( function ( data ) {
-			if ( responses.size > 200 ) {
+			if ( ! readyResponse( data, type ) ) {
+				throw new Error( 'search unavailable' );
+			}
+			if ( responses.size >= 200 ) {
 				responses.clear();
 			}
+			responseExpiry.set( data, Date.now() + CACHE_TTL );
 			responses.set( key, data );
 			return data;
 		} );
@@ -172,10 +196,12 @@
 		this.input.addEventListener( 'focus', function () {
 			if ( ! self.input.value.trim() ) {
 				self.renderIdle();
-			} else if ( self.data ) {
+			} else if ( self.data && responseExpiry.get( self.data ) > Date.now() ) {
 				self.open();
 			} else {
 				window.clearTimeout( self.timer );
+				self.data = null;
+				self.panel.textContent = '';
 				self.run();
 			}
 		} );
@@ -229,7 +255,7 @@
 				return;
 			}
 			self.panel.classList.remove( 'is-loading' );
-			self.data = data.ready ? data : { q: query, unavailable: true };
+			self.data = data;
 			self.tab = 'all';
 			self.render();
 		} ).catch( function () {

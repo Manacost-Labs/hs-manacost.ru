@@ -131,6 +131,7 @@ try {
   const further = tab.getByRole('link', { name: 'Далее' });
   await further.click();
   await line('#hs-load-more').waitFor();
+  assert.equal(new URL(tab.url()).searchParams.has('hs_page'), false, 'failed page stays out of the address');
   assert.match(await line('#hs-load-more').locator('a').getAttribute('href'), /\/hearthstone-top-decks\/\?(?:.*&)?hs_page=2/);
   assert.equal(await tab.getByText('Колоды 1').count(), 1, 'the decks stay');
   broken = false;

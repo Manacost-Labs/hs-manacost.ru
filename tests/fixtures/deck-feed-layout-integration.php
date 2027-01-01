@@ -961,8 +961,8 @@ hs_integration_assert(
     'list view cards are not ordered by mana cost'
 );
 hs_integration_assert(
-    substr_count($list_row, '<span class="deck-list-card-badge"><span aria-hidden="true">×2</span><span class="screen-reader-text">, 2 копии</span></span>') === 3
-        && (bool) preg_match('#deck-list-card-badge--legendary"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="screen-reader-text">, легендарная</span>#s', $list_row)
+    substr_count($list_row, '<span class="deck-list-card-badge" role="img" aria-label="2 копии">×2</span>') === 3
+        && (bool) preg_match('#deck-list-card-badge--legendary" role="img" aria-label="легендарная"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg></span>#s', $list_row)
         && strpos($list_row, '<span class="deck-list-card-art" data-cost="9">') !== false
         && strpos($list_row, 'class="deck-list-card-face hs-card-tooltip hs-rarity-legendary" data-image="') !== false
         && (bool) preg_match('#<img class="deck-list-card-img" src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),

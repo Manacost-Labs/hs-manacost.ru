@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -15,7 +16,7 @@ PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 
 class PlausibleWebVitalsTest(unittest.TestCase):
     def render(
-        self, *, host: str, environment: str, web_vitals_enabled: bool = True
+        self, *, host: str, environment: str, web_vitals_enabled: bool = True, article: bool = False
     ) -> dict[str, object]:
         script = f"""
         define('ABSPATH', '/');
@@ -29,7 +30,14 @@ class PlausibleWebVitalsTest(unittest.TestCase):
         function plugins_url($path, $file) {{ return '/' . $path; }}
         function wp_enqueue_script($handle, $url, ...$args) {{ $GLOBALS['assets'][] = $url; }}
         function is_admin() {{ return false; }}
-        function is_singular($type = '') {{ return false; }}
+        function is_singular($type = '') {{ return {json.dumps(article)}; }}
+        function get_post_type() {{ return 'post'; }}
+        function get_queried_object_id() {{ return 42; }}
+        function get_post_field($name, $id) {{ return 0; }}
+        function get_the_category($id) {{ return []; }}
+        function wp_list_pluck($rows, $name) {{ return []; }}
+        function get_the_terms($id, $name) {{ return []; }}
+        function wp_json_encode($value, $flags) {{ return json_encode($value, $flags); }}
         function is_page() {{ return false; }}
         function is_front_page() {{ return true; }}
         function is_home() {{ return true; }}
@@ -100,7 +108,7 @@ function visit(cookie = '', hidden = false, home = false) {
     const input = {addEventListener:listen};
     const document = {cookie, hidden, addEventListener:listen,
         createElement: tag => tag === 'label' ? {append(){}} : input, querySelector: s => s === 'script[data-reading-kind]' ?
-        {dataset: {readingTopics:'mage-hearthstone polya-srazhenij', readingKind:'article'}} : home ? {before(){}} : null};
+        {dataset: {readingTopics:'mage-hearthstone polya-srazhenij', readingKind: home ? 'home' : 'article'}} : home ? {before(){}} : null};
     require('node:vm').runInNewContext(require('fs').readFileSync(process.argv[1],'utf8'), {
         window, document, navigator:{}, localStorage, location:{pathname:'/guide/',search:'',hash:''},
         performance:{now:()=>now}, setInterval:f=>{tick=f}, clearInterval(){}, Event
@@ -144,6 +152,74 @@ assert.equal(store.size,0);
 assert.deepEqual(Object.keys(p.window.hsReadingInterests()), []);
 """
         subprocess.run(["node", "-e", harness, str(script)], check=True, timeout=10)
+
+    def test_article_depth_can_increase_after_hide_without_counting_hidden_time(self):
+        page = self.render(host="hs-manacost.com", environment="production", article=True, web_vitals_enabled=False)
+        self.assertIn('data-reading-kind="article"', page["html"])
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", page["html"], re.S)
+        scripts.extend((ROOT / "wordpress/mu-plugins" / path.lstrip("/")).read_text()
+                       for path in page["assets"] if path.endswith("/reading.js"))
+        harness = """
+const assert = require('node:assert/strict');
+function visit({cookie='', prerendering=false, search='', gpc=false, fallback=false}={}) {
+    let now = 0, depth = 20;
+    const handlers = {}, events = [], timers = [], signals = [];
+    const listen = (k,f) => (handlers[k] ??= []).push(f);
+    const fire = k => (handlers[k] || []).forEach(f => f());
+    const window = {innerHeight:fallback?900:200, addEventListener:listen, dispatchEvent:e=>signals.push(e.type),
+        plausible:(name, {props}) => events.push([name, props.depth_bucket || props.seconds])};
+    const root = {scrollHeight:1000, getBoundingClientRect:()=>({top:200-depth*10,height:1000})};
+    const tracker = {dataset:{readingKind:'article'},getAttribute:k=>k==='event-post_type'?'post':null};
+    const body = {scrollHeight:1000, scrollTop:0, getBoundingClientRect:()=>({top:0,height:1000})};
+    const document = {cookie, prerendering, hidden:prerendering, body, scrollingElement:body, documentElement:body,
+        get visibilityState(){return this.hidden?'hidden':'visible'}, addEventListener:listen,
+        querySelector:s=>s==='script[data-reading-kind]'?tracker:s==='article'&&!fallback?root:null};
+    const context = {Event, window, document, navigator:{globalPrivacyControl:gpc}, location:{search,hash:''},
+        performance:{now:()=>now}, Date:{now:()=>now}, setInterval:f=>timers.push(f), clearInterval(){}, setTimeout(){}};
+    for (const script of JSON.parse(process.argv[1])) require('node:vm').runInNewContext(script,context);
+    return {events, signals, document, advance(ms){now+=ms; timers.forEach(f=>f())}, scroll(n){depth=n; fire('scroll')},
+        hide(){document.hidden=true; fire('visibilitychange'); fire('pagehide')},
+        show(){document.hidden=false; document.prerendering=false; fire('visibilitychange'); fire('pageshow')}};
+}
+const p = visit();
+p.advance(5000);
+p.hide();
+p.advance(20000);
+p.show();
+p.scroll(90);
+p.advance(9999);
+assert.deepEqual(p.signals, []);
+assert.ok(!p.events.some(([name])=>name==='Article Read'), JSON.stringify(p.events));
+p.advance(1);
+assert.deepEqual(p.signals, ['hs-active-reading']);
+p.hide();
+p.show();
+p.scroll(50);
+p.hide();
+assert.deepEqual(p.events.filter(([n])=>n==='Article Read'), [['Article Read','90']]);
+assert.deepEqual(p.events.filter(([n])=>n==='Active Reading'), [['Active Reading','15']]);
+assert.deepEqual(p.events.filter(([n])=>n==='Scroll Depth'), [['Scroll Depth','0-24'],['Scroll Depth','90']]);
+const paused = visit({cookie:'hs_reading_paused=1'});
+paused.scroll(100);
+paused.scroll(50);
+paused.advance(20000);
+paused.document.cookie='';
+paused.advance(15000);
+paused.hide();
+assert.deepEqual(paused.events, [['Active Reading','15'],['Scroll Depth','50']]);
+const fallback = visit({fallback:true});
+fallback.advance(15000);
+fallback.hide();
+assert.deepEqual(fallback.events, [['Active Reading','15'],['Scroll Depth','0-24']]);
+for (const options of [{prerendering:true}, {gpc:true}, {cookie:'hs_reading_paused=1'}, {search:'?q=private'}]) {
+    const q = visit(options);
+    q.scroll(100);
+    q.advance(30000);
+    q.hide();
+    assert.deepEqual(q.events, []);
+}
+"""
+        subprocess.run(["node", "-e", harness, json.dumps(scripts)], check=True, timeout=10)
 
     def test_observers_measure_foreground_sessions_and_flush_once(self) -> None:
         html = self.render(host="hs-manacost.ru", environment="production")["html"]
@@ -196,6 +272,70 @@ run(true);
 run(false);
 run(true, true);
 run(false, false, false);
+"""
+        subprocess.run(["node", "-e", harness, script], check=True, timeout=10)
+
+    def test_deck_lcp_uses_only_bounded_properties_of_the_final_candidate(self):
+        html = self.render(host="hs-manacost.ru", environment="production")["html"]
+        script = html.split('<script id="manacost-web-vitals">')[1].split('</script>')[0]
+        harness = """
+const assert = require('node:assert/strict');
+const url = 'https://private.invalid/image?reader=private';
+const image = {startTime:5200, element:{tagName:'IMG',id:'private',className:'private'},url};
+function sample(entry, resources=[], pathname='/deck/private/', activation=0) {
+    const handlers = {}, events = [];
+    class PerformanceObserver {
+        constructor(fn) {this.fn=fn}
+        observe({type}) {
+            this.lcp = type==='largest-contentful-paint';
+            if (this.lcp) {
+                this.fn({getEntries:()=>[{startTime:500,element:{tagName:'H1'}}]});
+                if (entry.detach) {
+                    this.fn({getEntries:()=>[entry]});
+                    entry.element=null;
+                }
+            }
+        }
+        takeRecords(){return this.lcp&&!entry.detach?[entry]:[]}
+        disconnect(){}
+    }
+    const listen = (k,f)=>{handlers[k]=f};
+    const document = {addEventListener:listen,visibilityState:'visible'};
+    const window = {addEventListener:listen,location:{pathname},PerformanceObserver,
+        plausible:(name, {props})=>events.push({name,props})};
+    const performance = {getEntriesByType:()=>[{responseStart:400,type:'navigate',activationStart:activation}],
+        getEntriesByName(name,type) {
+            if (!resources) throw Error('timing unavailable');
+            return name===url && type==='resource'?resources:[];
+        }};
+    require('node:vm').runInNewContext(process.argv[1], {document,window,PerformanceObserver,performance,
+        Math:Object.assign(Object.create(Math),{random:()=>0})});
+    document.visibilityState='hidden';
+    handlers.visibilitychange();
+    handlers.pagehide();
+    assert.deepEqual(events.map(e=>e.name), ['Web Vital']);
+    assert.ok(!JSON.stringify(events).includes('private'));
+    return {...events[0].props};
+}
+const resource = {startTime:1200, requestStart:1400, responseEnd:4700};
+const base = {metric:'LCP',rating:'poor',value_bucket:'4-8s',navigation_type:'navigate'};
+assert.deepEqual(sample(image,[resource]), {...base, lcp_element:'image',lcp_phase:'load_duration',
+    ttfb_bucket:'250-500ms',load_delay_bucket:'500-1000ms',load_duration_bucket:'2500ms+',render_delay_bucket:'250-500ms'});
+assert.deepEqual(sample(image,[resource],'/'), base);
+assert.equal(sample({...image,detach:true},[resource]).lcp_element,'image');
+assert.deepEqual(sample(image), {...base,lcp_element:'image',lcp_phase:'unknown',ttfb_bucket:'250-500ms'});
+assert.equal(sample(image,[resource,resource]).lcp_phase,'unknown');
+assert.equal(sample(image,null).lcp_phase,'unknown');
+assert.equal(sample(image,[{startTime:600,responseEnd:5900}]).lcp_phase,'unknown');
+const heading = sample({startTime:5200,element:{tagName:'H1',textContent:'private'}});
+assert.equal(heading.lcp_element,'text');
+assert.equal(heading.lcp_phase,'render_delay');
+assert.equal(heading.render_delay_bucket,'2500ms+');
+const preload = sample(image,[{startTime:100,responseEnd:700}],'/deck/private/',1000);
+assert.equal(preload.ttfb_bucket,'0ms');
+assert.equal(preload.load_duration_bucket,'0ms');
+assert.equal(preload.lcp_phase,'render_delay');
+assert.equal(sample({startTime:5200,element:{tagName:'private'}}).lcp_element,'unknown');
 """
         subprocess.run(["node", "-e", harness, script], check=True, timeout=10)
 

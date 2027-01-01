@@ -28,6 +28,7 @@ $GLOBALS['options'] = []; $GLOBALS['meta'] = []; $GLOBALS['scheduled'] = []; $GL
 function add_filter(...$args) {}
 function add_action(...$args) {}
 function is_admin() { return false; }
+function _get_cron_array() { return $GLOBALS['cron'] ?? []; }
 function do_action(...$args) { $GLOBALS['actions'][] = $args; }
 function apply_filters($hook, $value, ...$args) { return $value; }
 function get_post_type($id) { return 'attachment'; }
@@ -46,8 +47,9 @@ function delete_post_meta($id, $key) { unset($GLOBALS['meta'][$key]); }
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function as_schedule_single_action($time, $hook, $args, $group, $unique) {
     $GLOBALS['scheduled'][] = ['delay' => $time - time(), 'args' => $args];
+    return 1;
 }
-function as_enqueue_async_action($hook, $args, $group, $unique) { $GLOBALS['queued'][] = $args; }
+function as_enqueue_async_action($hook, $args, $group, $unique) { $GLOBALS['queued'][] = $args; return 1; }
 """
 
 
@@ -569,6 +571,7 @@ class QueueSafetyTest(unittest.TestCase):
     def test_waiting_jobs_are_not_duplicated_by_recovery(self) -> None:
         for setup in (
             "$GLOBALS['pending'] = true;",
+            "$GLOBALS['cron'] = [time() => ['hs_local_image_optimizer_process_attachment' => []]];",
             "$GLOBALS['options']['hs_local_image_optimizer_worker_lock'] = ['token' => 'other', 'created_at' => time()];",
         ):
             with self.subTest(setup=setup):
